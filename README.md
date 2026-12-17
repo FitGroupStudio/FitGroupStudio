@@ -5,11 +5,13 @@ Site público, CRM e painel de administração em Cloudflare Workers + D1 (plano
 > **Regra:** não ative o plano Workers Paid nem adicione um cartão. Nada aqui o exige.
 
 ## Publicação atual: Cloudflare Pages (gratuito)
-- Base de dados `fitgroupstudio-db` criada na conta Cloudflare do estúdio (Europa Ocidental), com o esquema e os dados iniciais.
+- Base de dados `fitgroupstudio-db` (migrações 0001–0003 aplicadas) criada na conta Cloudflare do estúdio (Europa Ocidental), com o esquema e os dados iniciais.
 - Projeto Pages **fitgroupstudio**, ligado a este repositório: https://fitgroupstudio.pages.dev
 - O Pages lê o `wrangler.jsonc`: publica a pasta `pages/` (ficheiros estáticos + `pages/_worker.js`) e liga a base de dados D1 automaticamente.
 - **Depois de alterar o código em `src/`**, corra `npm run build` para regenerar `pages/_worker.js`, faça commit e push. O Pages publica sozinho.
-- Segredos (Pages → Settings → Variables and Secrets, tipo *Secret*, ambiente Production): `ADMIN_BOOTSTRAP_EMAIL`, `HASH_SALT`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. URI de retorno do Google: `https://fitgroupstudio.pages.dev/admin/auth/callback`.
+- **Entrada no painel: chaves de acesso (passkeys)** — impressão digital, rosto ou PIN do dispositivo. Não há palavras-passe nem segredos a configurar. Novos membros da equipa entram por um convite de uso único gerado em *Utilizadores*.
+- Opcional: login Google (segredos `GOOGLE_CLIENT_ID` e `GOOGLE_CLIENT_SECRET` em Pages → Settings → Variables and Secrets; URI de retorno `https://fitgroupstudio.pages.dev/admin/auth/callback`).
+- Se mudar para um domínio próprio, as chaves de acesso ficam associadas ao endereço antigo: depois da mudança, cada pessoa cria uma nova chave a partir de um convite.
 - As tarefas diárias (RGPD e automatizações) correm na primeira visita de cada dia, porque o Pages não tem tarefas agendadas.
 - Alternativa com Workers: `wrangler.workers.jsonc` (`npm run deploy:workers`), com tarefa agendada nativa. As secções seguintes descrevem esse caminho.
 

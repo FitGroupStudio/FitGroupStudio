@@ -11,7 +11,7 @@ Versão 1 · 17 de dezembro de 2026 · Orçamento: **0 € de implementação e 
 | Alojamento | **Cloudflare Pages (plano Free)** em modo avançado (`_worker.js`), subdomínio gratuito `fitgroupstudio.pages.dev`; código compatível com Workers | Uso comercial permitido; ficheiros estáticos gratuitos e ilimitados; ao atingir limites o serviço recusa pedidos — **não cobra** |
 | Base de dados | **Cloudflare D1 (Free)** | SQLite gerida, sem pausa por inatividade, recuperação a 7 dias, limites que bloqueiam em vez de faturar |
 | Código | TypeScript, sem framework, renderização no servidor | Respostas leves dentro do limite de 10 ms de CPU por pedido; o site funciona sem JavaScript |
-| Login do painel | **Google OpenID Connect** (gratuito) + sessão em D1 | Sem palavras-passe guardadas; usa a verificação em dois passos da conta Google |
+| Login do painel | **Chaves de acesso (WebAuthn/passkeys)**, biblioteca open-source SimpleWebAuthn; convites de uso único; Google OAuth opcional | Sem palavras-passe nem segredos de terceiros; resistente a phishing; verificação de assinatura leve (cabe no limite de CPU) |
 | Imagens | Guardadas em D1 (máx. 1,5 MB cada), redimensionadas no navegador | Evita o R2, que pode pedir um método de pagamento para ser ativado |
 | Notificações | Painel (alertas) + **Telegram Bot opcional** (gratuito), sem dados pessoais na mensagem | Não há serviço de email gratuito fiável sem domínio próprio |
 | Anti-spam | Honeypot, tempo mínimo, limite por IP (com hash) + **Turnstile opcional** (gratuito) | Proteção sem cookies nem custos |
@@ -39,7 +39,8 @@ Versão 1 · 17 de dezembro de 2026 · Orçamento: **0 € de implementação e 
 | Cloudflare D1 | Base de dados e imagens | Workers Free | 5 M linhas lidas/dia; 100 000 linhas escritas/dia; 500 MB por base; 5 GB por conta; 7 dias de recuperação | Acima do limite: consultas falham até ao dia seguinte (sem cobrança) | 0 € | Idem |
 | Tarefas diárias | Limpeza RGPD e automatizações | Código próprio | Correm na 1.ª visita de cada dia (o Pages não tem cron) | — | 0 € | Nenhum |
 | Subdomínio `workers.dev` | Endereço público | Gratuito | — | Endereço do tipo `fitgroupstudio.<conta>.workers.dev` | 0 € | Domínio próprio, quando quiser (opcional) |
-| Google OAuth (Google Cloud) | Login do painel | Gratuito | Sem limite relevante para login | Não exige conta de faturação | 0 € | Nenhum |
+| Chaves de acesso (WebAuthn) | Login do painel | Padrão aberto + SimpleWebAuthn (MIT) | Sem limites | Requer navegador recente | 0 € | Nenhum |
+| Google OAuth (opcional) | Login alternativo | Gratuito | — | Não exige faturação | 0 € | Nenhum |
 | Telegram Bot API | Aviso de novos pedidos (opcional) | Gratuito | — | A mensagem não contém dados pessoais | 0 € | Nenhum |
 | Cloudflare Turnstile | Anti-spam (opcional) | Gratuito | Até 20 widgets | — | 0 € | Nenhum |
 | WhatsApp Click to Chat | Contacto | Gratuito | — | Sem automação | 0 € | WhatsApp Business API (fase futura, paga) — não usar |
@@ -175,7 +176,7 @@ Testado: o colaborador recebe "403" nas áreas reservadas; pedidos sem token CSR
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | MVP | Site completo e responsivo, modalidades com filtros, planos, formulários, base de dados, CRM, painel, WhatsApp, gestão de conteúdos, SEO técnico, RGPD | **Concluído e testado localmente** |
-| Publicação | Base de dados criada e preenchida; projeto Pages `fitgroupstudio.pages.dev` ligado ao GitHub; falta configurar o login Google do painel | Site público publicado |
+| Publicação | Base de dados criada e preenchida; projeto Pages `fitgroupstudio.pages.dev` ligado ao GitHub; painel com chaves de acesso e convite do 1.º administrador | **Concluído** |
 | Prioridade alta | Funil avançado ✓, horários ✓, instrutores ✓, campanhas ✓, relatórios de conversão ✓, analytics sem cookies ✓; **pendente:** integração Regybox (após autorização) | Quase concluída |
 | Futura — automatizações comerciais | Tarefas automáticas: contactar novo lead em 24 h; confirmar presença na véspera da aula; seguimento no dia seguinte à aula; remarcar se faltou; recontactar leads parados há 5 dias; fechar proposta em negociação. Resumo diário opcional no Telegram, sem dados pessoais | **Concluído** |
 | Futura — integrações de marketing | Mensagens de WhatsApp prontas por fase no CRM (Click to Chat); ligações de campanha com UTM prontas a copiar | **Concluído** |
