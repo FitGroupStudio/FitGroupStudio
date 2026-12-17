@@ -6,6 +6,7 @@ import { fmtDate, HttpError, intOrNull, isEmail, json, nowIso, readForm, redirec
 import { imageField } from "./crud";
 import { ACtx, adminPage, csrf, pager } from "./layout";
 import { anonymizeLead } from "./leads";
+import { createInvite } from "../lib/passkey";
 
 // ---------- Pedidos de contacto ----------
 export async function contactsList(ctx: ACtx) {
@@ -159,23 +160,25 @@ export async function settingsSave(ctx: ACtx) {
 }
 
 // ---------- Utilizadores ----------
-export async function usersPage(ctx: ACtx, err?: string) {
+export async function usersPage(ctx: ACtx, err?: string, invite?: { name: string; link: string }) {
   requireRole(ctx.user, "admin");
-  const users = await all<any>(ctx.env, "SELECT * FROM admin_users ORDER BY active DESC, role, name");
+  const users = await all<any>(ctx.env, "SELECT u.*, (SELECT COUNT(*) FROM admin_passkeys p WHERE p.user_id = u.id) AS keys FROM admin_users u ORDER BY active DESC, role, name");
   return adminPage(ctx, "Utilizadores", html`
 <header class="page-title"><h1>Utilizadores do painel</h1></header>
-<p class="intro">Cada pessoa entra com a sua conta Google. O email tem de coincidir exatamente com a conta Google usada. Colaboradores só acedem aos leads, tarefas e pedidos de contacto.</p>
+<p class="intro">Cada pessoa entra com uma <strong>chave de acesso</strong> (impressão digital, rosto ou PIN do dispositivo). Ao adicionar alguém, o painel gera um convite de uso único, válido 7 dias: envie-o à pessoa por um canal privado. Colaboradores só acedem aos leads, tarefas e pedidos de contacto.</p>
 ${err ? html`<p class="flash error">${err}</p>` : ""}
-<div class="table-wrap"><table class="table"><thead><tr><th>Nome</th><th>Email</th><th>Perfil</th><th>Último acesso</th><th>Estado</th><th></th></tr></thead><tbody>
-${users.map((u) => html`<tr${!u.active ? raw(' class="muted"') : ""}><td>${u.name || "—"}</td><td>${u.email}</td><td>${u.role === "admin" ? "Administrador" : "Colaborador"}</td><td>${fmtDate(u.last_login_at, true) || "Nunca"}</td><td>${u.active ? "Ativo" : "Desativado"}</td>
+${invite ? html`<div class="card"><h2>Convite para ${invite.name}</h2><p>Envie esta ligação à pessoa (só funciona uma vez e expira em 7 dias). Não volta a ser mostrada.</p><input readonly value="${invite.link}" data-utm><p class="small">Clique na caixa para copiar.</p></div>` : ""}
+<div class="table-wrap"><table class="table"><thead><tr><th>Nome</th><th>Email</th><th>Perfil</th><th>Chaves</th><th>Último acesso</th><th>Estado</th><th></th></tr></thead><tbody>
+${users.map((u) => html`<tr${!u.active ? raw(' class="muted"') : ""}><td>${u.name || "—"}</td><td>${u.email}</td><td>${u.role === "admin" ? "Administrador" : "Colaborador"}</td><td>${u.keys}</td><td>${fmtDate(u.last_login_at, true) || "Nunca"}</td><td>${u.active ? "Ativo" : "Desativado"}</td>
 <td>${u.id !== ctx.user.id ? html`<form method="post" action="/admin/utilizadores/${u.id}" class="row">${csrf(ctx)}
   <select name="role" aria-label="Perfil"><option value="colaborador"${u.role === "colaborador" ? raw(" selected") : ""}>Colaborador</option><option value="admin"${u.role === "admin" ? raw(" selected") : ""}>Administrador</option></select>
   <select name="active" aria-label="Estado"><option value="1"${u.active ? raw(" selected") : ""}>Ativo</option><option value="0"${!u.active ? raw(" selected") : ""}>Desativado</option></select>
-  <button class="btn btn-small">Guardar</button></form>` : html`<span class="small">É a sua conta</span>`}</td></tr>`)}
+  <button class="btn btn-small">Guardar</button></form>
+  <form method="post" action="/admin/utilizadores/${u.id}/convite" class="row">${csrf(ctx)}<button class="btn btn-small btn-ghost">Gerar convite</button></form>` : html`<form method="post" action="/admin/novo-dispositivo">${csrf(ctx)}<button class="btn btn-small">Adicionar outro dispositivo meu</button></form>`}</td></tr>`)}
 </tbody></table></div>
 <form method="post" action="/admin/utilizadores/novo" class="card form-grid">${csrf(ctx)}<h2 class="wide">Adicionar utilizador</h2>
   <div class="field"><label for="un">Nome</label><input id="un" name="name" maxlength="80"></div>
-  <div class="field"><label for="ue">Email da conta Google *</label><input id="ue" name="email" type="email" required maxlength="200"></div>
+  <div class="field"><label for="ue">Email *</label><input id="ue" name="email" type="email" required maxlength="200"></div>
   <div class="field"><label for="ur">Perfil</label><select id="ur" name="role"><option value="colaborador">Colaborador</option><option value="admin">Administrador</option></select></div>
   <div class="form-actions"><button class="btn btn-primary">Adicionar</button></div>
 </form>`, { status: err ? 422 : 200 });
@@ -188,10 +191,23 @@ export async function userCreate(ctx: ACtx) {
   const email = str(f, "email", 200).toLowerCase();
   const role = f.get("role") === "admin" ? "admin" : "colaborador";
   if (!isEmail(email)) return usersPage(ctx, "Email inválido.");
-  try { await run(ctx.env, "INSERT INTO admin_users (email, name, role) VALUES (?, ?, ?)", email, str(f, "name", 80) || null, role); }
+  let id: number;
+  try { id = (await ctx.env.DB.prepare("INSERT INTO admin_users (email, name, role) VALUES (?, ?, ?) RETURNING id").bind(email, str(f, "name", 80) || null, role).first<any>()).id; }
   catch { return usersPage(ctx, "Esse email já está registado."); }
   await audit(ctx.env, ctx.user.id, "criar_utilizador", "admin_users", email.replace(/(.{2}).*(@.*)/, "$1***$2"), role);
-  return redirect(`/admin/utilizadores?ok=${encodeURIComponent("Utilizador adicionado.")}`);
+  const token = await createInvite(ctx.env, id, ctx.user.id);
+  return usersPage(ctx, undefined, { name: str(f, "name", 80) || email, link: `${ctx.url.origin}/admin/convite/${token}` });
+}
+
+export async function userInvite(ctx: ACtx, id: number) {
+  requireRole(ctx.user, "admin");
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  const u = await first<any>(ctx.env, "SELECT id, name, email, active FROM admin_users WHERE id = ?", id);
+  if (!u || !u.active) throw new HttpError(404, "Utilizador não encontrado ou desativado.");
+  const token = await createInvite(ctx.env, id, ctx.user.id);
+  await audit(ctx.env, ctx.user.id, "gerar_convite", "admin_users", id);
+  return usersPage(ctx, undefined, { name: u.name || u.email, link: `${ctx.url.origin}/admin/convite/${token}` });
 }
 
 export async function userUpdate(ctx: ACtx, id: number) {

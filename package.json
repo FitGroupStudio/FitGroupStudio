@@ -18,5 +18,9 @@
     "typescript": "^7.0.2",
     "wrangler": "^4.175.0"
   },
-  "private": true
+  "private": true,
+  "dependencies": {
+    "@simplewebauthn/browser": "^13.3.0",
+    "@simplewebauthn/server": "^13.3.3"
+  }
 }

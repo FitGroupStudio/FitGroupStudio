@@ -65,14 +65,32 @@ export function loginPage(msg: string | null, devLogin: boolean, googleReady: bo
 <h1>Área reservada</h1>
 <p>Acesso exclusivo à equipa FitGroupStudio.</p>
 ${msg ? html`<p class="flash error" role="alert">${msg}</p>` : ""}
-${googleReady ? html`<a class="btn btn-primary btn-block" href="/admin/auth/google">Entrar com Google</a>` : html`<p class="flash error">Login Google ainda não configurado.</p>`}
+<button type="button" class="btn btn-primary btn-block" data-passkey-login>Entrar com chave de acesso</button>
+<p data-passkey-msg class="small">Use a impressão digital, o rosto ou o PIN do dispositivo onde registou a sua chave.</p>
+${googleReady ? html`<a class="btn btn-block" href="/admin/auth/google">Entrar com Google</a>` : ""}
 ${devLogin ? html`<form method="post" action="/admin/auth/dev" class="dev"><p class="small">Modo de desenvolvimento local</p><input name="email" type="email" placeholder="email" required><button class="btn">Entrar (dev)</button></form>` : ""}
-<p class="small">Sem palavras-passe guardadas neste site: a autenticação é feita pela sua conta Google, com a verificação em dois passos que tiver ativa.</p>
-</main></body></html>`, { noindex: true, headers: { "Cache-Control": "no-store" } });
+<p class="small">Sem palavras-passe: o site guarda apenas a parte pública da sua chave de acesso. Não tem acesso? Peça um convite a um administrador.</p>
+</main><script src="/js/passkey.js?v=1" defer></script></body></html>`, { noindex: true, headers: { "Cache-Control": "no-store" } });
 }
 
 export function pager(url: URL, page: number, hasMore: boolean) {
   const mk = (p: number) => { const u = new URL(url); u.searchParams.set("p", String(p)); u.searchParams.delete("ok"); return u.pathname + u.search; };
   if (page <= 1 && !hasMore) return "";
   return html`<nav class="pager">${page > 1 ? html`<a href="${mk(page - 1)}">← Anterior</a>` : html`<span></span>`}<span>Página ${page}</span>${hasMore ? html`<a href="${mk(page + 1)}">Seguinte →</a>` : html`<span></span>`}</nav>`;
+}
+
+export function invitePage(info: any, token: string) {
+  const ok = info && !info.used_at && info.active && info.expires_at > new Date().toISOString();
+  return page(html`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Convite · Painel FGS</title><meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="/css/admin.css?v=1"></head>
+<body class="login"><main class="login-box">
+<p class="side-brand">FGS <span>Painel</span></p>
+${ok ? html`<h1>Criar a sua chave de acesso</h1>
+<p>Olá${info.name ? html` <strong>${info.name}</strong>` : ""}! Foi convidado para o painel do FitGroupStudio como <strong>${info.role === "admin" ? "administrador" : "colaborador"}</strong>.</p>
+<p>Vai criar uma chave de acesso neste dispositivo: o telemóvel ou o computador pede a impressão digital, o rosto ou o PIN. Não há palavra-passe para decorar.</p>
+<label for="lb" class="small">Nome do dispositivo (opcional)</label><input id="lb" data-passkey-label maxlength="60" placeholder="Ex.: iPhone da receção">
+<button type="button" class="btn btn-primary btn-block" data-passkey-register data-token="${token}">Criar chave de acesso</button>
+<p data-passkey-msg class="small">Este convite só pode ser usado uma vez.</p>`
+  : html`<h1>Convite inválido</h1><p>Este convite já foi usado ou expirou. Peça um novo a um administrador do painel.</p><a class="btn btn-block" href="/admin/login">Ir para a entrada</a>`}
+</main><script src="/js/passkey.js?v=1" defer></script></body></html>`, { noindex: true, headers: { "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }

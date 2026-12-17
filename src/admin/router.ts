@@ -4,13 +4,14 @@ import type { Env } from "../lib/util";
 import { crudForm, crudList, crudRemove, crudSave } from "./crud";
 import { dashboard, funnelPage, tasksPage } from "./dashboard";
 import { DEFS, slugTaken } from "./defs";
-import { ACtx, loginPage } from "./layout";
+import { ACtx, invitePage, loginPage } from "./layout";
+import { createInvite, inviteInfo, loginOptions, loginVerify, registerOptions, registerVerify } from "../lib/passkey";
 import {
   bookingStatus, leadAnonymize, leadCreate, leadDetail, leadExportJson, leadFollowUp, leadInteraction, leadNewForm, leadsCsv, leadsList, leadStatus, leadTask,
   leadWithdrawMarketing, taskDone,
 } from "./leads";
 import {
-  auditPage, contactAction, contactsList, contentPage, contentSave, gdprClose, gdprCreate, gdprPage, mediaUpload, settingsPage, settingsSave, userCreate, usersPage, userUpdate,
+  auditPage, userInvite, contactAction, contactsList, contentPage, contentSave, gdprClose, gdprCreate, gdprPage, mediaUpload, settingsPage, settingsSave, userCreate, usersPage, userUpdate,
 } from "./other";
 
 // Garantir slugs/códigos únicos nas definições CRUD
@@ -44,6 +45,21 @@ export async function handleAdmin(req: Request, env: Env, url: URL, base: string
     const f = await readForm(req);
     try { return await loginEmail(env, url, (f.get("email") || "").toLowerCase().trim(), null); }
     catch (e) { if (e instanceof HttpError) return redirect(`/admin/login?erro=${encodeURIComponent(e.message)}`); throw e; }
+  }
+
+  // Chaves de acesso (passkeys)
+  let pm: RegExpMatchArray | null;
+  if ((pm = path.match(/^\/admin\/convite\/([A-Za-z0-9_-]{20,64})$/)) && m === "GET") return invitePage(await inviteInfo(env, pm[1]), pm[1]);
+  if (path.startsWith("/admin/passkey/") && m === "POST") {
+    try {
+      if (path === "/admin/passkey/register/options") return await registerOptions(req, env, url);
+      if (path === "/admin/passkey/register/verify") return await registerVerify(req, env, url);
+      if (path === "/admin/passkey/login/options") return await loginOptions(req, env, url);
+      if (path === "/admin/passkey/login/verify") return await loginVerify(req, env, url);
+    } catch (e) {
+      if (e instanceof HttpError) return new Response(JSON.stringify({ error: e.message }), { status: e.status, headers: { "Content-Type": "application/json" } });
+      throw e;
+    }
   }
 
   const user = await currentUser(req, env);
@@ -87,8 +103,14 @@ export async function handleAdmin(req: Request, env: Env, url: URL, base: string
   if (path === "/admin/conteudos") return m === "POST" ? contentSave(ctx) : contentPage(ctx);
   if (path === "/admin/configuracoes") return m === "POST" ? settingsSave(ctx) : settingsPage(ctx);
   if (path === "/admin/utilizadores") return usersPage(ctx);
+  if (path === "/admin/novo-dispositivo" && m === "POST") {
+    const f = await readForm(req);
+    checkCsrf(req, url, user, f);
+    return redirect(`/admin/convite/${await createInvite(env, user.id, user.id, 1)}`);
+  }
   if (path === "/admin/utilizadores/novo" && m === "POST") return userCreate(ctx);
   if ((r = path.match(/^\/admin\/utilizadores\/(\d+)$/)) && m === "POST") return userUpdate(ctx, Number(r[1]));
+  if ((r = path.match(/^\/admin\/utilizadores\/(\d+)\/convite$/)) && m === "POST") return userInvite(ctx, Number(r[1]));
   if (path === "/admin/rgpd") return gdprPage(ctx);
   if (path === "/admin/rgpd/novo" && m === "POST") return gdprCreate(ctx);
   if ((r = path.match(/^\/admin\/rgpd\/(\d+)$/)) && m === "POST") return gdprClose(ctx, Number(r[1]));

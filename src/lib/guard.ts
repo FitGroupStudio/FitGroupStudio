@@ -11,7 +11,8 @@ export async function guardPublicForm(req: Request, env: Env, form: Form, kind: 
   // 3. Limite: 6 submissões por hora por IP (o IP é guardado apenas como hash com sal e expira)
   const ip = req.headers.get("cf-connecting-ip") || "local";
   const hour = new Date().toISOString().slice(0, 13);
-  const key = await sha256(`${env.HASH_SALT || "fgs"}|${kind}|${ip}|${hour}`);
+  const salt = env.HASH_SALT || (await first<any>(env, "SELECT value FROM settings WHERE key = 'hash_salt'"))?.value || "fgs";
+  const key = await sha256(`${salt}|${kind}|${ip}|${hour}`);
   const row = await first<any>(env, "SELECT count FROM rate_limits WHERE key = ?", key);
   if (row && row.count >= 6) throw new HttpError(429, "Recebemos vários pedidos seguidos. Tente mais tarde ou fale connosco pelo WhatsApp.");
   await run(env, "INSERT INTO rate_limits (key, count, expires_at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = count + 1", key, new Date(Date.now() + 3600e3).toISOString());
