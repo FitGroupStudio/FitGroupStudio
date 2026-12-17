@@ -4,6 +4,19 @@ Site público, CRM e painel de administração em Cloudflare Workers + D1 (plano
 
 > **Regra:** não ative o plano Workers Paid nem adicione um cartão. Nada aqui o exige.
 
+## Estado atual (17/12/2026)
+- Base de dados `fitgroupstudio-db` **já criada** na conta Cloudflare do estúdio (região Europa Ocidental), com o esquema e os dados iniciais aplicados. O ID já está no `wrangler.jsonc`.
+- Código no ramo `site-2026` do repositório GitHub `FitGroupStudio/FitGroupStudio`.
+
+## Publicação recomendada: Cloudflare Workers Builds (gratuito, sem instalar nada)
+1. Em https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Import a repository**.
+2. Ligue o GitHub (autorizar a app Cloudflare só no repositório `FitGroupStudio/FitGroupStudio`).
+3. Escolha o repositório, ramo de produção **`site-2026`**. Comando de build: vazio. Comando de deploy: `npx wrangler deploy`. Clique em **Deploy**.
+4. No Worker `fitgroupstudio` → **Settings → Variables and Secrets**, adicione como *Secret*: `ADMIN_BOOTSTRAP_EMAIL`, `HASH_SALT`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` (ver secção 3).
+5. Cada alteração enviada para o ramo `site-2026` é publicada automaticamente.
+
+As secções seguintes descrevem a alternativa pela linha de comandos.
+
 ## 1. Pré-requisitos (gratuitos)
 - Node.js 20 ou superior.
 - Conta Cloudflare gratuita: https://dash.cloudflare.com/sign-up

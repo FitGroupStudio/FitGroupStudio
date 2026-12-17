@@ -175,9 +175,13 @@ Testado: o colaborador recebe "403" nas áreas reservadas; pedidos sem token CSR
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | MVP | Site completo e responsivo, modalidades com filtros, planos, formulários, base de dados, CRM, painel, WhatsApp, gestão de conteúdos, SEO técnico, RGPD | **Concluído e testado localmente** |
-| Publicação | Conta Cloudflare gratuita, Google OAuth, publicação no `workers.dev`, validação dos itens do §9 | A fazer pelo FGS (ver README) |
+| Publicação | Base de dados criada e preenchida na conta Cloudflare; código no GitHub (ramo `site-2026`). Falta ligar o repositório à Cloudflare e configurar o login Google | Em curso |
 | Prioridade alta | Funil avançado ✓, horários ✓, instrutores ✓, campanhas ✓, relatórios de conversão ✓, analytics sem cookies ✓; **pendente:** integração Regybox (após autorização) | Quase concluída |
-| Futura | Automações, WhatsApp Business, reservas no site, área de sócios, integração Nutrition | Não iniciada (não bloqueia o MVP) |
+| Futura — automatizações comerciais | Tarefas automáticas: contactar novo lead em 24 h; confirmar presença na véspera da aula; seguimento no dia seguinte à aula; remarcar se faltou; recontactar leads parados há 5 dias; fechar proposta em negociação. Resumo diário opcional no Telegram, sem dados pessoais | **Concluído** |
+| Futura — integrações de marketing | Mensagens de WhatsApp prontas por fase no CRM (Click to Chat); ligações de campanha com UTM prontas a copiar | **Concluído** |
+| Futura — WhatsApp Business API | A API oficial cobra por conversa: incompatível com os 0 €. Mantém-se o Click to Chat | Não aplicável a 0 € |
+| Futura — reservas no site, sincronização Regybox, área de sócios | Dependem de uma integração Regybox autorizada (os dados dos sócios e as vagas estão no Regybox). Sem ela, seria preciso simular reservas, o que o briefing proíbe | Bloqueado: falta autorização da Regybox |
+| Futura — integração Nutrition | Falta a informação técnica da app (existe o repositório privado `FitGroupStudio/nutri-o`, ainda por analisar) | Por analisar |
 
 ## 11. Domínio oficial (futuro)
 
