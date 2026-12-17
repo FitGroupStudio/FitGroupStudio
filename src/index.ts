@@ -1,0 +1,111 @@
+// FitGroupStudio — ponto de entrada do Worker (Cloudflare Workers, plano gratuito).
+// Os ficheiros de /public (CSS, JS, fontes) são servidos diretamente pela Cloudflare, sem invocar este código (gratuito e ilimitado).
+import { handleAdmin } from "./admin/router";
+import { retentionJob, serveMedia } from "./admin/other";
+import { dailyAutomation } from "./lib/automation";
+import { baseUrl } from "./lib/auth";
+import { loadSite, run } from "./lib/db";
+import { detectChannel, Env, HttpError, lisbonParts, page, SECURITY_HEADERS } from "./lib/util";
+import { contactPage, interestForm, submitContact, submitInterest, submitTrial, thanks, trialForm } from "./site/forms";
+import { Ctx } from "./site/layout";
+import * as P from "./site/pages";
+
+async function sitemap(ctx: Ctx) {
+  const types = await ctx.env.DB.prepare("SELECT slug FROM class_types WHERE active = 1 AND archived = 0").all<any>();
+  const paths = ["/", "/aulas-de-grupo", "/horarios", "/treino-personalizado", "/acompanhamento-alimentar", "/planos", "/sobre-nos", "/contactos", "/perguntas-frequentes", "/aula-experimental",
+    "/privacidade", "/cookies", "/tratamento-de-dados", "/termos", ...(types.results || []).map((t) => `/aulas-de-grupo/${t.slug}`)];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${ctx.base}${p}</loc></url>`).join("\n")}\n</urlset>`;
+  return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+}
+
+function robots(base: string) {
+  return new Response(`User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /obrigado\nDisallow: /aderir\nDisallow: /interesse\n\nSitemap: ${base}/sitemap.xml\n`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+
+// Contador de visitas sem cookies: uma por entrada vinda de fora do site (dia + canal). Sem IP, sem identificadores.
+async function hit(req: Request, env: Env, url: URL) {
+  try {
+    const body = (await req.json().catch(() => ({}))) as { r?: string; u?: string };
+    let ref = "";
+    try { ref = body.r ? new URL(body.r).hostname.replace(/^www\./, "") : ""; } catch { ref = ""; }
+    if (ref === url.hostname) return new Response(null, { status: 204 });
+    const ch = detectChannel(String(body.u || "").slice(0, 60), ref);
+    await run(env, "INSERT INTO visits_daily (day, channel, count) VALUES (?, ?, 1) ON CONFLICT(day, channel) DO UPDATE SET count = count + 1", lisbonParts().day, ch);
+  } catch { /* nunca falhar a navegação por causa da métrica */ }
+  return new Response(null, { status: 204 });
+}
+
+async function publicRoutes(ctx: Ctx): Promise<Response | null> {
+  const { req, url } = ctx;
+  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
+  const m = req.method;
+  if (m === "POST") {
+    if (path === "/aula-experimental") return submitTrial(ctx);
+    if (path === "/aderir") return submitInterest(ctx, "adesao");
+    if (path === "/interesse") return submitInterest(ctx, "servico");
+    if (path === "/contactos") return submitContact(ctx);
+    return null;
+  }
+  if (m !== "GET" && m !== "HEAD") return null;
+  const cache = { headers: { "Cache-Control": "public, max-age=60" } };
+  switch (path) {
+    case "/": return page(await P.home(ctx), cache);
+    case "/aulas-de-grupo": return page(await P.classes(ctx), cache);
+    case "/horarios": return page(await P.schedule(ctx), cache);
+    case "/treino-personalizado": return page(await P.personal(ctx), cache);
+    case "/acompanhamento-alimentar": return page(await P.nutrition(ctx), cache);
+    case "/planos": return page(await P.plans(ctx), cache);
+    case "/sobre-nos": return page(await P.about(ctx), cache);
+    case "/perguntas-frequentes": return page(await P.faq(ctx), cache);
+    case "/contactos": return contactPage(ctx);
+    case "/aula-experimental": return trialForm(ctx);
+    case "/aderir": return interestForm(ctx, "adesao");
+    case "/interesse": return interestForm(ctx, "servico");
+    case "/obrigado": return thanks(ctx);
+    case "/privacidade": return page(P.legal(ctx, "legal_privacy", "Política de privacidade", path), cache);
+    case "/cookies": return page(P.legal(ctx, "legal_cookies", "Política de cookies", path), cache);
+    case "/tratamento-de-dados": return page(P.legal(ctx, "legal_data", "Informação sobre tratamento de dados", path), cache);
+    case "/termos": return page(P.legal(ctx, "legal_terms", "Termos de utilização", path), cache);
+    case "/sitemap.xml": return sitemap(ctx);
+  }
+  const mm = path.match(/^\/aulas-de-grupo\/([a-z0-9-]{1,60})$/);
+  if (mm) { const r = await P.classDetail(ctx, mm[1]); return r ? page(r, cache) : null; }
+  return null;
+}
+
+export default {
+  async fetch(req: Request, env: Env, exec: ExecutionContext): Promise<Response> {
+    const url = new URL(req.url);
+    const base = baseUrl(env, url);
+    // Canonicalização: redirecionar para PUBLIC_BASE_URL quando definido (ex.: futuro domínio oficial)
+    if (env.PUBLIC_BASE_URL && url.origin !== base && !url.hostname.startsWith("localhost") && req.method === "GET" && !url.pathname.startsWith("/admin")) {
+      return Response.redirect(base + url.pathname + url.search, 301);
+    }
+    try {
+      if (url.pathname === "/robots.txt") return robots(base);
+      if (url.pathname === "/api/hit" && req.method === "POST") return hit(req, env, url);
+      if (url.pathname.startsWith("/media/")) return serveMedia(env, url.pathname.slice(7));
+      if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(req, env, url, base);
+      const site = await loadSite(env);
+      const ctx: Ctx = { env, req, url, site, base };
+      try {
+        const r = await publicRoutes(ctx);
+        if (r) return r;
+        return page(P.notFound(ctx), { status: 404 });
+      } catch (e) {
+        if (e instanceof HttpError) return page(P.errorPage(ctx, e.status === 429 ? "Demasiados pedidos" : "Não foi possível concluir o pedido", e.message), { status: e.status });
+        throw e;
+      }
+    } catch (e) {
+      if (e instanceof HttpError) {
+        return new Response(`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/admin.css"><main class="login-box"><h1>${e.status}</h1><p>${e.message.replace(/</g, "&lt;")}</p><p><a href="javascript:history.back()">Voltar</a> · <a href="/admin">Painel</a></p></main>`,
+          { status: e.status, headers: { "Content-Type": "text/html; charset=utf-8", ...SECURITY_HEADERS, "X-Robots-Tag": "noindex" } });
+      }
+      console.error(e);
+      return new Response("Ocorreu um erro inesperado. Tente novamente dentro de momentos.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+  },
+  async scheduled(_c: ScheduledController, env: Env, exec: ExecutionContext) {
+    exec.waitUntil(Promise.all([retentionJob(env), dailyAutomation(env, (env.PUBLIC_BASE_URL || "").replace(/\/$/, ""))]));
+  },
+} satisfies ExportedHandler<Env>;

@@ -1,0 +1,19 @@
+{
+  "name": "fgs",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261216.1",
+    "@fontsource-variable/archivo": "^5.3.1",
+    "@fontsource-variable/manrope": "^5.3.2",
+    "typescript": "^7.0.2",
+    "wrangler": "^4.175.0"
+  }
+}
