@@ -1,0 +1,3099 @@
+var __freeze = Object.freeze;
+var __defProp = Object.defineProperty;
+var __name = (target, value) => __defProp(target, "name", { value, configurable: true });
+var __template = (cooked, raw2) => __freeze(__defProp(cooked, "raw", { value: __freeze(raw2 || cooked.slice()) }));
+
+// src/lib/db.ts
+async function loadSite(env) {
+  const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+  const [s, b, c] = await env.DB.batch([
+    env.DB.prepare("SELECT key, value FROM settings"),
+    env.DB.prepare("SELECT key, value FROM content_blocks"),
+    env.DB.prepare(
+      "SELECT id, name, code, banner_text FROM campaigns WHERE active = 1 AND banner_text IS NOT NULL AND banner_text <> '' AND (starts_on IS NULL OR starts_on = '' OR starts_on <= ?1) AND (ends_on IS NULL OR ends_on = '' OR ends_on >= ?1) ORDER BY id DESC LIMIT 1"
+    ).bind(today)
+  ]);
+  const settings = {};
+  for (const r of s.results || []) settings[r.key] = r.value;
+  const blocks = {};
+  for (const r of b.results || []) blocks[r.key] = r.value;
+  return { settings, blocks, activeCampaign: (c.results || [])[0] || null };
+}
+__name(loadSite, "loadSite");
+async function all(env, sql, ...binds) {
+  const r = await env.DB.prepare(sql).bind(...binds).all();
+  return r.results || [];
+}
+__name(all, "all");
+async function first(env, sql, ...binds) {
+  return await env.DB.prepare(sql).bind(...binds).first() ?? null;
+}
+__name(first, "first");
+async function run(env, sql, ...binds) {
+  return env.DB.prepare(sql).bind(...binds).run();
+}
+__name(run, "run");
+async function audit(env, userId, action, entity, entityId, details) {
+  await run(env, "INSERT INTO audit_log (user_id, action, entity, entity_id, details) VALUES (?, ?, ?, ?, ?)", userId, action, entity ?? null, entityId != null ? String(entityId) : null, details ?? null);
+}
+__name(audit, "audit");
+
+// src/lib/util.ts
+var SECURITY_HEADERS = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "strict-origin-when-cross-origin",
+  "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=()",
+  "Strict-Transport-Security": "max-age=31536000"
+};
+function page(body, init = {}) {
+  const h = {
+    "Content-Type": "text/html; charset=utf-8",
+    ...SECURITY_HEADERS,
+    "Content-Security-Policy": init.csp || "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; frame-src https://www.google.com https://challenges.cloudflare.com; connect-src 'self'; form-action 'self'; base-uri 'self'; frame-ancestors 'none'",
+    "X-Frame-Options": "DENY",
+    ...init.headers || {}
+  };
+  if (init.noindex) h["X-Robots-Tag"] = "noindex, nofollow";
+  return new Response(typeof body === "string" ? body : body.value, { status: init.status || 200, headers: h });
+}
+__name(page, "page");
+var redirect = /* @__PURE__ */ __name((to, status = 303, headers = {}) => new Response(null, { status, headers: { Location: to, ...headers } }), "redirect");
+var json = /* @__PURE__ */ __name((data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json; charset=utf-8", ...SECURITY_HEADERS } }), "json");
+var nowIso = /* @__PURE__ */ __name(() => (/* @__PURE__ */ new Date()).toISOString(), "nowIso");
+var LIS = "Europe/Lisbon";
+function lisbonParts(d = /* @__PURE__ */ new Date()) {
+  const f = new Intl.DateTimeFormat("en-CA", { timeZone: LIS, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false, weekday: "short" });
+  const p = Object.fromEntries(f.formatToParts(d).map((x) => [x.type, x.value]));
+  const wd = { Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6, Sun: 7 }[p.weekday] || 1;
+  return { day: `${p.year}-${p.month}-${p.day}`, month: `${p.year}-${p.month}`, time: `${p.hour === "24" ? "00" : p.hour}:${p.minute}`, weekday: wd };
+}
+__name(lisbonParts, "lisbonParts");
+function fmtDate(iso, withTime = false) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("pt-PT", { timeZone: LIS, day: "2-digit", month: "2-digit", year: "numeric", ...withTime ? { hour: "2-digit", minute: "2-digit" } : {} }).format(d);
+}
+__name(fmtDate, "fmtDate");
+function lisbonLocalToIso(v) {
+  if (!v || !/^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/.test(v)) return null;
+  const [d, t = "09:00"] = v.split("T");
+  const guess = /* @__PURE__ */ new Date(`${d}T${t}:00Z`);
+  const lp = lisbonParts(guess);
+  const asLis = /* @__PURE__ */ new Date(`${lp.day}T${lp.time}:00Z`);
+  const offset = asLis.getTime() - guess.getTime();
+  return new Date(guess.getTime() - offset).toISOString();
+}
+__name(lisbonLocalToIso, "lisbonLocalToIso");
+function isoToLisbonLocal(iso) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const p = lisbonParts(d);
+  return `${p.day}T${p.time}`;
+}
+__name(isoToLisbonLocal, "isoToLisbonLocal");
+var euro = /* @__PURE__ */ __name((cents) => cents === null || cents === void 0 ? "" : new Intl.NumberFormat("pt-PT", { style: "currency", currency: "EUR" }).format(cents / 100), "euro");
+async function sha256(s) {
+  const data = typeof s === "string" ? new TextEncoder().encode(s) : s;
+  const buf = await crypto.subtle.digest("SHA-256", data);
+  return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+__name(sha256, "sha256");
+function randomToken(bytes = 32) {
+  const a = crypto.getRandomValues(new Uint8Array(bytes));
+  return btoa(String.fromCharCode(...a)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+__name(randomToken, "randomToken");
+async function readForm(req, maxBytes = 64 * 1024, maxValue = 5e3) {
+  const len = Number(req.headers.get("content-length") || "0");
+  if (len > maxBytes) throw new HttpError(413, "Pedido demasiado grande.");
+  const fd = await req.formData();
+  const m = /* @__PURE__ */ new Map();
+  for (const [k, v] of fd.entries()) if (typeof v === "string") m.set(k, v.slice(0, maxValue));
+  return m;
+}
+__name(readForm, "readForm");
+var str = /* @__PURE__ */ __name((f, k, max = 200) => (f.get(k) || "").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "").trim().slice(0, max), "str");
+var intOrNull = /* @__PURE__ */ __name((v) => v && /^\d+$/.test(v) ? parseInt(v, 10) : null, "intOrNull");
+var HttpError = class extends Error {
+  constructor(status, message) {
+    super(message);
+    this.status = status;
+  }
+  status;
+  static {
+    __name(this, "HttpError");
+  }
+};
+function normalizePhone(v) {
+  let d = v.replace(/[\s().-]/g, "");
+  if (d.startsWith("00")) d = "+" + d.slice(2);
+  if (/^\+351[29]\d{8}$/.test(d)) return d;
+  if (/^[29]\d{8}$/.test(d)) return "+351" + d;
+  if (/^\+\d{8,15}$/.test(d)) return d;
+  return null;
+}
+__name(normalizePhone, "normalizePhone");
+var isEmail = /* @__PURE__ */ __name((v) => /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/.test(v), "isEmail");
+function slugify(s) {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " e ").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "item";
+}
+__name(slugify, "slugify");
+function detectChannel(utmSource, referrerHost) {
+  const s = (utmSource || "").toLowerCase();
+  const r = (referrerHost || "").toLowerCase();
+  const hit2 = /* @__PURE__ */ __name((x) => s.includes(x) || r.includes(x), "hit");
+  if (hit2("instagram")) return "instagram";
+  if (hit2("facebook") || r === "fb.com" || r.endsWith(".fb.com") || r === "l.facebook.com") return "facebook";
+  if (hit2("tiktok")) return "tiktok";
+  if (hit2("whatsapp")) return "whatsapp";
+  if (hit2("google")) return "google";
+  if (hit2("bing") || hit2("duckduckgo") || hit2("ecosia")) return "pesquisa";
+  if (s) return "campanha";
+  if (r) return "referencia";
+  return "direto";
+}
+__name(detectChannel, "detectChannel");
+var STATUS = {
+  novo: "Novo contacto",
+  contactado: "Contactado",
+  aguarda_resposta: "A aguardar resposta",
+  aula_agendada: "Aula experimental agendada",
+  aula_realizada: "Aula experimental realizada",
+  negociacao: "Em negocia\xE7\xE3o",
+  convertido: "Convertido em s\xF3cio",
+  nao_convertido: "N\xE3o convertido"
+};
+var STATUS_ORDER = Object.keys(STATUS);
+var GOALS = {
+  perder_peso: "Perder peso",
+  tonificar: "Tonificar",
+  condicao_fisica: "Melhorar condi\xE7\xE3o f\xEDsica",
+  forca: "Ganhar for\xE7a",
+  resistencia: "Melhorar resist\xEAncia",
+  mobilidade: "Melhorar mobilidade",
+  comecar: "Come\xE7ar a praticar exerc\xEDcio",
+  outro: "Outro"
+};
+var EXPERIENCE = {
+  nunca: "Nunca treinei",
+  parado: "Estou parado h\xE1 algum tempo",
+  ocasional: "Treino ocasionalmente",
+  regular: "Treino regularmente"
+};
+var PREFERRED_TIME = {
+  manha: "Manh\xE3 (07:00\u201311:30)",
+  almoco: "Hora de almo\xE7o / tarde (12:45\u201317:00)",
+  final_dia: "Final do dia (17:45\u201320:30)",
+  fim_semana: "Fim de semana (manh\xE3)",
+  indiferente: "Indiferente"
+};
+var FILTER_GOALS = {
+  perda_peso: "Perda de peso",
+  tonificacao: "Tonifica\xE7\xE3o",
+  forca: "For\xE7a",
+  resistencia: "Resist\xEAncia",
+  cardio: "Condi\xE7\xE3o cardiovascular",
+  gluteos_pernas: "Gl\xFAteos e pernas",
+  core: "Core e abd\xF3men",
+  mobilidade: "Mobilidade"
+};
+var FORMS = {
+  aula_experimental: "Aula experimental",
+  adesao: "Pedido de ades\xE3o",
+  servico: "Treino personalizado",
+  contacto: "Contacto",
+  manual: "Registo manual"
+};
+var CHANNELS = {
+  google: "Google",
+  instagram: "Instagram",
+  facebook: "Facebook",
+  tiktok: "TikTok",
+  whatsapp: "WhatsApp",
+  pesquisa: "Outros motores de pesquisa",
+  campanha: "Campanha (UTM)",
+  referencia: "Outro site",
+  direto: "Direto",
+  presencial: "Presencial",
+  telefone: "Telefone",
+  recomendacao: "Recomenda\xE7\xE3o",
+  outro: "Outro"
+};
+var INTERACTION = {
+  chamada: "Chamada telef\xF3nica",
+  whatsapp: "Conversa WhatsApp",
+  email: "Email",
+  presencial: "Contacto presencial",
+  nota: "Observa\xE7\xE3o"
+};
+var WEEKDAYS = ["", "Segunda", "Ter\xE7a", "Quarta", "Quinta", "Sexta", "S\xE1bado", "Domingo"];
+var PERIODS = { mensal: "m\xEAs", trimestral: "trimestre", semestral: "semestre", anual: "ano", unico: "pagamento \xFAnico" };
+
+// src/lib/auth.ts
+var COOKIE = "fgs_s";
+var SESSION_HOURS = 12;
+function getCookie(req, name) {
+  const c = req.headers.get("cookie") || "";
+  for (const part of c.split(/;\s*/)) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i) === name) return decodeURIComponent(part.slice(i + 1));
+  }
+  return null;
+}
+__name(getCookie, "getCookie");
+var isLocal = /* @__PURE__ */ __name((url) => url.hostname === "localhost" || url.hostname === "127.0.0.1", "isLocal");
+var cookieAttrs = /* @__PURE__ */ __name((url) => `Path=/; HttpOnly; SameSite=Lax${isLocal(url) ? "" : "; Secure"}`, "cookieAttrs");
+async function currentUser(req, env) {
+  const tok = getCookie(req, COOKIE);
+  if (!tok || tok.length > 100) return null;
+  const h = await sha256(tok);
+  const row = await first(
+    env,
+    `SELECT u.id, u.email, u.name, u.role, s.csrf, s.expires_at FROM sessions s JOIN admin_users u ON u.id = s.user_id
+     WHERE s.token_hash = ? AND u.active = 1`,
+    h
+  );
+  if (!row || row.expires_at < nowIso()) return null;
+  return { id: row.id, email: row.email, name: row.name, role: row.role, csrf: row.csrf };
+}
+__name(currentUser, "currentUser");
+async function createSession(env, url, userId) {
+  const tok = randomToken(32);
+  const csrf2 = randomToken(18);
+  const exp = new Date(Date.now() + SESSION_HOURS * 36e5).toISOString();
+  await env.DB.batch([
+    env.DB.prepare("INSERT INTO sessions (token_hash, user_id, csrf, expires_at) VALUES (?, ?, ?, ?)").bind(await sha256(tok), userId, csrf2, exp),
+    env.DB.prepare("UPDATE admin_users SET last_login_at = ? WHERE id = ?").bind(nowIso(), userId)
+  ]);
+  return `${COOKIE}=${tok}; ${cookieAttrs(url)}; Max-Age=${SESSION_HOURS * 3600}`;
+}
+__name(createSession, "createSession");
+async function destroySession(req, env, url) {
+  const tok = getCookie(req, COOKIE);
+  if (tok) await run(env, "DELETE FROM sessions WHERE token_hash = ?", await sha256(tok));
+  return `${COOKIE}=; ${cookieAttrs(url)}; Max-Age=0`;
+}
+__name(destroySession, "destroySession");
+function checkCsrf(req, url, user, form) {
+  const origin = req.headers.get("origin");
+  if (origin && origin !== url.origin) throw new HttpError(403, "Origem inv\xE1lida.");
+  if (form.get("_csrf") !== user.csrf) throw new HttpError(403, "Sess\xE3o expirada. Volte a carregar a p\xE1gina.");
+}
+__name(checkCsrf, "checkCsrf");
+function requireRole(user, role) {
+  if (role === "admin" && user.role !== "admin") throw new HttpError(403, "Esta \xE1rea \xE9 reservada a administradores.");
+}
+__name(requireRole, "requireRole");
+function baseUrl(env, url) {
+  return (env.PUBLIC_BASE_URL || url.origin).replace(/\/$/, "");
+}
+__name(baseUrl, "baseUrl");
+async function startGoogle(env, url) {
+  if (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET) throw new HttpError(503, "O login Google ainda n\xE3o est\xE1 configurado (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET).");
+  const state = randomToken(24);
+  const nonce = randomToken(24);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM oauth_states WHERE created_at < ?").bind(new Date(Date.now() - 15 * 6e4).toISOString()),
+    env.DB.prepare("INSERT INTO oauth_states (state, nonce) VALUES (?, ?)").bind(state, nonce)
+  ]);
+  const p = new URLSearchParams({
+    client_id: env.GOOGLE_CLIENT_ID,
+    redirect_uri: `${baseUrl(env, url)}/admin/auth/callback`,
+    response_type: "code",
+    scope: "openid email profile",
+    state,
+    nonce,
+    prompt: "select_account"
+  });
+  return redirect(`https://accounts.google.com/o/oauth2/v2/auth?${p}`, 302);
+}
+__name(startGoogle, "startGoogle");
+function b64urlDecode(s) {
+  s = s.replace(/-/g, "+").replace(/_/g, "/");
+  while (s.length % 4) s += "=";
+  return new TextDecoder().decode(Uint8Array.from(atob(s), (c) => c.charCodeAt(0)));
+}
+__name(b64urlDecode, "b64urlDecode");
+async function finishGoogle(req, env, url) {
+  const code = url.searchParams.get("code");
+  const state = url.searchParams.get("state");
+  if (!code || !state) throw new HttpError(400, "Pedido de login inv\xE1lido.");
+  const st = await first(env, "SELECT nonce, created_at FROM oauth_states WHERE state = ?", state);
+  await run(env, "DELETE FROM oauth_states WHERE state = ?", state);
+  if (!st || st.created_at < new Date(Date.now() - 15 * 6e4).toISOString()) throw new HttpError(400, "O pedido de login expirou. Tente novamente.");
+  const r = await fetch("https://oauth2.googleapis.com/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      code,
+      client_id: env.GOOGLE_CLIENT_ID,
+      client_secret: env.GOOGLE_CLIENT_SECRET,
+      redirect_uri: `${baseUrl(env, url)}/admin/auth/callback`,
+      grant_type: "authorization_code"
+    })
+  });
+  if (!r.ok) throw new HttpError(401, "N\xE3o foi poss\xEDvel validar o login Google.");
+  const tok = await r.json();
+  if (!tok.id_token) throw new HttpError(401, "Resposta da Google sem identifica\xE7\xE3o.");
+  const claims = JSON.parse(b64urlDecode(tok.id_token.split(".")[1]));
+  const issOk = claims.iss === "https://accounts.google.com" || claims.iss === "accounts.google.com";
+  if (!issOk || claims.aud !== env.GOOGLE_CLIENT_ID || claims.nonce !== st.nonce || claims.exp * 1e3 < Date.now() || claims.email_verified !== true || !claims.email)
+    throw new HttpError(401, "Identifica\xE7\xE3o Google inv\xE1lida.");
+  return loginEmail(env, url, String(claims.email).toLowerCase(), claims.name || null);
+}
+__name(finishGoogle, "finishGoogle");
+async function loginEmail(env, url, email, name) {
+  let user = await first(env, "SELECT id, active FROM admin_users WHERE email = ?", email);
+  if (!user) {
+    const count = await first(env, "SELECT COUNT(*) AS n FROM admin_users");
+    const boot = (env.ADMIN_BOOTSTRAP_EMAIL || "").toLowerCase().trim();
+    if (count?.n === 0 && boot && boot === email) {
+      await run(env, "INSERT INTO admin_users (email, name, role) VALUES (?, ?, 'admin')", email, name);
+      user = await first(env, "SELECT id, active FROM admin_users WHERE email = ?", email);
+      await audit(env, user.id, "bootstrap_admin", "admin_users", user.id);
+    }
+  }
+  if (!user || !user.active) {
+    await audit(env, null, "login_recusado", "admin_users", void 0, email.replace(/(.{2}).*(@.*)/, "$1***$2"));
+    throw new HttpError(403, "Esta conta Google n\xE3o tem acesso ao painel. Pe\xE7a a um administrador para a adicionar.");
+  }
+  if (name) await run(env, "UPDATE admin_users SET name = COALESCE(name, ?) WHERE id = ?", name, user.id);
+  const cookie = await createSession(env, url, user.id);
+  await audit(env, user.id, "login", "admin_users", user.id);
+  return redirect("/admin", 303, { "Set-Cookie": cookie });
+}
+__name(loginEmail, "loginEmail");
+
+// src/lib/html.ts
+var Raw = class {
+  constructor(value) {
+    this.value = value;
+  }
+  value;
+  static {
+    __name(this, "Raw");
+  }
+  toString() {
+    return this.value;
+  }
+};
+var raw = /* @__PURE__ */ __name((s) => new Raw(s), "raw");
+function esc(v) {
+  if (v === null || v === void 0 || v === false) return "";
+  return String(v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+}
+__name(esc, "esc");
+function render(v) {
+  if (v instanceof Raw) return v.value;
+  if (Array.isArray(v)) return v.map(render).join("");
+  return esc(v);
+}
+__name(render, "render");
+function html(strings, ...values) {
+  let out = strings[0];
+  for (let i = 0; i < values.length; i++) out += render(values[i]) + strings[i + 1];
+  return new Raw(out);
+}
+__name(html, "html");
+var lines = /* @__PURE__ */ __name((s) => (s || "").split("\n").map((l) => l.trim()).filter(Boolean), "lines");
+function md(src) {
+  const text = (src || "").replace(/\r/g, "");
+  const blocks = text.split(/\n{2,}/);
+  const inline = /* @__PURE__ */ __name((s) => esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`(.+?)`/g, "<code>$1</code>").replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+|\/[^)\s]*)\)/g, '<a href="$2">$1</a>'), "inline");
+  const out = [];
+  for (const b of blocks) {
+    const t = b.trim();
+    if (!t) continue;
+    const ls = t.split("\n");
+    if (t.startsWith("### ")) out.push(`<h3>${inline(t.slice(4))}</h3>`);
+    else if (t.startsWith("## ")) out.push(`<h2>${inline(t.slice(3))}</h2>`);
+    else if (ls.every((l) => l.trim().startsWith("- "))) out.push(`<ul>${ls.map((l) => `<li>${inline(l.trim().slice(2))}</li>`).join("")}</ul>`);
+    else if (ls.every((l) => /^\d+\.\s/.test(l.trim()))) out.push(`<ol>${ls.map((l) => `<li>${inline(l.trim().replace(/^\d+\.\s/, ""))}</li>`).join("")}</ol>`);
+    else if (ls.every((l) => l.trim().startsWith(">"))) out.push(`<blockquote>${inline(ls.map((l) => l.replace(/^\s*>\s?/, "")).join(" "))}</blockquote>`);
+    else if (ls.every((l) => l.trim().startsWith("|"))) {
+      const rows = ls.filter((l) => !/^\|\s*-/.test(l.trim())).map((l) => l.trim().replace(/^\||\|$/g, "").split("|").map((c) => c.trim()));
+      const [head, ...body] = rows;
+      out.push(`<div class="table-wrap"><table><thead><tr>${head.map((c) => `<th>${inline(c)}</th>`).join("")}</tr></thead><tbody>${body.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`);
+    } else out.push(`<p>${ls.map(inline).join("<br>")}</p>`);
+  }
+  return raw(out.join("\n"));
+}
+__name(md, "md");
+
+// src/admin/layout.ts
+var NAV = [
+  { href: "/admin", label: "Painel", group: "Comercial" },
+  { href: "/admin/leads", label: "Leads" },
+  { href: "/admin/tarefas", label: "Tarefas e seguimento" },
+  { href: "/admin/contactos", label: "Pedidos de contacto" },
+  { href: "/admin/funil", label: "Funil e m\xE9tricas" },
+  { href: "/admin/modalidades", label: "Modalidades", admin: true, group: "Site" },
+  { href: "/admin/horarios", label: "Hor\xE1rios", admin: true },
+  { href: "/admin/instrutores", label: "Instrutores", admin: true },
+  { href: "/admin/planos", label: "Planos", admin: true },
+  { href: "/admin/servicos", label: "Treino personalizado", admin: true },
+  { href: "/admin/campanhas", label: "Campanhas", admin: true },
+  { href: "/admin/conteudos", label: "Textos e imagens", admin: true },
+  { href: "/admin/testemunhos", label: "Testemunhos", admin: true },
+  { href: "/admin/faq", label: "Perguntas frequentes", admin: true },
+  { href: "/admin/configuracoes", label: "Configura\xE7\xF5es", admin: true, group: "Administra\xE7\xE3o" },
+  { href: "/admin/utilizadores", label: "Utilizadores", admin: true },
+  { href: "/admin/rgpd", label: "RGPD", admin: true },
+  { href: "/admin/auditoria", label: "Registo de atividade", admin: true }
+];
+var _a;
+function adminPage(ctx, title, body, opts2 = {}) {
+  const u = ctx.user;
+  const path = ctx.url.pathname;
+  const flash = opts2.flash ?? ctx.url.searchParams.get("ok");
+  const isCurrent = /* @__PURE__ */ __name((h) => h === "/admin" ? path === "/admin" : path === h || path.startsWith(h + "/"), "isCurrent");
+  const out = html(_a || (_a = __template(['<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">\n<title>', ' \xB7 Painel FGS</title><meta name="robots" content="noindex, nofollow"><link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<link rel="stylesheet" href="/css/admin.css?v=1"></head>\n<body data-csrf="', '">\n<div class="shell">\n<aside class="side">\n  <a class="side-brand" href="/admin">FGS <span>Painel</span></a>\n  <details class="side-nav" open><summary>Menu</summary>\n  <nav>', '</nav>\n  </details>\n  <div class="side-user"><p><strong>', "</strong><span>", '</span></p>\n  <form method="post" action="/admin/logout"><input type="hidden" name="_csrf" value="', '"><button class="link">Terminar sess\xE3o</button></form>\n  <a href="/" target="_blank" rel="noopener">Ver site \u2197</a></div>\n</aside>\n<main class="main">\n  ', "\n  ", '\n</main>\n</div>\n<script src="/js/admin.js?v=1" defer><\/script>\n</body></html>'])), title, u.csrf, NAV.filter((n) => !n.admin || u.role === "admin").map((n) => html`${n.group ? html`<p class="nav-group">${n.group}</p>` : ""}<a href="${n.href}"${isCurrent(n.href) ? raw(' aria-current="page"') : ""}>${n.label}</a>`), u.name || u.email, u.role === "admin" ? "Administrador" : "Colaborador", u.csrf, flash ? html`<p class="flash" role="status">${flash}</p>` : "", body);
+  return page(out, {
+    status: opts2.status,
+    noindex: true,
+    headers: { "Cache-Control": "no-store" },
+    csp: "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; form-action 'self' https://accounts.google.com; base-uri 'self'; frame-ancestors 'none'"
+  });
+}
+__name(adminPage, "adminPage");
+var csrf = /* @__PURE__ */ __name((ctx) => html`<input type="hidden" name="_csrf" value="${ctx.user.csrf}">`, "csrf");
+function loginPage(msg, devLogin, googleReady) {
+  return page(html`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar · Painel FGS</title><meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="/css/admin.css?v=1"></head>
+<body class="login"><main class="login-box">
+<p class="side-brand">FGS <span>Painel</span></p>
+<h1>Área reservada</h1>
+<p>Acesso exclusivo à equipa FitGroupStudio.</p>
+${msg ? html`<p class="flash error" role="alert">${msg}</p>` : ""}
+${googleReady ? html`<a class="btn btn-primary btn-block" href="/admin/auth/google">Entrar com Google</a>` : html`<p class="flash error">Login Google ainda não configurado.</p>`}
+${devLogin ? html`<form method="post" action="/admin/auth/dev" class="dev"><p class="small">Modo de desenvolvimento local</p><input name="email" type="email" placeholder="email" required><button class="btn">Entrar (dev)</button></form>` : ""}
+<p class="small">Sem palavras-passe guardadas neste site: a autenticação é feita pela sua conta Google, com a verificação em dois passos que tiver ativa.</p>
+</main></body></html>`, { noindex: true, headers: { "Cache-Control": "no-store" } });
+}
+__name(loginPage, "loginPage");
+function pager(url, page2, hasMore) {
+  const mk = /* @__PURE__ */ __name((p) => {
+    const u = new URL(url);
+    u.searchParams.set("p", String(p));
+    u.searchParams.delete("ok");
+    return u.pathname + u.search;
+  }, "mk");
+  if (page2 <= 1 && !hasMore) return "";
+  return html`<nav class="pager">${page2 > 1 ? html`<a href="${mk(page2 - 1)}">← Anterior</a>` : html`<span></span>`}<span>Página ${page2}</span>${hasMore ? html`<a href="${mk(page2 + 1)}">Seguinte →</a>` : html`<span></span>`}</nav>`;
+}
+__name(pager, "pager");
+
+// src/admin/crud.ts
+async function opts(f, ctx) {
+  return typeof f.options === "function" ? await f.options(ctx) : f.options || [];
+}
+__name(opts, "opts");
+async function fieldInput(f, value, ctx) {
+  const id = `f-${f.name}`;
+  const req = f.required ? raw(" required") : "";
+  const help = f.help ? html`<p class="hint">${f.help}</p>` : "";
+  const v = value ?? "";
+  switch (f.type) {
+    case "textarea":
+      return html`<div class="field"><label for="${id}">${f.label}</label><textarea id="${id}" name="${f.name}" rows="${f.rows || 4}"${req}>${v}</textarea>${help}</div>`;
+    case "checkbox":
+      return html`<div class="field"><label class="check"><input type="checkbox" name="${f.name}" value="1"${v == 1 ? raw(" checked") : ""}> ${f.label}</label>${help}</div>`;
+    case "money":
+      return html`<div class="field"><label for="${id}">${f.label} (€)</label><input id="${id}" name="${f.name}" inputmode="decimal" value="${v === "" || v === null ? "" : (Number(v) / 100).toFixed(2).replace(".", ",")}"${req}>${help}</div>`;
+    case "number":
+      return html`<div class="field"><label for="${id}">${f.label}</label><input id="${id}" type="number" name="${f.name}" value="${v}"${f.min !== void 0 ? raw(` min="${f.min}"`) : ""}${f.max !== void 0 ? raw(` max="${f.max}"`) : ""}${req}>${help}</div>`;
+    case "date":
+      return html`<div class="field"><label for="${id}">${f.label}</label><input id="${id}" type="date" name="${f.name}" value="${v}"${req}>${help}</div>`;
+    case "time":
+      return html`<div class="field"><label for="${id}">${f.label}</label><input id="${id}" type="time" name="${f.name}" value="${v}"${req}>${help}</div>`;
+    case "color":
+      return html`<div class="field"><label for="${id}">${f.label}</label><input id="${id}" type="color" name="${f.name}" value="${v || "#ff5a1f"}">${help}</div>`;
+    case "select": {
+      const o = await opts(f, ctx);
+      return html`<div class="field"><label for="${id}">${f.label}</label><select id="${id}" name="${f.name}"${req}>${f.required ? "" : html`<option value="">—</option>`}${o.map(([k, l]) => html`<option value="${k}"${String(v) === k ? raw(" selected") : ""}>${l}</option>`)}</select>${help}</div>`;
+    }
+    case "tags": {
+      const o = await opts(f, ctx);
+      const set = new Set(String(v).split(",").filter(Boolean));
+      return html`<fieldset class="field tags-field"><legend>${f.label}</legend>${o.map(([k, l]) => html`<label class="check"><input type="checkbox" name="${f.name}" value="${k}"${set.has(k) ? raw(" checked") : ""}> ${l}</label>`)}${help}</fieldset>`;
+    }
+    case "image":
+      return imageField(f.name, f.label, v, f.help);
+    default:
+      return html`<div class="field"><label for="${id}">${f.label}</label><input id="${id}" name="${f.name}" value="${v}" maxlength="${f.max || 200}"${req}>${help}</div>`;
+  }
+}
+__name(fieldInput, "fieldInput");
+function imageField(name, label, value, help) {
+  return html`<div class="field image-field" data-image-field>
+  <p class="label">${label}</p>
+  <div class="img-preview">${value ? html`<img src="/media/${value}" alt="">` : html`<span>Sem imagem</span>`}</div>
+  <input type="hidden" name="${name}" value="${value || ""}">
+  <div class="row"><label class="btn btn-small">Carregar imagem<input type="file" accept="image/jpeg,image/png,image/webp" hidden data-upload></label>
+  <button type="button" class="btn btn-small btn-ghost" data-clear>Remover</button></div>
+  <p class="hint">${help || "A imagem \xE9 redimensionada automaticamente (m\xE1x. 1600 px) antes de ser guardada."}</p>
+</div>`;
+}
+__name(imageField, "imageField");
+function parseValue(f, form, all2) {
+  const raw2 = form.get(f.name) ?? "";
+  switch (f.type) {
+    case "checkbox":
+      return raw2 === "1" ? 1 : 0;
+    case "number": {
+      if (raw2.trim() === "") return f.required ? NaN : null;
+      const n = Number(raw2);
+      return Number.isFinite(n) ? Math.round(n) : NaN;
+    }
+    case "money": {
+      if (raw2.trim() === "") return f.required ? NaN : null;
+      const n = Number(raw2.replace(/\s|€/g, "").replace(",", "."));
+      return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) : NaN;
+    }
+    case "tags":
+      return (all2.get(f.name) || []).join(",");
+    case "slug":
+      return slugify(raw2 || form.get("name") || "");
+    case "time":
+      return /^\d{2}:\d{2}$/.test(raw2) ? raw2 : f.required ? NaN : null;
+    case "date":
+      return /^\d{4}-\d{2}-\d{2}$/.test(raw2) ? raw2 : null;
+    case "image":
+      return /^[a-f0-9]{64}$/.test(raw2) ? raw2 : null;
+    case "color":
+      return /^#[0-9a-fA-F]{6}$/.test(raw2) ? raw2 : null;
+    default: {
+      const s = raw2.trim().slice(0, f.type === "textarea" ? 8e3 : f.max || 200);
+      return s === "" ? null : s;
+    }
+  }
+}
+__name(parseValue, "parseValue");
+async function crudList(ctx, d) {
+  requireRole(ctx.user, "admin");
+  const rows = await all(ctx.env, d.listSql || `SELECT * FROM ${d.table} ORDER BY ${d.order}`);
+  return adminPage(ctx, d.title, html`
+<header class="page-title"><h1>${d.title}</h1><a class="btn btn-primary" href="${d.path}/novo">Adicionar ${d.singular}</a></header>
+${d.intro ? html`<p class="intro">${d.intro}</p>` : ""}
+<div class="table-wrap"><table class="table">
+<thead><tr>${d.list.map(([, l]) => html`<th>${l}</th>`)}<th></th></tr></thead>
+<tbody>${rows.map((r) => html`<tr${r.active === 0 || r.archived === 1 || r.published === 0 ? raw(' class="muted"') : ""}>${d.list.map(([k, , fmt]) => html`<td>${fmt ? fmt(r) : r[k]}</td>`)}<td class="actions"><a href="${d.path}/${r.id}">Editar</a></td></tr>`)}
+${rows.length ? "" : html`<tr><td colspan="${d.list.length + 1}" class="empty">Ainda não há registos.</td></tr>`}</tbody></table></div>`);
+}
+__name(crudList, "crudList");
+async function crudForm(ctx, d, id, err2, values) {
+  requireRole(ctx.user, "admin");
+  const row = values || (id ? await first(ctx.env, `SELECT * FROM ${d.table} WHERE id = ?`, id) : { ...d.newDefaults || {} });
+  if (id && !row) throw new HttpError(404, "Registo n\xE3o encontrado.");
+  const inputs = [];
+  for (const f of d.fields) inputs.push(await fieldInput(f, row?.[f.name], ctx));
+  return adminPage(ctx, `${id ? "Editar" : "Novo"} ${d.singular}`, html`
+<header class="page-title"><h1>${id ? `Editar ${d.singular}` : `Adicionar ${d.singular}`}</h1><a href="${d.path}">← Voltar à lista</a></header>
+${err2 ? html`<p class="flash error" role="alert">${err2}</p>` : ""}
+<form method="post" action="${d.path}/${id || "novo"}" class="card form-grid">${csrf(ctx)}
+${inputs}
+<div class="form-actions"><button class="btn btn-primary">Guardar</button></div>
+</form>
+${id && d.remove !== "none" ? html`<form method="post" action="${d.path}/${id}/remover" class="danger-zone" data-confirm="${d.remove === "delete" ? "Eliminar definitivamente este registo?" : "Arquivar este registo? Deixa de aparecer no site."}">${csrf(ctx)}
+<button class="btn btn-danger">${d.remove === "delete" ? "Eliminar" : "Arquivar"} ${d.singular}</button></form>` : ""}`, { status: err2 ? 422 : 200 });
+}
+__name(crudForm, "crudForm");
+async function crudSave(ctx, d, id) {
+  requireRole(ctx.user, "admin");
+  const fd = await ctx.req.formData();
+  const form = /* @__PURE__ */ new Map();
+  const multi = /* @__PURE__ */ new Map();
+  for (const [k, v] of fd.entries()) if (typeof v === "string") {
+    form.set(k, v);
+    multi.set(k, [...multi.get(k) || [], v]);
+  }
+  checkCsrf(ctx.req, ctx.url, ctx.user, form);
+  const data = {};
+  for (const f of d.fields) {
+    const v = parseValue(f, form, multi);
+    if (Number.isNaN(v) || f.required && (v === null || v === "")) return crudForm(ctx, d, id, `Verifique o campo "${f.label}".`, { ...Object.fromEntries(form), id });
+    if (f.type === "select" && v !== null) {
+      const o = await opts(f, ctx);
+      if (!o.some(([k]) => k === String(v))) return crudForm(ctx, d, id, `Valor inv\xE1lido em "${f.label}".`, { ...Object.fromEntries(form), id });
+    }
+    data[f.name] = v;
+  }
+  const verr = d.validate ? await d.validate(data, ctx, id) : null;
+  if (verr) return crudForm(ctx, d, id, verr, { ...data, id });
+  const cols = Object.keys(data);
+  try {
+    if (id) {
+      await ctx.env.DB.prepare(`UPDATE ${d.table} SET ${cols.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`).bind(...cols.map((c) => data[c]), id).run();
+    } else {
+      const r = await ctx.env.DB.prepare(`INSERT INTO ${d.table} (${cols.join(", ")}) VALUES (${cols.map(() => "?").join(", ")}) RETURNING id`).bind(...cols.map((c) => data[c])).first();
+      id = r.id;
+    }
+  } catch (e) {
+    const msg = String(e?.message || e);
+    return crudForm(ctx, d, id, msg.includes("UNIQUE") ? "J\xE1 existe um registo com o mesmo identificador (slug/c\xF3digo/email)." : "N\xE3o foi poss\xEDvel guardar. Verifique os dados.", { ...data, id });
+  }
+  await audit(ctx.env, ctx.user.id, id ? "editar" : "criar", d.table, id);
+  return redirect(`${d.path}?ok=${encodeURIComponent("Altera\xE7\xF5es guardadas.")}`);
+}
+__name(crudSave, "crudSave");
+async function crudRemove(ctx, d, id) {
+  requireRole(ctx.user, "admin");
+  const form = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, form);
+  if (d.remove === "delete") await ctx.env.DB.prepare(`DELETE FROM ${d.table} WHERE id = ?`).bind(id).run();
+  else if (d.remove === "archive") await ctx.env.DB.prepare(`UPDATE ${d.table} SET archived = 1, active = 0 WHERE id = ?`).bind(id).run();
+  await audit(ctx.env, ctx.user.id, d.remove === "delete" ? "eliminar" : "arquivar", d.table, id);
+  return redirect(`${d.path}?ok=${encodeURIComponent(d.remove === "delete" ? "Registo eliminado." : "Registo arquivado.")}`);
+}
+__name(crudRemove, "crudRemove");
+var yesNo = /* @__PURE__ */ __name((v) => v ? "Sim" : "N\xE3o", "yesNo");
+var money = /* @__PURE__ */ __name((v) => euro(v), "money");
+
+// src/lib/automation.ts
+var H = 36e5;
+var inHours = /* @__PURE__ */ __name((h, from = Date.now()) => new Date(from + h * H).toISOString(), "inHours");
+function taskStmt(env, leadId, title, dueIso, assignee = null) {
+  return env.DB.prepare(
+    "INSERT INTO lead_tasks (lead_id, title, due_at, assignee_id) SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM lead_tasks WHERE lead_id = ? AND title = ? AND done_at IS NULL)"
+  ).bind(leadId, title, dueIso, assignee, leadId, title);
+}
+__name(taskStmt, "taskStmt");
+var AUTO = {
+  novo: "Contactar novo lead (at\xE9 24 h)",
+  confirmar: "Confirmar presen\xE7a na aula experimental",
+  posAula: "Seguimento p\xF3s-aula experimental",
+  faltou: "Remarcar aula experimental (faltou)",
+  semResposta: "Voltar a contactar (sem resposta h\xE1 5 dias)",
+  negociacao: "Fechar proposta de ades\xE3o"
+};
+async function dailyAutomation(env, base) {
+  const fiveDays = new Date(Date.now() - 5 * 24 * H).toISOString();
+  const stale = await all(
+    env,
+    `SELECT id, owner_id, status FROM leads WHERE anonymized_at IS NULL AND status IN ('aguarda_resposta','contactado','negociacao') AND updated_at < ?
+     AND NOT EXISTS (SELECT 1 FROM lead_tasks t WHERE t.lead_id = leads.id AND t.done_at IS NULL) LIMIT 200`,
+    fiveDays
+  );
+  const stmts = stale.map((l) => taskStmt(env, l.id, l.status === "negociacao" ? AUTO.negociacao : AUTO.semResposta, inHours(6), l.owner_id));
+  if (stmts.length) await env.DB.batch(stmts);
+  if (env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID) {
+    const [n] = await all(
+      env,
+      `SELECT
+      (SELECT COUNT(*) FROM leads WHERE status = 'novo' AND anonymized_at IS NULL) AS novos,
+      (SELECT COUNT(*) FROM lead_tasks WHERE done_at IS NULL AND due_at < ?) AS atrasadas,
+      (SELECT COUNT(*) FROM booking_requests WHERE status = 'agendada' AND scheduled_at >= ? AND scheduled_at < ?) AS aulas_hoje`,
+      (/* @__PURE__ */ new Date()).toISOString(),
+      (/* @__PURE__ */ new Date()).toISOString(),
+      inHours(24)
+    );
+    if (n && (n.novos || n.atrasadas || n.aulas_hoje)) {
+      const text = `Resumo FGS: ${n.novos} lead(s) novo(s), ${n.atrasadas} tarefa(s) em atraso, ${n.aulas_hoje} aula(s) experimental(is) nas pr\xF3ximas 24 h.
+${base}/admin/tarefas`;
+      try {
+        await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text, disable_web_page_preview: true })
+        });
+      } catch {
+      }
+    }
+  }
+  return stale.length;
+}
+__name(dailyAutomation, "dailyAutomation");
+
+// src/admin/leads.ts
+var PAGE = 50;
+var sel = /* @__PURE__ */ __name((a, b) => String(a ?? "") === b ? raw(" selected") : "", "sel");
+var statusPill = /* @__PURE__ */ __name((s) => html`<span class="pill st-${s}">${STATUS[s] || s}</span>`, "statusPill");
+var waPhone = /* @__PURE__ */ __name((p) => (p || "").replace(/\D/g, ""), "waPhone");
+async function owners(ctx) {
+  return all(ctx.env, "SELECT id, COALESCE(name, email) AS name FROM admin_users WHERE active = 1 ORDER BY name");
+}
+__name(owners, "owners");
+function buildFilter(url) {
+  const w = ["l.anonymized_at IS NULL"];
+  const b = [];
+  const q = url.searchParams;
+  const st = q.get("status");
+  if (st && STATUS[st]) {
+    w.push("l.status = ?");
+    b.push(st);
+  } else if (q.get("status") === "abertos") w.push("l.status NOT IN ('convertido','nao_convertido')");
+  const from = q.get("de");
+  if (from && /^\d{4}-\d{2}-\d{2}$/.test(from)) {
+    w.push("l.created_at >= ?");
+    b.push(lisbonLocalToIso(from + "T00:00"));
+  }
+  const to = q.get("ate");
+  if (to && /^\d{4}-\d{2}-\d{2}$/.test(to)) {
+    w.push("l.created_at < ?");
+    b.push(new Date(new Date(lisbonLocalToIso(to + "T00:00")).getTime() + 864e5).toISOString());
+  }
+  const ct = intOrNull(q.get("modalidade"));
+  if (ct) {
+    w.push("l.class_type_id = ?");
+    b.push(ct);
+  }
+  const g = q.get("objetivo");
+  if (g && GOALS[g]) {
+    w.push("l.goal = ?");
+    b.push(g);
+  }
+  const ch = q.get("origem");
+  if (ch && CHANNELS[ch]) {
+    w.push("l.channel = ?");
+    b.push(ch);
+  }
+  const ow = q.get("responsavel");
+  if (ow === "nenhum") w.push("l.owner_id IS NULL");
+  else if (intOrNull(ow)) {
+    w.push("l.owner_id = ?");
+    b.push(intOrNull(ow));
+  }
+  const camp = intOrNull(q.get("campanha"));
+  if (camp) {
+    w.push("l.campaign_id = ?");
+    b.push(camp);
+  }
+  const nx = q.get("proximo");
+  const now = nowIso();
+  if (nx === "atrasado") {
+    w.push("l.next_contact_at IS NOT NULL AND l.next_contact_at < ?");
+    b.push(now);
+  }
+  if (nx === "hoje") {
+    const d0 = lisbonLocalToIso(lisbonParts().day + "T00:00");
+    w.push("l.next_contact_at >= ? AND l.next_contact_at < ?");
+    b.push(d0, new Date(new Date(d0).getTime() + 864e5).toISOString());
+  }
+  if (nx === "semana") {
+    w.push("l.next_contact_at >= ? AND l.next_contact_at < ?");
+    b.push(now, new Date(Date.now() + 7 * 864e5).toISOString());
+  }
+  if (nx === "sem") w.push("l.next_contact_at IS NULL AND l.status NOT IN ('convertido','nao_convertido')");
+  const s = (q.get("q") || "").trim().slice(0, 60);
+  if (s) {
+    const digits = s.replace(/\D/g, "");
+    if (digits.length >= 3) {
+      w.push("(l.phone LIKE ? OR l.name LIKE ?)");
+      b.push(`%${digits}%`, `%${s}%`);
+    } else {
+      w.push("l.name LIKE ?");
+      b.push(`%${s}%`);
+    }
+  }
+  return { where: w.join(" AND "), binds: b };
+}
+__name(buildFilter, "buildFilter");
+async function leadsList(ctx) {
+  const env = ctx.env;
+  const q = ctx.url.searchParams;
+  const p = Math.max(1, intOrNull(q.get("p")) || 1);
+  const { where, binds } = buildFilter(ctx.url);
+  const [rows, types, own, camps, counts] = await Promise.all([
+    all(env, `SELECT l.id, l.name, l.phone, l.status, l.channel, l.created_at, l.next_contact_at, l.form, t.name AS tname, COALESCE(u.name, u.email) AS owner
+      FROM leads l LEFT JOIN class_types t ON t.id = l.class_type_id LEFT JOIN admin_users u ON u.id = l.owner_id
+      WHERE ${where} ORDER BY l.created_at DESC LIMIT ? OFFSET ?`, ...binds, PAGE + 1, (p - 1) * PAGE),
+    all(env, "SELECT id, name FROM class_types ORDER BY name"),
+    owners(ctx),
+    all(env, "SELECT id, name FROM campaigns ORDER BY id DESC"),
+    all(env, "SELECT status, COUNT(*) AS n FROM leads WHERE anonymized_at IS NULL GROUP BY status")
+  ]);
+  const cnt = Object.fromEntries(counts.map((c) => [c.status, c.n]));
+  const more = rows.length > PAGE;
+  const list = rows.slice(0, PAGE);
+  const now = nowIso();
+  const exportUrl = `/admin/leads.csv${ctx.url.search}`;
+  return adminPage(ctx, "Leads", html`
+<header class="page-title"><h1>Leads</h1><div class="row"><a class="btn btn-primary" href="/admin/leads/novo">Registar lead</a>${ctx.user.role === "admin" ? html`<a class="btn" href="${exportUrl}">Exportar CSV</a>` : ""}</div></header>
+<nav class="status-tabs" aria-label="Estados">
+  <a href="/admin/leads"${!q.get("status") ? raw(' aria-current="page"') : ""}>Todos</a>
+  <a href="/admin/leads?status=abertos"${q.get("status") === "abertos" ? raw(' aria-current="page"') : ""}>Em aberto</a>
+  ${STATUS_ORDER.map((s) => html`<a href="/admin/leads?status=${s}"${q.get("status") === s ? raw(' aria-current="page"') : ""}>${STATUS[s]} <span class="count">${cnt[s] || 0}</span></a>`)}
+</nav>
+<form class="filters card" method="get" action="/admin/leads">
+  <input type="hidden" name="status" value="${q.get("status") || ""}">
+  <div class="field"><label for="q">Pesquisar nome ou telefone</label><input id="q" name="q" value="${q.get("q") || ""}" type="search"></div>
+  <div class="field"><label for="de">Entrada de</label><input id="de" type="date" name="de" value="${q.get("de") || ""}"></div>
+  <div class="field"><label for="ate">até</label><input id="ate" type="date" name="ate" value="${q.get("ate") || ""}"></div>
+  <div class="field"><label for="fm">Modalidade</label><select id="fm" name="modalidade"><option value="">Todas</option>${types.map((t) => html`<option value="${t.id}"${sel(q.get("modalidade"), String(t.id))}>${t.name}</option>`)}</select></div>
+  <div class="field"><label for="fo">Objetivo</label><select id="fo" name="objetivo"><option value="">Todos</option>${Object.entries(GOALS).map(([k, v]) => html`<option value="${k}"${sel(q.get("objetivo"), k)}>${v}</option>`)}</select></div>
+  <div class="field"><label for="fc">Origem</label><select id="fc" name="origem"><option value="">Todas</option>${Object.entries(CHANNELS).map(([k, v]) => html`<option value="${k}"${sel(q.get("origem"), k)}>${v}</option>`)}</select></div>
+  <div class="field"><label for="fr">Responsável</label><select id="fr" name="responsavel"><option value="">Todos</option><option value="nenhum"${sel(q.get("responsavel"), "nenhum")}>Sem responsável</option>${own.map((o) => html`<option value="${o.id}"${sel(q.get("responsavel"), String(o.id))}>${o.name}</option>`)}</select></div>
+  <div class="field"><label for="fn">Próximo contacto</label><select id="fn" name="proximo"><option value="">Qualquer</option><option value="atrasado"${sel(q.get("proximo"), "atrasado")}>Em atraso</option><option value="hoje"${sel(q.get("proximo"), "hoje")}>Hoje</option><option value="semana"${sel(q.get("proximo"), "semana")}>Próximos 7 dias</option><option value="sem"${sel(q.get("proximo"), "sem")}>Sem data definida</option></select></div>
+  ${camps.length ? html`<div class="field"><label for="fca">Campanha</label><select id="fca" name="campanha"><option value="">Todas</option>${camps.map((c) => html`<option value="${c.id}"${sel(q.get("campanha"), String(c.id))}>${c.name}</option>`)}</select></div>` : ""}
+  <div class="field actions"><button class="btn btn-primary">Filtrar</button><a href="/admin/leads">Limpar</a></div>
+</form>
+<div class="table-wrap"><table class="table">
+<thead><tr><th>Nome</th><th>Estado</th><th>Modalidade</th><th>Origem</th><th>Entrada</th><th>Próximo contacto</th><th>Responsável</th><th></th></tr></thead>
+<tbody>${list.map((l) => html`<tr>
+  <td><a href="/admin/leads/${l.id}"><strong>${l.name}</strong></a><br><span class="small">${l.phone || ""} · ${FORMS[l.form] || l.form}</span></td>
+  <td>${statusPill(l.status)}</td><td>${l.tname || "\u2014"}</td><td>${CHANNELS[l.channel] || l.channel}</td>
+  <td>${fmtDate(l.created_at, true)}</td>
+  <td class="${l.next_contact_at && l.next_contact_at < now ? "late" : ""}">${fmtDate(l.next_contact_at, true) || "\u2014"}</td>
+  <td>${l.owner || "\u2014"}</td>
+  <td class="actions">${l.phone ? html`<a href="https://wa.me/${waPhone(l.phone)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</td></tr>`)}
+${list.length ? "" : html`<tr><td colspan="8" class="empty">Nenhum lead encontrado com estes filtros.</td></tr>`}</tbody></table></div>
+${pager(ctx.url, p, more)}`);
+}
+__name(leadsList, "leadsList");
+async function leadNewForm(ctx, err2) {
+  const types = await all(ctx.env, "SELECT id, name FROM class_types WHERE archived = 0 ORDER BY name");
+  return adminPage(ctx, "Registar lead", html`
+<header class="page-title"><h1>Registar lead</h1><a href="/admin/leads">← Leads</a></header>
+${err2 ? html`<p class="flash error">${err2}</p>` : ""}
+<form class="card form-grid" method="post" action="/admin/leads/novo">${csrf(ctx)}
+  <div class="field"><label for="n">Nome *</label><input id="n" name="name" required maxlength="120"></div>
+  <div class="field"><label for="ph">Telemóvel *</label><input id="ph" name="phone" required maxlength="20"></div>
+  <div class="field"><label for="em">Email</label><input id="em" name="email" type="email" maxlength="200"></div>
+  <div class="field"><label for="ch">Origem *</label><select id="ch" name="channel" required>${["presencial", "telefone", "whatsapp", "instagram", "facebook", "recomendacao", "google", "outro"].map((k) => html`<option value="${k}">${CHANNELS[k]}</option>`)}</select></div>
+  <div class="field"><label for="g">Objetivo</label><select id="g" name="goal"><option value="">—</option>${Object.entries(GOALS).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></div>
+  <div class="field"><label for="x">Experiência</label><select id="x" name="experience"><option value="">—</option>${Object.entries(EXPERIENCE).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></div>
+  <div class="field"><label for="m">Modalidade</label><select id="m" name="class_type_id"><option value="">—</option>${types.map((t) => html`<option value="${t.id}">${t.name}</option>`)}</select></div>
+  <div class="field"><label for="pt">Horário preferido</label><select id="pt" name="preferred_time"><option value="">—</option>${Object.entries(PREFERRED_TIME).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select></div>
+  <div class="field wide"><label for="no">Observações internas</label><textarea id="no" name="internal_notes" rows="3"></textarea></div>
+  <p class="hint wide">Informe a pessoa de que os dados ficam registados para seguimento do pedido (ver política de privacidade). Não registe dados de saúde.</p>
+  <div class="form-actions"><button class="btn btn-primary">Guardar lead</button></div>
+</form>`);
+}
+__name(leadNewForm, "leadNewForm");
+async function leadCreate(ctx) {
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  const name = str(f, "name", 120);
+  const phone = normalizePhone(str(f, "phone", 30));
+  const email = str(f, "email", 200).toLowerCase() || null;
+  if (name.length < 2 || !phone || email && !isEmail(email)) return leadNewForm(ctx, "Verifique o nome, o telem\xF3vel e o email.");
+  const dup = await first(ctx.env, "SELECT id FROM leads WHERE phone = ? AND anonymized_at IS NULL AND status NOT IN ('convertido','nao_convertido')", phone);
+  if (dup) return redirect(`/admin/leads/${dup.id}?ok=${encodeURIComponent("J\xE1 existia um lead em aberto com este telem\xF3vel.")}`);
+  const ch = str(f, "channel", 30);
+  const id = crypto.randomUUID();
+  const goal = GOALS[str(f, "goal", 30)] ? str(f, "goal", 30) : null;
+  const exp = EXPERIENCE[str(f, "experience", 30)] ? str(f, "experience", 30) : null;
+  const pt = PREFERRED_TIME[str(f, "preferred_time", 30)] ? str(f, "preferred_time", 30) : null;
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare(`INSERT INTO leads (id, name, phone, email, goal, experience, class_type_id, preferred_time, form, channel, internal_notes, owner_id)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?, ?, ?)`).bind(id, name, phone, email, goal, exp, intOrNull(f.get("class_type_id")), pt, CHANNELS[ch] ? ch : "outro", str(f, "internal_notes", 4e3) || null, ctx.user.id),
+    ctx.env.DB.prepare("INSERT INTO lead_status_history (lead_id, from_status, to_status, user_id) VALUES (?, NULL, 'novo', ?)").bind(id, ctx.user.id)
+  ]);
+  await audit(ctx.env, ctx.user.id, "criar", "leads", id);
+  return redirect(`/admin/leads/${id}?ok=${encodeURIComponent("Lead registado.")}`);
+}
+__name(leadCreate, "leadCreate");
+async function leadDetail(ctx, id) {
+  const env = ctx.env;
+  const l = await first(env, `SELECT l.*, t.name AS tname, p.name AS pname, s.name AS sname, cp.name AS cpname, c.name AS campname
+    FROM leads l LEFT JOIN class_types t ON t.id = l.class_type_id LEFT JOIN membership_plans p ON p.id = l.plan_id LEFT JOIN services s ON s.id = l.service_id
+    LEFT JOIN membership_plans cp ON cp.id = l.converted_plan_id LEFT JOIN campaigns c ON c.id = l.campaign_id WHERE l.id = ?`, id);
+  if (!l) throw new HttpError(404, "Lead n\xE3o encontrado.");
+  const [inter, tasks, hist, bookings, own, plans2, types, consents] = await Promise.all([
+    all(env, "SELECT i.*, COALESCE(u.name, u.email) AS uname FROM lead_interactions i LEFT JOIN admin_users u ON u.id = i.user_id WHERE lead_id = ? ORDER BY created_at DESC", id),
+    all(env, "SELECT t.*, COALESCE(u.name, u.email) AS aname FROM lead_tasks t LEFT JOIN admin_users u ON u.id = t.assignee_id WHERE lead_id = ? ORDER BY done_at IS NOT NULL, due_at", id),
+    all(env, "SELECT h.*, COALESCE(u.name, u.email) AS uname FROM lead_status_history h LEFT JOIN admin_users u ON u.id = h.user_id WHERE lead_id = ? ORDER BY created_at DESC", id),
+    all(env, "SELECT b.*, t.name AS tname FROM booking_requests b LEFT JOIN class_types t ON t.id = b.class_type_id WHERE lead_id = ? ORDER BY created_at DESC", id),
+    owners(ctx),
+    all(env, "SELECT id, name FROM membership_plans ORDER BY sort"),
+    all(env, "SELECT id, name FROM class_types WHERE archived = 0 ORDER BY name"),
+    all(env, "SELECT * FROM consent_records WHERE subject_type = 'lead' AND subject_id = ? ORDER BY created_at DESC", id)
+  ]);
+  if (l.anonymized_at) {
+    return adminPage(ctx, "Lead anonimizado", html`<header class="page-title"><h1>Lead anonimizado</h1><a href="/admin/leads">← Leads</a></header>
+      <p class="card">Este registo foi anonimizado em ${fmtDate(l.anonymized_at)}. Mantêm-se apenas dados estatísticos (estado: ${STATUS[l.status]}, origem: ${CHANNELS[l.channel] || l.channel}).</p>`);
+  }
+  const openBooking = bookings.find((b) => b.status === "pedido" || b.status === "agendada");
+  const mkt = consents.find((c) => c.purpose === "marketing" && !c.withdrawn_at);
+  return adminPage(ctx, l.name, html`
+<header class="page-title"><div><p class="crumb"><a href="/admin/leads">Leads</a></p><h1>${l.name}</h1><p>${statusPill(l.status)} <span class="small">Entrada ${fmtDate(l.created_at, true)} · ${FORMS[l.form] || l.form} · ${CHANNELS[l.channel] || l.channel}</span></p></div>
+<div class="row">${l.phone ? html`<details class="wa-menu"><summary class="btn btn-wa">WhatsApp ▾</summary><div>${waTemplates(l).map(([label, msg]) => html`<a href="https://wa.me/${waPhone(l.phone)}?text=${encodeURIComponent(msg)}" target="_blank" rel="noopener">${label}</a>`)}<a href="https://wa.me/${waPhone(l.phone)}" target="_blank" rel="noopener">Mensagem em branco</a></div></details><a class="btn" href="tel:${l.phone}">Ligar</a>` : ""}${l.email ? html`<a class="btn" href="mailto:${l.email}">Email</a>` : ""}</div></header>
+
+<div class="lead-grid">
+<section class="card">
+  <h2>Mudar estado</h2>
+  <form method="post" action="/admin/leads/${l.id}/estado" class="stack" data-status-form>${csrf(ctx)}
+    <div class="status-picker">${STATUS_ORDER.map((s) => html`<label class="st-opt st-${s}"><input type="radio" name="status" value="${s}"${l.status === s ? raw(" checked") : ""}><span>${STATUS[s]}</span></label>`)}</div>
+    <div class="cond" data-when="aula_agendada"><label for="sch">Data e hora da aula experimental</label><input id="sch" type="datetime-local" name="scheduled_at" value="${isoToLisbonLocal(openBooking?.scheduled_at)}">
+      <label for="sct">Modalidade</label><select id="sct" name="class_type_id"><option value="">—</option>${types.map((t) => html`<option value="${t.id}"${sel(openBooking?.class_type_id ?? l.class_type_id, String(t.id))}>${t.name}</option>`)}</select></div>
+    <div class="cond" data-when="convertido"><label for="cp">Plano escolhido</label><select id="cp" name="converted_plan_id"><option value="">Ainda não sei</option>${plans2.map((p) => html`<option value="${p.id}"${sel(l.converted_plan_id ?? l.plan_id, String(p.id))}>${p.name}</option>`)}</select>
+      <label for="cd">Data de conversão</label><input id="cd" type="date" name="converted_on" value="${(l.converted_at || nowIso()).slice(0, 10)}">
+      <p class="hint">A inscrição no Regybox continua a ser feita no Regybox.</p></div>
+    <div class="cond" data-when="nao_convertido"><label for="lr">Motivo</label><input id="lr" name="lost_reason" maxlength="200" value="${l.lost_reason || ""}" placeholder="Ex.: preço, horário, sem resposta"></div>
+    <button class="btn btn-primary">Guardar estado</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Dados do pedido</h2>
+  <dl class="facts">
+    <dt>Telemóvel</dt><dd>${l.phone || "\u2014"}</dd><dt>Email</dt><dd>${l.email || "\u2014"}</dd>
+    <dt>Objetivo</dt><dd>${GOALS[l.goal] || "\u2014"}</dd><dt>Experiência</dt><dd>${EXPERIENCE[l.experience] || "\u2014"}</dd>
+    <dt>Modalidade</dt><dd>${l.tname || "\u2014"}</dd><dt>Horário preferido</dt><dd>${PREFERRED_TIME[l.preferred_time] || "\u2014"}</dd>
+    ${l.pname ? html`<dt>Plano de interesse</dt><dd>${l.pname}</dd>` : ""}${l.sname ? html`<dt>Serviço</dt><dd>${l.sname}</dd>` : ""}
+    <dt>Página de origem</dt><dd>${l.source_page || "\u2014"}${l.landing_page && l.landing_page !== l.source_page ? html` <span class="small">(entrada: ${l.landing_page})</span>` : ""}</dd>
+    <dt>Campanha</dt><dd>${l.campname || l.utm_campaign || "\u2014"}${l.utm_source ? html` <span class="small">${l.utm_source}/${l.utm_medium || ""}</span>` : ""}</dd>
+    <dt>Marketing</dt><dd>${mkt?.granted ? "Consentiu" : "N\xE3o consentiu"}</dd>
+    ${l.converted_at ? html`<dt>Convertido em</dt><dd>${fmtDate(l.converted_at)}${l.cpname ? ` \xB7 ${l.cpname}` : ""}</dd>` : ""}
+    ${l.lost_reason ? html`<dt>Motivo</dt><dd>${l.lost_reason}</dd>` : ""}
+  </dl>
+  ${l.message ? html`<h3>Observações do visitante</h3><p class="quote-box">${l.message}</p>` : ""}
+</section>
+
+<section class="card">
+  <h2>Seguimento</h2>
+  <form method="post" action="/admin/leads/${l.id}/seguimento" class="stack">${csrf(ctx)}
+    <label for="ow">Responsável</label><select id="ow" name="owner_id"><option value="">—</option>${own.map((o) => html`<option value="${o.id}"${sel(l.owner_id, String(o.id))}>${o.name}</option>`)}</select>
+    <label for="nc">Próxima data de contacto</label><input id="nc" type="datetime-local" name="next_contact_at" value="${isoToLisbonLocal(l.next_contact_at)}">
+    <label for="in">Observações internas</label><textarea id="in" name="internal_notes" rows="4">${l.internal_notes || ""}</textarea>
+    <button class="btn">Guardar seguimento</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Registar interação</h2>
+  <form method="post" action="/admin/leads/${l.id}/interacao" class="stack">${csrf(ctx)}
+    <label for="it">Tipo</label><select id="it" name="type">${Object.entries(INTERACTION).map(([k, v]) => html`<option value="${k}">${v}</option>`)}</select>
+    <label for="io">Resultado</label><select id="io" name="outcome"><option value="">—</option>${["Atendeu", "N\xE3o atendeu", "Pediu para ligar mais tarde", "Aula marcada", "Interessado", "Sem interesse", "Sem resposta", "Ades\xE3o conclu\xEDda"].map((o) => html`<option>${o}</option>`)}</select>
+    <label for="inn">Notas</label><textarea id="inn" name="notes" rows="3"></textarea>
+    <label for="ind">Próximo contacto (opcional)</label><input id="ind" type="datetime-local" name="next_contact_at">
+    <button class="btn btn-primary">Registar</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Tarefas e lembretes</h2>
+  <ul class="tasks">${tasks.map((t) => html`<li class="${t.done_at ? "done" : t.due_at < nowIso() ? "late" : ""}"><span><strong>${t.title}</strong><br><span class="small">${fmtDate(t.due_at, true)}${t.aname ? ` \xB7 ${t.aname}` : ""}</span></span>
+    ${t.done_at ? html`<span class="small">Concluída</span>` : html`<form method="post" action="/admin/tarefas/${t.id}/concluir">${csrf(ctx)}<button class="btn btn-small">Concluir</button></form>`}</li>`)}
+    ${tasks.length ? "" : html`<li class="empty">Sem tarefas.</li>`}</ul>
+  <form method="post" action="/admin/leads/${l.id}/tarefa" class="stack">${csrf(ctx)}
+    <label for="tt">Nova tarefa</label><input id="tt" name="title" required maxlength="160" placeholder="Ex.: Ligar para confirmar aula">
+    <label for="td">Data</label><input id="td" type="datetime-local" name="due_at" required>
+    <label for="ta">Atribuir a</label><select id="ta" name="assignee_id">${own.map((o) => html`<option value="${o.id}"${sel(ctx.user.id, String(o.id))}>${o.name}</option>`)}</select>
+    <button class="btn">Adicionar tarefa</button>
+  </form>
+</section>
+
+<section class="card">
+  <h2>Aulas experimentais</h2>
+  <ul class="tasks">${bookings.map((b) => html`<li><span><strong>${b.tname || "Modalidade por definir"}</strong><br><span class="small">${b.scheduled_at ? fmtDate(b.scheduled_at, true) : `Pedido: ${PREFERRED_TIME[b.preferred_time] || "\u2014"}`}</span></span>
+    <form method="post" action="/admin/aulas/${b.id}" class="row">${csrf(ctx)}<select name="status" aria-label="Estado da aula">${["pedido", "agendada", "realizada", "faltou", "cancelada"].map((s) => html`<option value="${s}"${sel(b.status, s)}>${s[0].toUpperCase() + s.slice(1)}</option>`)}</select><button class="btn btn-small">OK</button></form></li>`)}
+  ${bookings.length ? "" : html`<li class="empty">Sem pedidos de aula experimental.</li>`}</ul>
+  <p class="hint">Registo interno. Não cria reservas no Regybox.</p>
+</section>
+
+<section class="card wide">
+  <h2>Histórico</h2>
+  <ol class="timeline">
+    ${[
+    ...inter.map((i) => ({ at: i.created_at, html: html`<strong>${INTERACTION[i.type]}</strong>${i.outcome ? html` — ${i.outcome}` : ""}${i.notes ? html`<br>${i.notes}` : ""}<br><span class="small">${i.uname || "Site"}</span>` })),
+    ...hist.map((h) => ({ at: h.created_at, html: html`Estado: ${h.from_status ? html`${STATUS[h.from_status]} → ` : ""}<strong>${STATUS[h.to_status]}</strong><br><span class="small">${h.uname || "Site"}</span>` }))
+  ].sort((a, b) => a.at < b.at ? 1 : -1).map((e) => html`<li><time>${fmtDate(e.at, true)}</time><div>${e.html}</div></li>`)}
+  </ol>
+</section>
+
+${ctx.user.role === "admin" ? html`<section class="card wide danger-zone"><h2>Proteção de dados</h2>
+  <p>Pedidos dos titulares: exporte os dados deste lead (direito de acesso/portabilidade) ou anonimize-o (direito ao apagamento). A anonimização é irreversível e mantém apenas dados estatísticos.</p>
+  <div class="row"><a class="btn" href="/admin/leads/${l.id}/dados.json">Exportar dados (JSON)</a>
+  ${mkt?.granted ? html`<form method="post" action="/admin/leads/${l.id}/retirar-marketing">${csrf(ctx)}<button class="btn">Registar retirada do consentimento de marketing</button></form>` : ""}
+  <form method="post" action="/admin/leads/${l.id}/anonimizar" data-confirm="Anonimizar este lead? Esta ação não pode ser desfeita.">${csrf(ctx)}<button class="btn btn-danger">Anonimizar lead</button></form></div>
+  <details><summary>Registos de consentimento (${consents.length})</summary><ul>${consents.map((c) => html`<li>${fmtDate(c.created_at, true)} · ${c.purpose} · ${c.granted ? "concedido" : "n\xE3o concedido"} · versão ${c.policy_version}${c.withdrawn_at ? html` · retirado em ${fmtDate(c.withdrawn_at)}` : ""}</li>`)}</ul></details>
+</section>` : ""}
+</div>`);
+}
+__name(leadDetail, "leadDetail");
+function waTemplates(l) {
+  const n = (l.name || "").split(" ")[0];
+  const aula = l.tname ? ` de ${l.tname}` : "";
+  return [
+    ["1.\xBA contacto", `Ol\xE1 ${n}! Fala o FitGroupStudio \u{1F44B} Recebemos o teu pedido${aula ? ` para experimentar a aula${aula}` : ""}. Que dia e hora te d\xE3o mais jeito para vires treinar connosco?`],
+    ["Confirmar aula experimental", `Ol\xE1 ${n}! S\xF3 para confirmar a tua aula experimental${aula} no FitGroupStudio. Traz roupa confort\xE1vel, \xE1gua e toalha. Estamos no Pavilh\xE3o Multiusos de Rio Maior (topo norte, 1.\xBA piso). At\xE9 j\xE1!`],
+    ["Depois da aula", `Ol\xE1 ${n}! Obrigado por teres experimentado o FitGroupStudio. Como te sentiste na aula? Se quiseres, explico-te os planos que encaixam melhor na tua rotina.`],
+    ["Faltou \xE0 aula", `Ol\xE1 ${n}! Sentimos a tua falta na aula experimental. Queres marcar outro dia? Diz-nos o hor\xE1rio que te d\xE1 mais jeito.`],
+    ["Sem resposta", `Ol\xE1 ${n}! Ainda tens interesse em experimentar o FitGroupStudio? Se preferires, podemos falar noutra altura.`]
+  ];
+}
+__name(waTemplates, "waTemplates");
+async function getLead(ctx, id) {
+  const l = await first(ctx.env, "SELECT * FROM leads WHERE id = ? AND anonymized_at IS NULL", id);
+  if (!l) throw new HttpError(404, "Lead n\xE3o encontrado.");
+  return l;
+}
+__name(getLead, "getLead");
+async function leadStatus(ctx, id) {
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  const l = await getLead(ctx, id);
+  const to = str(f, "status", 30);
+  if (!STATUS[to]) throw new HttpError(400, "Estado inv\xE1lido.");
+  const env = ctx.env;
+  const stmts = [];
+  const sets = ["status = ?", "updated_at = ?"];
+  const binds = [to, nowIso()];
+  if (to === "convertido") {
+    const d = /^\d{4}-\d{2}-\d{2}$/.test(f.get("converted_on") || "") ? lisbonLocalToIso(`${f.get("converted_on")}T12:00`) : nowIso();
+    sets.push("converted_at = ?", "converted_plan_id = ?");
+    binds.push(d, intOrNull(f.get("converted_plan_id")));
+  } else if (l.status === "convertido") {
+    sets.push("converted_at = NULL", "converted_plan_id = NULL");
+  }
+  if (to === "nao_convertido") {
+    sets.push("lost_reason = ?");
+    binds.push(str(f, "lost_reason", 200) || null);
+  }
+  stmts.push(env.DB.prepare(`UPDATE leads SET ${sets.join(", ")} WHERE id = ?`).bind(...binds, id));
+  if (to !== l.status) stmts.push(env.DB.prepare("INSERT INTO lead_status_history (lead_id, from_status, to_status, user_id) VALUES (?, ?, ?, ?)").bind(id, l.status, to, ctx.user.id));
+  const open = await first(env, "SELECT id FROM booking_requests WHERE lead_id = ? AND status IN ('pedido','agendada') ORDER BY created_at DESC LIMIT 1", id);
+  if (to === "aula_agendada") {
+    const when = lisbonLocalToIso(f.get("scheduled_at"));
+    const ct = intOrNull(f.get("class_type_id"));
+    if (open) stmts.push(env.DB.prepare("UPDATE booking_requests SET status = 'agendada', scheduled_at = COALESCE(?, scheduled_at), class_type_id = COALESCE(?, class_type_id), updated_at = ? WHERE id = ?").bind(when, ct, nowIso(), open.id));
+    else stmts.push(env.DB.prepare("INSERT INTO booking_requests (lead_id, class_type_id, status, scheduled_at) VALUES (?, ?, 'agendada', ?)").bind(id, ct ?? l.class_type_id, when));
+  }
+  if (to === "aula_realizada") {
+    const last = open || await first(env, "SELECT id FROM booking_requests WHERE lead_id = ? ORDER BY created_at DESC LIMIT 1", id);
+    if (last) stmts.push(env.DB.prepare("UPDATE booking_requests SET status = 'realizada', updated_at = ? WHERE id = ?").bind(nowIso(), last.id));
+    else stmts.push(env.DB.prepare("INSERT INTO booking_requests (lead_id, class_type_id, status, scheduled_at) VALUES (?, ?, 'realizada', ?)").bind(id, l.class_type_id, nowIso()));
+  }
+  const owner = l.owner_id ?? ctx.user.id;
+  if (to !== l.status) {
+    stmts.push(env.DB.prepare("UPDATE lead_tasks SET done_at = ? WHERE lead_id = ? AND done_at IS NULL AND title IN (?, ?)").bind(nowIso(), id, AUTO.novo, AUTO.semResposta));
+    if (to === "aula_agendada") {
+      const when = lisbonLocalToIso(f.get("scheduled_at"));
+      if (when) stmts.push(taskStmt(env, id, AUTO.confirmar, new Date(Math.max(Date.now() + 36e5, new Date(when).getTime() - 20 * 36e5)).toISOString(), owner));
+    }
+    if (to === "aula_realizada") stmts.push(taskStmt(env, id, AUTO.posAula, inHours(24), owner));
+    if (to === "negociacao") stmts.push(taskStmt(env, id, AUTO.negociacao, inHours(72), owner));
+    if (to === "convertido" || to === "nao_convertido") stmts.push(env.DB.prepare("UPDATE lead_tasks SET done_at = ? WHERE lead_id = ? AND done_at IS NULL").bind(nowIso(), id));
+  }
+  await env.DB.batch(stmts);
+  await audit(env, ctx.user.id, "estado", "leads", id, `${l.status} \u2192 ${to}`);
+  return redirect(`/admin/leads/${id}?ok=${encodeURIComponent(`Estado alterado para "${STATUS[to]}".`)}`);
+}
+__name(leadStatus, "leadStatus");
+async function leadFollowUp(ctx, id) {
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  await getLead(ctx, id);
+  await run(
+    ctx.env,
+    "UPDATE leads SET owner_id = ?, next_contact_at = ?, internal_notes = ?, updated_at = ? WHERE id = ?",
+    intOrNull(f.get("owner_id")),
+    lisbonLocalToIso(f.get("next_contact_at")),
+    str(f, "internal_notes", 4e3) || null,
+    nowIso(),
+    id
+  );
+  await audit(ctx.env, ctx.user.id, "seguimento", "leads", id);
+  return redirect(`/admin/leads/${id}?ok=${encodeURIComponent("Seguimento guardado.")}`);
+}
+__name(leadFollowUp, "leadFollowUp");
+async function leadInteraction(ctx, id) {
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  await getLead(ctx, id);
+  const type = str(f, "type", 20);
+  if (!INTERACTION[type]) throw new HttpError(400, "Tipo inv\xE1lido.");
+  const stmts = [ctx.env.DB.prepare("INSERT INTO lead_interactions (lead_id, type, outcome, notes, user_id) VALUES (?, ?, ?, ?, ?)").bind(id, type, str(f, "outcome", 80) || null, str(f, "notes", 2e3) || null, ctx.user.id)];
+  const next = lisbonLocalToIso(f.get("next_contact_at"));
+  stmts.push(ctx.env.DB.prepare(`UPDATE leads SET updated_at = ?${next ? ", next_contact_at = ?" : ""} WHERE id = ?`).bind(...next ? [nowIso(), next, id] : [nowIso(), id]));
+  await ctx.env.DB.batch(stmts);
+  return redirect(`/admin/leads/${id}?ok=${encodeURIComponent("Intera\xE7\xE3o registada.")}`);
+}
+__name(leadInteraction, "leadInteraction");
+async function leadTask(ctx, id) {
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  await getLead(ctx, id);
+  const due = lisbonLocalToIso(f.get("due_at"));
+  const title = str(f, "title", 160);
+  if (!due || !title) throw new HttpError(400, "Indique o t\xEDtulo e a data da tarefa.");
+  await run(ctx.env, "INSERT INTO lead_tasks (lead_id, title, due_at, assignee_id, created_by) VALUES (?, ?, ?, ?, ?)", id, title, due, intOrNull(f.get("assignee_id")) ?? ctx.user.id, ctx.user.id);
+  return redirect(`/admin/leads/${id}?ok=${encodeURIComponent("Tarefa adicionada.")}`);
+}
+__name(leadTask, "leadTask");
+async function taskDone(ctx, tid) {
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  const t = await first(ctx.env, "SELECT lead_id FROM lead_tasks WHERE id = ?", tid);
+  if (!t) throw new HttpError(404, "Tarefa n\xE3o encontrada.");
+  await run(ctx.env, "UPDATE lead_tasks SET done_at = ? WHERE id = ?", nowIso(), tid);
+  const back = ctx.req.headers.get("referer") || "";
+  return redirect(back.includes("/admin/tarefas") ? "/admin/tarefas?ok=Tarefa%20conclu%C3%ADda." : `/admin/leads/${t.lead_id}?ok=Tarefa%20conclu%C3%ADda.`);
+}
+__name(taskDone, "taskDone");
+async function bookingStatus(ctx, bid) {
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  const st = str(f, "status", 20);
+  if (!["pedido", "agendada", "realizada", "faltou", "cancelada"].includes(st)) throw new HttpError(400, "Estado inv\xE1lido.");
+  const b = await first(ctx.env, "SELECT b.lead_id, l.status FROM booking_requests b JOIN leads l ON l.id = b.lead_id WHERE b.id = ?", bid);
+  if (!b) throw new HttpError(404, "Pedido n\xE3o encontrado.");
+  const stmts = [ctx.env.DB.prepare("UPDATE booking_requests SET status = ?, updated_at = ? WHERE id = ?").bind(st, nowIso(), bid)];
+  if (st === "faltou") stmts.push(taskStmt(ctx.env, b.lead_id, AUTO.faltou, inHours(24), ctx.user.id));
+  if (st === "realizada") stmts.push(taskStmt(ctx.env, b.lead_id, AUTO.posAula, inHours(24), ctx.user.id));
+  const rank = /* @__PURE__ */ __name((s) => STATUS_ORDER.indexOf(s), "rank");
+  if (st === "realizada" && rank(b.status) < rank("aula_realizada") && b.status !== "nao_convertido") {
+    stmts.push(ctx.env.DB.prepare("UPDATE leads SET status = 'aula_realizada', updated_at = ? WHERE id = ?").bind(nowIso(), b.lead_id));
+    stmts.push(ctx.env.DB.prepare("INSERT INTO lead_status_history (lead_id, from_status, to_status, user_id) VALUES (?, ?, 'aula_realizada', ?)").bind(b.lead_id, b.status, ctx.user.id));
+  }
+  await ctx.env.DB.batch(stmts);
+  return redirect(`/admin/leads/${b.lead_id}?ok=${encodeURIComponent("Aula experimental atualizada.")}`);
+}
+__name(bookingStatus, "bookingStatus");
+async function leadExportJson(ctx, id) {
+  requireRole(ctx.user, "admin");
+  const l = await first(ctx.env, "SELECT * FROM leads WHERE id = ?", id);
+  if (!l) throw new HttpError(404, "Lead n\xE3o encontrado.");
+  const [inter, consents, bookings] = await Promise.all([
+    all(ctx.env, "SELECT type, outcome, notes, created_at FROM lead_interactions WHERE lead_id = ?", id),
+    all(ctx.env, "SELECT purpose, granted, policy_version, text_shown, created_at, withdrawn_at FROM consent_records WHERE subject_type = 'lead' AND subject_id = ?", id),
+    all(ctx.env, "SELECT class_type_id, preferred_time, status, scheduled_at, created_at FROM booking_requests WHERE lead_id = ?", id)
+  ]);
+  await audit(ctx.env, ctx.user.id, "exportar_titular", "leads", id);
+  return new Response(JSON.stringify({ exportado_em: nowIso(), lead: l, interacoes: inter, consentimentos: consents, aulas_experimentais: bookings }, null, 2), {
+    headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="dados-lead-${id.slice(0, 8)}.json"`, "Cache-Control": "no-store" }
+  });
+}
+__name(leadExportJson, "leadExportJson");
+async function anonymizeLead(env, id) {
+  const now = nowIso();
+  await env.DB.batch([
+    env.DB.prepare(`UPDATE leads SET name = 'Anonimizado', phone = NULL, email = NULL, message = NULL, internal_notes = NULL, lost_reason = NULL,
+      landing_page = NULL, source_page = NULL, referrer_host = NULL, next_contact_at = NULL, anonymized_at = ?, updated_at = ? WHERE id = ?`).bind(now, now, id),
+    env.DB.prepare("UPDATE lead_interactions SET notes = NULL WHERE lead_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM lead_tasks WHERE lead_id = ?").bind(id),
+    env.DB.prepare("UPDATE contact_requests SET lead_id = NULL WHERE lead_id = ?").bind(id)
+  ]);
+}
+__name(anonymizeLead, "anonymizeLead");
+async function leadAnonymize(ctx, id) {
+  requireRole(ctx.user, "admin");
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  await anonymizeLead(ctx.env, id);
+  await audit(ctx.env, ctx.user.id, "anonimizar", "leads", id);
+  return redirect(`/admin/leads?ok=${encodeURIComponent("Lead anonimizado.")}`);
+}
+__name(leadAnonymize, "leadAnonymize");
+async function leadWithdrawMarketing(ctx, id) {
+  requireRole(ctx.user, "admin");
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare("UPDATE consent_records SET withdrawn_at = ? WHERE subject_type = 'lead' AND subject_id = ? AND purpose = 'marketing' AND withdrawn_at IS NULL").bind(nowIso(), id),
+    ctx.env.DB.prepare("UPDATE leads SET marketing_consent = 0, updated_at = ? WHERE id = ?").bind(nowIso(), id)
+  ]);
+  await audit(ctx.env, ctx.user.id, "retirar_marketing", "leads", id);
+  return redirect(`/admin/leads/${id}?ok=${encodeURIComponent("Retirada do consentimento registada.")}`);
+}
+__name(leadWithdrawMarketing, "leadWithdrawMarketing");
+async function leadsCsv(ctx) {
+  requireRole(ctx.user, "admin");
+  const { where, binds } = buildFilter(ctx.url);
+  const rows = await all(ctx.env, `SELECT l.*, t.name AS tname, p.name AS pname, cp.name AS cpname, COALESCE(u.name, u.email) AS owner FROM leads l
+    LEFT JOIN class_types t ON t.id = l.class_type_id LEFT JOIN membership_plans p ON p.id = l.plan_id LEFT JOIN membership_plans cp ON cp.id = l.converted_plan_id
+    LEFT JOIN admin_users u ON u.id = l.owner_id WHERE ${where} ORDER BY l.created_at DESC LIMIT 5000`, ...binds);
+  const cols = [
+    ["id", (r) => r.id],
+    ["nome", (r) => r.name],
+    ["telemovel", (r) => r.phone],
+    ["email", (r) => r.email],
+    ["estado", (r) => STATUS[r.status]],
+    ["objetivo", (r) => GOALS[r.goal] || ""],
+    ["experiencia", (r) => EXPERIENCE[r.experience] || ""],
+    ["modalidade", (r) => r.tname],
+    ["horario_preferido", (r) => PREFERRED_TIME[r.preferred_time] || ""],
+    ["formulario", (r) => FORMS[r.form]],
+    ["origem", (r) => CHANNELS[r.channel] || r.channel],
+    ["pagina_origem", (r) => r.source_page],
+    ["campanha", (r) => r.utm_campaign],
+    ["plano_interesse", (r) => r.pname],
+    ["responsavel", (r) => r.owner],
+    ["proximo_contacto", (r) => fmtDate(r.next_contact_at, true)],
+    ["entrada", (r) => fmtDate(r.created_at, true)],
+    ["convertido_em", (r) => fmtDate(r.converted_at)],
+    ["plano_convertido", (r) => r.cpname],
+    ["consentimento_marketing", (r) => r.marketing_consent ? "sim" : "n\xE3o"]
+  ];
+  const cell = /* @__PURE__ */ __name((v) => {
+    let s = v === null || v === void 0 ? "" : String(v);
+    if (/^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return `"${s.replace(/"/g, '""')}"`;
+  }, "cell");
+  const csv = "\uFEFF" + [cols.map(([h]) => h).join(";"), ...rows.map((r) => cols.map(([, fn]) => cell(fn(r))).join(";"))].join("\r\n");
+  await audit(ctx.env, ctx.user.id, "exportar_csv", "leads", void 0, `${rows.length} registos; filtros: ${ctx.url.search}`);
+  return new Response(csv, { headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="leads-fgs-${nowIso().slice(0, 10)}.csv"`, "Cache-Control": "no-store" } });
+}
+__name(leadsCsv, "leadsCsv");
+
+// src/admin/dashboard.ts
+var RANK_SQL = `(SELECT MAX(CASE h.to_status WHEN 'novo' THEN 0 WHEN 'contactado' THEN 1 WHEN 'aguarda_resposta' THEN 2 WHEN 'aula_agendada' THEN 3
+  WHEN 'aula_realizada' THEN 4 WHEN 'negociacao' THEN 5 WHEN 'convertido' THEN 6 ELSE 0 END) FROM lead_status_history h WHERE h.lead_id = l.id)`;
+var pct = /* @__PURE__ */ __name((a, b) => b > 0 ? `${(a / b * 100).toFixed(1).replace(".", ",")}%` : "\u2014", "pct");
+function period(url) {
+  const today = lisbonParts().day;
+  const de = url.searchParams.get("de");
+  const ate = url.searchParams.get("ate");
+  const from = de && /^\d{4}-\d{2}-\d{2}$/.test(de) ? de : today.slice(0, 8) + "01";
+  const to = ate && /^\d{4}-\d{2}-\d{2}$/.test(ate) ? ate : today;
+  const fromIso = lisbonLocalToIso(from + "T00:00");
+  const toIso = new Date(new Date(lisbonLocalToIso(to + "T00:00")).getTime() + 864e5).toISOString();
+  return { from, to, fromIso, toIso };
+}
+__name(period, "period");
+function periodForm(url, action) {
+  const p = period(url);
+  const t = lisbonParts().day;
+  const y = t.slice(0, 4);
+  const firstOfMonth = t.slice(0, 8) + "01";
+  const prev = new Date(Date.UTC(Number(y), Number(t.slice(5, 7)) - 2, 1)).toISOString().slice(0, 10);
+  const prevEnd = new Date(Date.UTC(Number(y), Number(t.slice(5, 7)) - 1, 0)).toISOString().slice(0, 10);
+  return html`<form class="period" method="get" action="${action}">
+  <label>De <input type="date" name="de" value="${p.from}"></label><label>até <input type="date" name="ate" value="${p.to}"></label><button class="btn btn-small">Aplicar</button>
+  <a href="${action}?de=${firstOfMonth}&ate=${t}">Este mês</a><a href="${action}?de=${prev}&ate=${prevEnd}">Mês anterior</a><a href="${action}?de=${y}-01-01&ate=${t}">Este ano</a>
+</form>`;
+}
+__name(periodForm, "periodForm");
+async function funnel(ctx, fromIso, toIso, fromDay, toDay) {
+  const env = ctx.env;
+  const [cohort, visits, conv, show, avg, byChannel, convByChannel] = await Promise.all([
+    first(env, `WITH c AS (SELECT l.id, ${RANK_SQL} AS mr, l.status FROM leads l WHERE l.created_at >= ? AND l.created_at < ?)
+      SELECT COUNT(*) AS total, SUM(mr >= 1) AS contactados, SUM(mr >= 3) AS agendadas, SUM(mr >= 4) AS realizadas, SUM(mr >= 5) AS negociacao, SUM(mr >= 6) AS convertidos,
+      SUM(status = 'nao_convertido') AS perdidos FROM c`, fromIso, toIso),
+    first(env, "SELECT COALESCE(SUM(count), 0) AS n FROM visits_daily WHERE day >= ? AND day <= ?", fromDay, toDay),
+    first(env, "SELECT COUNT(*) AS n FROM leads WHERE status = 'convertido' AND converted_at >= ? AND converted_at < ?", fromIso, toIso),
+    first(env, "SELECT SUM(status = 'realizada') AS r, SUM(status = 'faltou') AS f FROM booking_requests WHERE scheduled_at >= ? AND scheduled_at < ?", fromIso, toIso),
+    first(env, "SELECT AVG(julianday(converted_at) - julianday(created_at)) AS d FROM leads WHERE status = 'convertido' AND converted_at >= ? AND converted_at < ?", fromIso, toIso),
+    all(env, "SELECT channel, COUNT(*) AS n FROM leads WHERE created_at >= ? AND created_at < ? GROUP BY channel ORDER BY n DESC", fromIso, toIso),
+    all(env, "SELECT channel, COUNT(*) AS n FROM leads WHERE status = 'convertido' AND converted_at >= ? AND converted_at < ? GROUP BY channel ORDER BY n DESC", fromIso, toIso)
+  ]);
+  return { cohort: cohort || {}, visits: visits?.n || 0, newMembers: conv?.n || 0, show: show || {}, avgDays: avg?.d, byChannel, convByChannel };
+}
+__name(funnel, "funnel");
+function bars(rows, la, lb) {
+  const max = Math.max(1, ...rows.map((r) => Math.max(r.a, r.b)));
+  const W = 720, H2 = 220, pad = 28, bw = (W - pad * 2) / rows.length;
+  return raw(`<figure class="chart"><svg viewBox="0 0 ${W} ${H2 + 30}" role="img" aria-label="Leads e novos s\xF3cios por m\xEAs">
+${rows.map((r, i) => {
+    const x = pad + i * bw;
+    const ha = r.a / max * H2;
+    const hb = r.b / max * H2;
+    return `<g><rect x="${x + bw * 0.12}" y="${H2 - ha}" width="${bw * 0.36}" height="${ha}" rx="3" class="ba"><title>${r.label}: ${r.a} ${la}</title></rect>
+<rect x="${x + bw * 0.52}" y="${H2 - hb}" width="${bw * 0.36}" height="${hb}" rx="3" class="bb"><title>${r.label}: ${r.b} ${lb}</title></rect>
+${r.a ? `<text x="${x + bw * 0.3}" y="${H2 - ha - 4}" text-anchor="middle" class="v">${r.a}</text>` : ""}${r.b ? `<text x="${x + bw * 0.7}" y="${H2 - hb - 4}" text-anchor="middle" class="v">${r.b}</text>` : ""}
+<text x="${x + bw / 2}" y="${H2 + 18}" text-anchor="middle" class="l">${r.label}</text></g>`;
+  }).join("")}
+<line x1="${pad}" x2="${W - pad}" y1="${H2}" y2="${H2}" class="axis"/></svg>
+<figcaption><span class="key ka"></span>${la} <span class="key kb"></span>${lb}</figcaption></figure>`);
+}
+__name(bars, "bars");
+async function dashboard(ctx) {
+  const env = ctx.env;
+  const p = period(ctx.url);
+  const now = nowIso();
+  const months = [];
+  const t = lisbonParts();
+  for (let i = 11; i >= 0; i--) {
+    const d = new Date(Date.UTC(Number(t.day.slice(0, 4)), Number(t.day.slice(5, 7)) - 1 - i, 1));
+    months.push(d.toISOString().slice(0, 7));
+  }
+  const [f, pipeline, monthlyLeads, monthlyConv, overdue, upcoming, newCount, contacts] = await Promise.all([
+    funnel(ctx, p.fromIso, p.toIso, p.from, p.to),
+    all(env, "SELECT status, COUNT(*) AS n FROM leads WHERE anonymized_at IS NULL GROUP BY status"),
+    all(env, "SELECT substr(created_at, 1, 7) AS m, COUNT(*) AS n FROM leads WHERE created_at >= ? GROUP BY m", months[0] + "-01"),
+    all(env, "SELECT substr(converted_at, 1, 7) AS m, COUNT(*) AS n FROM leads WHERE status = 'convertido' AND converted_at >= ? GROUP BY m", months[0] + "-01"),
+    first(env, "SELECT COUNT(*) AS n FROM leads WHERE anonymized_at IS NULL AND status NOT IN ('convertido','nao_convertido') AND next_contact_at < ?", now),
+    all(env, `SELECT b.scheduled_at, l.id, l.name, t.name AS tname FROM booking_requests b JOIN leads l ON l.id = b.lead_id LEFT JOIN class_types t ON t.id = b.class_type_id
+      WHERE b.status = 'agendada' AND b.scheduled_at >= ? ORDER BY b.scheduled_at LIMIT 6`, new Date(Date.now() - 3 * 36e5).toISOString()),
+    first(env, "SELECT COUNT(*) AS n FROM leads WHERE status = 'novo' AND anonymized_at IS NULL"),
+    first(env, "SELECT COUNT(*) AS n FROM contact_requests WHERE status = 'novo'")
+  ]);
+  const pc = Object.fromEntries(pipeline.map((r) => [r.status, r.n]));
+  const total = pipeline.reduce((a, r) => a + r.n, 0);
+  const ml = Object.fromEntries(monthlyLeads.map((r) => [r.m, r.n]));
+  const mc = Object.fromEntries(monthlyConv.map((r) => [r.m, r.n]));
+  const MON = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+  const c = f.cohort;
+  return adminPage(ctx, "Painel", html`
+<header class="page-title"><h1>Painel comercial</h1>${periodForm(ctx.url, "/admin")}</header>
+${(newCount?.n || 0) + (contacts?.n || 0) + (overdue?.n || 0) ? html`<div class="alerts">
+  ${newCount?.n ? html`<a class="alert" href="/admin/leads?status=novo"><strong>${newCount.n}</strong> lead(s) novo(s) por contactar</a>` : ""}
+  ${overdue?.n ? html`<a class="alert warn" href="/admin/leads?proximo=atrasado"><strong>${overdue.n}</strong> contacto(s) em atraso</a>` : ""}
+  ${contacts?.n ? html`<a class="alert" href="/admin/contactos"><strong>${contacts.n}</strong> pedido(s) de contacto por tratar</a>` : ""}
+</div>` : ""}
+<section class="kpis">
+  <div class="kpi hero"><p>Novos sócios</p><strong>${f.newMembers}</strong><span>convertidos no período</span></div>
+  <div class="kpi"><p>Leads no período</p><strong>${c.total || 0}</strong><span>${f.visits ? `${pct(c.total || 0, f.visits)} das visitas` : "sem visitas registadas"}</span></div>
+  <div class="kpi"><p>Aulas experimentais agendadas</p><strong>${c.agendadas || 0}</strong><span>${pct(c.agendadas || 0, c.total || 0)} dos leads</span></div>
+  <div class="kpi"><p>Aulas experimentais realizadas</p><strong>${c.realizadas || 0}</strong><span>comparência ${pct(f.show.r || 0, (f.show.r || 0) + (f.show.f || 0))}</span></div>
+  <div class="kpi"><p>Taxa de conversão</p><strong>${pct(c.convertidos || 0, c.total || 0)}</strong><span>leads do período que já são sócios</span></div>
+  <div class="kpi"><p>Não convertidos</p><strong>${c.perdidos || 0}</strong><span>dos leads do período</span></div>
+</section>
+<div class="grid-2">
+<section class="card"><h2>Situação atual dos leads</h2><p class="small">Total: ${total}</p>
+  <ul class="pipeline">${STATUS_ORDER.map((s) => html`<li><a href="/admin/leads?status=${s}">${statusPill(s)}<strong>${pc[s] || 0}</strong></a><span class="bar" style="width:${total ? Math.round((pc[s] || 0) / total * 100) : 0}%"></span></li>`)}</ul>
+</section>
+<section class="card"><h2>Origem dos contactos (período)</h2>
+  ${f.byChannel.length ? html`<table class="table compact"><thead><tr><th>Origem</th><th>Leads</th><th>Sócios</th></tr></thead><tbody>${f.byChannel.map((r) => html`<tr><td>${CHANNELS[r.channel] || r.channel}</td><td>${r.n}</td><td>${f.convByChannel.find((x) => x.channel === r.channel)?.n || 0}</td></tr>`)}</tbody></table>` : html`<p class="empty">Ainda sem leads neste período.</p>`}
+</section>
+</div>
+<section class="card"><h2>Evolução mensal (últimos 12 meses)</h2>
+  ${bars(months.map((m) => ({ label: `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`, a: ml[m] || 0, b: mc[m] || 0 })), "leads", "novos s\xF3cios")}
+</section>
+<section class="card"><h2>Próximas aulas experimentais</h2>
+  ${upcoming.length ? html`<ul class="tasks">${upcoming.map((u) => html`<li><span><a href="/admin/leads/${u.id}"><strong>${u.name}</strong></a><br><span class="small">${u.tname || "\u2014"}</span></span><time>${fmtDate(u.scheduled_at, true)}</time></li>`)}</ul>` : html`<p class="empty">Sem aulas experimentais agendadas.</p>`}
+</section>`);
+}
+__name(dashboard, "dashboard");
+async function funnelPage(ctx) {
+  const p = period(ctx.url);
+  const f = await funnel(ctx, p.fromIso, p.toIso, p.from, p.to);
+  const c = f.cohort;
+  const steps = [
+    ["Visitantes (visitas ao site)", f.visits, null],
+    ["Leads", c.total || 0, f.visits],
+    ["Aulas marcadas", c.agendadas || 0, c.total || 0],
+    ["Aulas realizadas", c.realizadas || 0, c.agendadas || 0],
+    ["Negocia\xE7\xE3o", c.negociacao || 0, c.realizadas || 0],
+    ["Novos s\xF3cios", c.convertidos || 0, c.negociacao || 0]
+  ];
+  const max = Math.max(1, ...steps.map((s) => s[1]));
+  return adminPage(ctx, "Funil e m\xE9tricas", html`
+<header class="page-title"><h1>Funil comercial</h1>${periodForm(ctx.url, "/admin/funil")}</header>
+<p class="intro">Coorte: leads que entraram entre ${fmtDate(p.fromIso)} e ${fmtDate(new Date(new Date(p.toIso).getTime() - 1).toISOString())}, e até onde chegaram no funil (mesmo que tenham saltado etapas). Pedidos de informação geral não contam como sócios.</p>
+<section class="card"><ol class="funnel">${steps.map(([l, n, prev]) => html`<li><span class="fl">${l}</span><span class="fb"><i style="width:${Math.max(2, Math.round(n / max * 100))}%"></i></span><strong>${n}</strong><span class="small">${prev !== null ? pct(n, prev) : ""}</span></li>`)}</ol></section>
+<section class="kpis">
+  <div class="kpi"><p>Visitante → lead</p><strong>${pct(c.total || 0, f.visits)}</strong></div>
+  <div class="kpi"><p>Lead → aula marcada</p><strong>${pct(c.agendadas || 0, c.total || 0)}</strong></div>
+  <div class="kpi"><p>Taxa de comparência</p><strong>${pct(f.show.r || 0, (f.show.r || 0) + (f.show.f || 0))}</strong><span>aulas com data no período: ${f.show.r || 0} realizadas, ${f.show.f || 0} faltas</span></div>
+  <div class="kpi"><p>Aula → sócio</p><strong>${pct(c.convertidos || 0, c.realizadas || 0)}</strong></div>
+  <div class="kpi hero"><p>Conversão global</p><strong>${pct(c.convertidos || 0, c.total || 0)}</strong><span>lead → sócio</span></div>
+  <div class="kpi"><p>Tempo médio até conversão</p><strong>${f.avgDays !== null && f.avgDays !== void 0 ? `${Math.round(f.avgDays)} dias` : "\u2014"}</strong><span>sócios convertidos no período</span></div>
+</section>
+<section class="card"><h2>Origem dos novos sócios (convertidos no período)</h2>
+${f.convByChannel.length ? html`<table class="table compact"><thead><tr><th>Origem</th><th>Novos sócios</th></tr></thead><tbody>${f.convByChannel.map((r) => html`<tr><td>${CHANNELS[r.channel] || r.channel}</td><td>${r.n}</td></tr>`)}</tbody></table>` : html`<p class="empty">Sem conversões neste período.</p>`}
+</section>
+<p class="small">As visitas são contadas sem cookies (uma por entrada no site vinda de fora). Leitores com bloqueadores ou sem JavaScript não são contados, por isso a taxa visitante → lead é aproximada.</p>`);
+}
+__name(funnelPage, "funnelPage");
+async function tasksPage(ctx) {
+  const env = ctx.env;
+  const now = nowIso();
+  const mine = ctx.url.searchParams.get("minhas") === "1";
+  const own = mine ? " AND t.assignee_id = ?" : "";
+  const b = mine ? [ctx.user.id] : [];
+  const [tasks, followups, stale, trials] = await Promise.all([
+    all(env, `SELECT t.*, l.name, l.id AS lid, COALESCE(u.name, u.email) AS aname FROM lead_tasks t JOIN leads l ON l.id = t.lead_id LEFT JOIN admin_users u ON u.id = t.assignee_id
+      WHERE t.done_at IS NULL${own} ORDER BY t.due_at LIMIT 200`, ...b),
+    all(env, `SELECT l.id, l.name, l.status, l.next_contact_at FROM leads l WHERE l.anonymized_at IS NULL AND l.status NOT IN ('convertido','nao_convertido')
+      AND l.next_contact_at IS NOT NULL AND l.next_contact_at < ?${mine ? " AND l.owner_id = ?" : ""} ORDER BY l.next_contact_at LIMIT 100`, new Date(Date.now() + 7 * 864e5).toISOString(), ...b),
+    all(env, `SELECT l.id, l.name, l.status, l.created_at, l.updated_at FROM leads l WHERE l.anonymized_at IS NULL AND l.status NOT IN ('convertido','nao_convertido')
+      AND l.next_contact_at IS NULL AND NOT EXISTS (SELECT 1 FROM lead_tasks t WHERE t.lead_id = l.id AND t.done_at IS NULL)
+      AND l.updated_at < ?${mine ? " AND l.owner_id = ?" : ""} ORDER BY l.updated_at LIMIT 100`, new Date(Date.now() - 2 * 864e5).toISOString(), ...b),
+    all(env, `SELECT b.id, b.scheduled_at, b.status, l.id AS lid, l.name, t.name AS tname FROM booking_requests b JOIN leads l ON l.id = b.lead_id LEFT JOIN class_types t ON t.id = b.class_type_id
+      WHERE b.status = 'agendada' AND b.scheduled_at >= ? ORDER BY b.scheduled_at LIMIT 50`, new Date(Date.now() - 24 * 36e5).toISOString())
+  ]);
+  const newNoContact = await all(env, "SELECT id, name, created_at FROM leads WHERE status = 'novo' AND anonymized_at IS NULL ORDER BY created_at LIMIT 50");
+  return adminPage(ctx, "Tarefas e seguimento", html`
+<header class="page-title"><h1>Tarefas e seguimento</h1><nav class="row"><a href="/admin/tarefas"${!mine ? raw(' aria-current="page"') : ""}>Todas</a><a href="/admin/tarefas?minhas=1"${mine ? raw(' aria-current="page"') : ""}>Só as minhas</a></nav></header>
+<div class="grid-2">
+<section class="card"><h2>Novos contactos por tratar (${newNoContact.length})</h2>
+  ${newNoContact.length ? html`<ul class="tasks">${newNoContact.map((l) => html`<li><a href="/admin/leads/${l.id}"><strong>${l.name}</strong></a><span class="small">entrou ${fmtDate(l.created_at, true)}</span></li>`)}</ul>` : html`<p class="empty">Tudo tratado.</p>`}</section>
+<section class="card"><h2>Aulas experimentais próximas</h2>
+  ${trials.length ? html`<ul class="tasks">${trials.map((t) => html`<li><span><a href="/admin/leads/${t.lid}"><strong>${t.name}</strong></a><br><span class="small">${t.tname || "\u2014"}</span></span><time class="${t.scheduled_at < now ? "late" : ""}">${fmtDate(t.scheduled_at, true)}</time></li>`)}</ul>` : html`<p class="empty">Sem aulas agendadas.</p>`}</section>
+<section class="card"><h2>Tarefas pendentes</h2>
+  ${tasks.length ? html`<ul class="tasks">${tasks.map((t) => html`<li class="${t.due_at < now ? "late" : ""}"><span><strong>${t.title}</strong><br><a href="/admin/leads/${t.lid}">${t.name}</a> <span class="small">· ${fmtDate(t.due_at, true)}${t.aname ? ` \xB7 ${t.aname}` : ""}</span></span>
+    <form method="post" action="/admin/tarefas/${t.id}/concluir">${csrf(ctx)}<button class="btn btn-small">Concluir</button></form></li>`)}</ul>` : html`<p class="empty">Sem tarefas pendentes.</p>`}</section>
+<section class="card"><h2>Contactos agendados (atrasados e próximos 7 dias)</h2>
+  ${followups.length ? html`<ul class="tasks">${followups.map((l) => html`<li class="${l.next_contact_at < now ? "late" : ""}"><span><a href="/admin/leads/${l.id}"><strong>${l.name}</strong></a><br>${statusPill(l.status)}</span><time>${fmtDate(l.next_contact_at, true)}</time></li>`)}</ul>` : html`<p class="empty">Nada agendado.</p>`}</section>
+<section class="card wide"><h2>Leads sem seguimento</h2><p class="small">Em aberto, sem próxima data de contacto nem tarefas, e sem alterações há mais de 2 dias.</p>
+  ${stale.length ? html`<ul class="tasks">${stale.map((l) => html`<li><span><a href="/admin/leads/${l.id}"><strong>${l.name}</strong></a> ${statusPill(l.status)}</span><span class="small">última alteração ${fmtDate(l.updated_at)}</span></li>`)}</ul>` : html`<p class="empty">Todos os leads em aberto têm seguimento.</p>`}</section>
+</div>`);
+}
+__name(tasksPage, "tasksPage");
+
+// src/admin/defs.ts
+var classOptions = /* @__PURE__ */ __name(async (ctx) => (await all(ctx.env, "SELECT id, name FROM class_types WHERE archived = 0 ORDER BY name")).map((r) => [String(r.id), r.name]), "classOptions");
+var instructorOptions = /* @__PURE__ */ __name(async (ctx) => (await all(ctx.env, "SELECT id, name FROM instructors WHERE active = 1 ORDER BY name")).map((r) => [String(r.id), r.name]), "instructorOptions");
+var planOptions = /* @__PURE__ */ __name(async (ctx) => (await all(ctx.env, "SELECT id, name FROM membership_plans ORDER BY sort")).map((r) => [String(r.id), r.name]), "planOptions");
+var goalOpts = Object.entries(FILTER_GOALS);
+var DEFS = {
+  modalidades: {
+    table: "class_types",
+    path: "/admin/modalidades",
+    title: "Modalidades",
+    singular: "modalidade",
+    order: "archived, sort, name",
+    remove: "archive",
+    listSql: "SELECT t.*, (SELECT COUNT(*) FROM class_schedules s WHERE s.class_type_id = t.id AND s.published = 1) AS n FROM class_types t ORDER BY archived, sort, name",
+    intro: "As modalidades inativas ou arquivadas deixam de aparecer no site. Os filtros por objetivo usam as etiquetas escolhidas.",
+    list: [["name", "Nome"], ["intensity", "Intensidade"], ["duration_min", "Dura\xE7\xE3o", (r) => `${r.duration_min} min`], ["n", "Aulas/semana"], ["active", "Ativa", (r) => r.archived ? "Arquivada" : yesNo(r.active)]],
+    fields: [
+      { name: "name", label: "Nome", type: "text", required: true, max: 60 },
+      { name: "slug", label: "Endere\xE7o (slug)", type: "slug", help: "Gerado a partir do nome se ficar vazio. Ex.: treino-funcional" },
+      { name: "summary", label: "Resumo (uma frase)", type: "text", max: 160 },
+      { name: "description", label: "Descri\xE7\xE3o", type: "textarea" },
+      { name: "objectives", label: "Objetivos (um por linha)", type: "textarea" },
+      { name: "benefits", label: "Benef\xEDcios (um por linha)", type: "textarea" },
+      { name: "goals", label: "Filtros por objetivo", type: "tags", options: goalOpts },
+      { name: "intensity", label: "Intensidade (1 a 5)", type: "number", min: 1, max: 5, required: true },
+      { name: "duration_min", label: "Dura\xE7\xE3o habitual (minutos)", type: "number", min: 5, max: 180, required: true },
+      { name: "photo_id", label: "Fotografia", type: "image" },
+      { name: "sort", label: "Ordem", type: "number" },
+      { name: "active", label: "Ativa (vis\xEDvel no site)", type: "checkbox" }
+    ],
+    newDefaults: { intensity: 3, duration_min: 30, active: 1, sort: 50 },
+    validate: /* @__PURE__ */ __name(async (d) => {
+      d.archived = 0;
+      if (d.intensity < 1 || d.intensity > 5) return "A intensidade tem de estar entre 1 e 5.";
+      return null;
+    }, "validate")
+  },
+  horarios: {
+    table: "class_schedules",
+    path: "/admin/horarios",
+    title: "Hor\xE1rios",
+    singular: "aula",
+    order: "weekday, start_time",
+    remove: "delete",
+    listSql: "SELECT s.*, t.name AS tname, i.name AS iname FROM class_schedules s JOIN class_types t ON t.id = s.class_type_id LEFT JOIN instructors i ON i.id = s.instructor_id ORDER BY s.weekday, s.start_time",
+    intro: "Hor\xE1rio semanal informativo apresentado no site. As reservas e vagas continuam a ser geridas no Regybox.",
+    list: [["weekday", "Dia", (r) => WEEKDAYS[r.weekday]], ["start_time", "Hora"], ["tname", "Modalidade"], ["iname", "Instrutor"], ["duration_min", "Dura\xE7\xE3o", (r) => `${r.duration_min} min`], ["published", "Publicada", (r) => yesNo(r.published)]],
+    fields: [
+      { name: "weekday", label: "Dia da semana", type: "select", required: true, options: [1, 2, 3, 4, 5, 6, 7].map((d) => [String(d), WEEKDAYS[d]]) },
+      { name: "start_time", label: "Hora de in\xEDcio", type: "time", required: true },
+      { name: "class_type_id", label: "Modalidade", type: "select", required: true, options: classOptions },
+      { name: "instructor_id", label: "Instrutor", type: "select", options: instructorOptions },
+      { name: "duration_min", label: "Dura\xE7\xE3o (minutos)", type: "number", min: 5, max: 180, required: true },
+      { name: "availability", label: "Disponibilidade (nota informativa)", type: "text", help: "Ex.: 12 bicicletas. N\xE3o indique vagas em tempo real." },
+      { name: "published", label: "Publicada no site", type: "checkbox" }
+    ],
+    newDefaults: { duration_min: 30, published: 1 }
+  },
+  instrutores: {
+    table: "instructors",
+    path: "/admin/instrutores",
+    title: "Instrutores",
+    singular: "instrutor",
+    order: "sort, name",
+    remove: "delete",
+    list: [["name", "Nome"], ["role_title", "Fun\xE7\xE3o"], ["show_public", "Vis\xEDvel no site", (r) => yesNo(r.show_public)], ["active", "Ativo", (r) => yesNo(r.active)]],
+    fields: [
+      { name: "name", label: "Nome", type: "text", required: true },
+      { name: "role_title", label: "Fun\xE7\xE3o", type: "text" },
+      { name: "bio", label: "Apresenta\xE7\xE3o curta", type: "textarea", rows: 3 },
+      { name: "photo_id", label: "Fotografia", type: "image", help: "Publique apenas com autoriza\xE7\xE3o do instrutor." },
+      { name: "show_public", label: "Mostrar no site (equipa e hor\xE1rios)", type: "checkbox" },
+      { name: "active", label: "Ativo", type: "checkbox" },
+      { name: "sort", label: "Ordem", type: "number" }
+    ],
+    newDefaults: { active: 1, show_public: 1, sort: 50 }
+  },
+  planos: {
+    table: "membership_plans",
+    path: "/admin/planos",
+    title: "Planos e mensalidades",
+    singular: "plano",
+    order: "sort",
+    remove: "none",
+    intro: "Desative um plano para o retirar do site sem perder o hist\xF3rico de convers\xF5es.",
+    list: [["name", "Plano"], ["price_cents", "Pre\xE7o", (r) => `${euro(r.price_cents)}/${PERIODS[r.period]}`], ["commitment", "Fideliza\xE7\xE3o"], ["active", "Ativo", (r) => yesNo(r.active)]],
+    fields: [
+      { name: "name", label: "Nome", type: "text", required: true },
+      { name: "slug", label: "Endere\xE7o (slug)", type: "slug" },
+      { name: "tagline", label: "Frase curta", type: "text" },
+      { name: "price_cents", label: "Pre\xE7o", type: "money", required: true },
+      { name: "period", label: "Periodicidade", type: "select", required: true, options: Object.entries(PERIODS).map(([k, v]) => [k, v]) },
+      { name: "hours_included", label: "Hor\xE1rios inclu\xEDdos", type: "text" },
+      { name: "classes_included", label: "Modalidades inclu\xEDdas", type: "text" },
+      { name: "commitment", label: "Fideliza\xE7\xE3o", type: "text" },
+      { name: "benefits", label: "Benef\xEDcios (um por linha)", type: "textarea" },
+      { name: "conditions", label: "Condi\xE7\xF5es", type: "textarea", rows: 3 },
+      { name: "highlight", label: "Destacar este plano", type: "checkbox" },
+      { name: "active", label: "Ativo (vis\xEDvel no site)", type: "checkbox" },
+      { name: "sort", label: "Ordem", type: "number" }
+    ],
+    newDefaults: { period: "mensal", active: 1, sort: 50 }
+  },
+  servicos: {
+    table: "services",
+    path: "/admin/servicos",
+    title: "Treino personalizado",
+    singular: "servi\xE7o",
+    order: "sort",
+    remove: "none",
+    list: [["name", "Servi\xE7o"], ["price_from_cents", "Desde", (r) => r.price_from_cents ? money(r.price_from_cents) : "Sob consulta"], ["active", "Ativo", (r) => yesNo(r.active)]],
+    fields: [
+      { name: "name", label: "Nome", type: "text", required: true },
+      { name: "slug", label: "Endere\xE7o (slug)", type: "slug" },
+      { name: "summary", label: "Resumo", type: "text", max: 200 },
+      { name: "description", label: "Descri\xE7\xE3o", type: "textarea" },
+      { name: "features", label: "O que inclui (um por linha)", type: "textarea" },
+      { name: "benefits", label: "Benef\xEDcios (um por linha)", type: "textarea" },
+      { name: "conditions", label: "Condi\xE7\xF5es comerciais", type: "textarea", rows: 3 },
+      { name: "price_from_cents", label: 'Pre\xE7o "desde" (vazio = sob consulta)', type: "money" },
+      { name: "price_note", label: "Nota do pre\xE7o", type: "text", help: "Ex.: /m\xEAs \xB7 1 sess\xE3o de 30 min por semana" },
+      { name: "photo_id", label: "Fotografia", type: "image" },
+      { name: "active", label: "Ativo", type: "checkbox" },
+      { name: "sort", label: "Ordem", type: "number" }
+    ],
+    newDefaults: { active: 1, sort: 50 }
+  },
+  campanhas: {
+    table: "campaigns",
+    path: "/admin/campanhas",
+    title: "Campanhas",
+    singular: "campanha",
+    order: "active DESC, id DESC",
+    remove: "delete",
+    listSql: "SELECT c.*, (SELECT COUNT(*) FROM leads l WHERE l.campaign_id = c.id) AS leads, (SELECT COUNT(*) FROM leads l WHERE l.campaign_id = c.id AND l.status = 'convertido') AS conv FROM campaigns c ORDER BY active DESC, id DESC",
+    intro: "Use o c\xF3digo da campanha como utm_campaign nas liga\xE7\xF5es (ex.: ?utm_source=instagram&utm_campaign=janeiro2027). Os leads ficam associados automaticamente.",
+    list: [
+      ["name", "Campanha"],
+      ["code", "C\xF3digo (utm_campaign)"],
+      ["leads", "Leads"],
+      ["conv", "S\xF3cios"],
+      ["active", "Ativa", (r) => yesNo(r.active)],
+      ["links", "Liga\xE7\xF5es para partilhar", (r) => html`<details><summary>Ver</summary><ul class="utm-links">${[["instagram", "social"], ["facebook", "social"], ["whatsapp", "mensagem"], ["cartaz", "offline"]].map(([src, med]) => html`<li><span class="small">${src}</span><input readonly value="/aula-experimental?utm_source=${src}&utm_medium=${med}&utm_campaign=${r.code}" data-utm></li>`)}</ul></details>`]
+    ],
+    fields: [
+      { name: "name", label: "Nome", type: "text", required: true },
+      { name: "code", label: "C\xF3digo (utm_campaign)", type: "slug", required: true, help: "S\xF3 letras, n\xFAmeros e h\xEDfenes." },
+      { name: "description", label: "Descri\xE7\xE3o interna", type: "textarea", rows: 3 },
+      { name: "plan_id", label: "Plano associado", type: "select", options: planOptions },
+      { name: "banner_text", label: "Faixa no topo do site (opcional)", type: "text", max: 160 },
+      { name: "starts_on", label: "In\xEDcio", type: "date" },
+      { name: "ends_on", label: "Fim", type: "date" },
+      { name: "active", label: "Ativa", type: "checkbox" }
+    ],
+    newDefaults: { active: 1 }
+  },
+  testemunhos: {
+    table: "testimonials",
+    path: "/admin/testemunhos",
+    title: "Testemunhos",
+    singular: "testemunho",
+    order: "sort",
+    remove: "delete",
+    intro: "Publique apenas testemunhos reais, com autoriza\xE7\xE3o escrita do autor. Sem autoriza\xE7\xE3o confirmada, o testemunho n\xE3o aparece no site.",
+    list: [["author", "Autor"], ["quote", "Testemunho", (r) => String(r.quote).slice(0, 80)], ["consent_confirmed", "Autoriza\xE7\xE3o", (r) => yesNo(r.consent_confirmed)], ["active", "Ativo", (r) => yesNo(r.active)]],
+    fields: [
+      { name: "author", label: "Nome do autor", type: "text", required: true },
+      { name: "detail", label: "Detalhe (ex.: S\xF3cia desde 2023)", type: "text" },
+      { name: "quote", label: "Testemunho", type: "textarea", required: true },
+      { name: "photo_id", label: "Fotografia (opcional)", type: "image" },
+      { name: "consent_confirmed", label: "Confirmo que o autor autorizou a publica\xE7\xE3o", type: "checkbox" },
+      { name: "active", label: "Ativo", type: "checkbox" },
+      { name: "sort", label: "Ordem", type: "number" }
+    ],
+    newDefaults: { active: 1, sort: 50 }
+  },
+  faq: {
+    table: "faqs",
+    path: "/admin/faq",
+    title: "Perguntas frequentes",
+    singular: "pergunta",
+    order: "sort",
+    remove: "delete",
+    list: [["category", "Tema"], ["question", "Pergunta"], ["active", "Ativa", (r) => yesNo(r.active)]],
+    fields: [
+      { name: "category", label: "Tema", type: "text", required: true },
+      { name: "question", label: "Pergunta", type: "text", required: true, max: 200 },
+      { name: "answer", label: "Resposta", type: "textarea", required: true },
+      { name: "active", label: "Ativa", type: "checkbox" },
+      { name: "sort", label: "Ordem", type: "number" }
+    ],
+    newDefaults: { active: 1, sort: 50, category: "Geral" }
+  }
+};
+async function slugTaken(ctx, table, col, val, id) {
+  return !!await first(ctx.env, `SELECT id FROM ${table} WHERE ${col} = ? AND id <> ?`, val, id || 0);
+}
+__name(slugTaken, "slugTaken");
+
+// src/admin/other.ts
+async function contactsList(ctx) {
+  const st = ctx.url.searchParams.get("estado") || "novo";
+  const p = Math.max(1, intOrNull(ctx.url.searchParams.get("p")) || 1);
+  const rows = await all(ctx.env, "SELECT * FROM contact_requests WHERE anonymized_at IS NULL AND status = ? ORDER BY created_at DESC LIMIT 51 OFFSET ?", st, (p - 1) * 50);
+  return adminPage(ctx, "Pedidos de contacto", html`
+<header class="page-title"><h1>Pedidos de contacto</h1><nav class="row">${["novo", "tratado", "arquivado"].map((s) => html`<a href="/admin/contactos?estado=${s}"${st === s ? raw(' aria-current="page"') : ""}>${s === "novo" ? "Por tratar" : s === "tratado" ? "Tratados" : "Arquivados"}</a>`)}</nav></header>
+<p class="intro">Pedidos gerais de informação. Não contam como leads nem como novos sócios, a menos que os converta em lead.</p>
+<div class="stack-list">${rows.slice(0, 50).map((r) => html`<article class="card">
+  <header class="row between"><div><strong>${r.name}</strong> <span class="small">· ${fmtDate(r.created_at, true)}</span><br><span class="small">${r.contact || ""}${r.email ? html` · <a href="mailto:${r.email}">${r.email}</a>` : ""}</span></div>
+  ${r.lead_id ? html`<a href="/admin/leads/${r.lead_id}">Ver lead</a>` : ""}</header>
+  <h3>${r.subject}</h3><p class="quote-box">${r.message}</p>
+  <form method="post" action="/admin/contactos/${r.id}" class="row">${csrf(ctx)}
+    ${r.status !== "tratado" ? html`<button name="action" value="tratado" class="btn btn-small">Marcar como tratado</button>` : ""}
+    ${!r.lead_id && r.contact ? html`<button name="action" value="lead" class="btn btn-small btn-primary">Converter em lead</button>` : ""}
+    ${r.status !== "arquivado" ? html`<button name="action" value="arquivado" class="btn btn-small btn-ghost">Arquivar</button>` : ""}
+    ${r.contact ? html`<a class="btn btn-small btn-wa" href="https://wa.me/${String(r.contact).replace(/\D/g, "")}" target="_blank" rel="noopener">WhatsApp</a>` : ""}
+  </form></article>`)}
+${rows.length ? "" : html`<p class="empty card">Sem pedidos.</p>`}</div>
+${pager(ctx.url, p, rows.length > 50)}`);
+}
+__name(contactsList, "contactsList");
+async function contactAction(ctx, id) {
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  const r = await first(ctx.env, "SELECT * FROM contact_requests WHERE id = ? AND anonymized_at IS NULL", id);
+  if (!r) throw new HttpError(404, "Pedido n\xE3o encontrado.");
+  const a = f.get("action");
+  if (a === "tratado" || a === "arquivado") {
+    await run(ctx.env, "UPDATE contact_requests SET status = ?, handled_by = ? WHERE id = ?", a, ctx.user.id, id);
+    return redirect(`/admin/contactos?ok=${encodeURIComponent("Pedido atualizado.")}`);
+  }
+  if (a === "lead") {
+    const lid = crypto.randomUUID();
+    const mkt = await first(ctx.env, "SELECT granted FROM consent_records WHERE subject_type = 'contacto' AND subject_id = ? AND purpose = 'marketing' ORDER BY id DESC", String(id));
+    await ctx.env.DB.batch([
+      ctx.env.DB.prepare("INSERT INTO leads (id, name, phone, email, message, form, channel, source_page, owner_id, marketing_consent) VALUES (?, ?, ?, ?, ?, 'contacto', 'direto', ?, ?, ?)").bind(lid, r.name, r.contact, r.email, `${r.subject}: ${r.message}`.slice(0, 1e3), r.source_page, ctx.user.id, mkt?.granted ? 1 : 0),
+      ctx.env.DB.prepare("INSERT INTO lead_status_history (lead_id, from_status, to_status, user_id) VALUES (?, NULL, 'novo', ?)").bind(lid, ctx.user.id),
+      ctx.env.DB.prepare("UPDATE contact_requests SET lead_id = ?, status = 'tratado', handled_by = ? WHERE id = ?").bind(lid, ctx.user.id, id),
+      ctx.env.DB.prepare(`INSERT INTO consent_records (subject_type, subject_id, purpose, granted, policy_version, text_shown, source_page, created_at)
+        SELECT 'lead', ?, purpose, granted, policy_version, text_shown, source_page, created_at FROM consent_records WHERE subject_type = 'contacto' AND subject_id = ?`).bind(lid, String(id))
+    ]);
+    await audit(ctx.env, ctx.user.id, "converter_contacto", "leads", lid);
+    return redirect(`/admin/leads/${lid}?ok=${encodeURIComponent("Lead criado a partir do pedido de contacto.")}`);
+  }
+  throw new HttpError(400, "A\xE7\xE3o inv\xE1lida.");
+}
+__name(contactAction, "contactAction");
+var BLOCKS = [
+  { group: "P\xE1gina inicial", items: [
+    ["hero_kicker", "Sobret\xEDtulo", "text"],
+    ["hero_title", "T\xEDtulo principal", "text"],
+    ["hero_subtitle", "Subt\xEDtulo", "textarea"],
+    ["value_title", "Proposta de valor \u2014 t\xEDtulo", "text"],
+    ["value_text", "Proposta de valor \u2014 texto", "textarea"],
+    ["differentiators", "Diferencia\xE7\xE3o (um por linha: T\xEDtulo|Descri\xE7\xE3o)", "textarea"],
+    ["groups_intro", "Introdu\xE7\xE3o \xE0s aulas de grupo", "textarea"],
+    ["pt_intro", "Introdu\xE7\xE3o ao treino personalizado", "textarea"]
+  ] },
+  { group: "Acompanhamento alimentar", items: [
+    ["nutrition_intro", "Introdu\xE7\xE3o", "textarea"],
+    ["nutrition_body", "O que \xE9", "textarea"],
+    ["nutrition_features", "Funcionalidades dispon\xEDveis (uma por linha; s\xF3 as que existem de facto)", "textarea"],
+    ["nutrition_access", "Processo de acesso", "textarea"],
+    ["nutrition_exclusive", "Condi\xE7\xE3o de exclusividade", "text"],
+    ["nutrition_screens", "Capturas de ecr\xE3 reais da aplica\xE7\xE3o", "images"]
+  ] },
+  { group: "Sobre n\xF3s", items: [
+    ["about_history", "Hist\xF3ria", "textarea"],
+    ["about_mission", "Miss\xE3o", "textarea"],
+    ["about_vision", "Vis\xE3o", "textarea"],
+    ["about_values", "Valores", "textarea"],
+    ["about_philosophy", "Filosofia de treino", "textarea"],
+    ["about_facilities", "Instala\xE7\xF5es", "textarea"],
+    ["about_photos", "Fotografias das instala\xE7\xF5es", "images"],
+    ["about_team", "Texto sobre a equipa", "textarea"]
+  ] },
+  { group: "Mensagens", items: [["trial_success", "Mensagem ap\xF3s pedido de aula experimental", "textarea"]] },
+  { group: "P\xE1ginas legais (validar juridicamente antes de publicar)", items: [["legal_privacy", "Pol\xEDtica de privacidade", "textarea"], ["legal_cookies", "Pol\xEDtica de cookies", "textarea"], ["legal_data", "Informa\xE7\xE3o sobre tratamento de dados", "textarea"], ["legal_terms", "Termos de utiliza\xE7\xE3o", "textarea"]] }
+];
+async function contentPage(ctx) {
+  requireRole(ctx.user, "admin");
+  const rows = await all(ctx.env, "SELECT key, value FROM content_blocks");
+  const v = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return adminPage(ctx, "Textos e imagens", html`
+<header class="page-title"><h1>Textos e imagens do site</h1></header>
+<p class="intro">Nos textos longos pode usar: linhas começadas por "## " para títulos, "- " para listas, **negrito** e [texto](https://ligação). Deixe vazio para ocultar uma secção.</p>
+<form method="post" action="/admin/conteudos" class="stack-list">${csrf(ctx)}
+${BLOCKS.map((g) => html`<details class="card" ${g.group === "P\xE1gina inicial" ? raw("open") : ""}><summary><h2>${g.group}</h2></summary><div class="form-grid">
+  ${g.items.map(([k, label, type]) => type === "images" ? galleryField(k, label, v[k] || "") : type === "text" ? html`<div class="field wide"><label for="b-${k}">${label}</label><input id="b-${k}" name="${k}" value="${v[k] || ""}" maxlength="300"></div>` : html`<div class="field wide"><label for="b-${k}">${label}</label><textarea id="b-${k}" name="${k}" rows="${k.startsWith("legal_") ? 16 : 4}">${v[k] || ""}</textarea></div>`)}
+</div></details>`)}
+<div class="sticky-actions"><button class="btn btn-primary">Guardar textos</button></div>
+</form>`);
+}
+__name(contentPage, "contentPage");
+function galleryField(name, label, value) {
+  const ids = value.split("\n").filter((x) => /^[a-f0-9]{64}$/.test(x.trim()));
+  return html`<div class="field wide gallery-field" data-gallery-field><p class="label">${label}</p>
+  <div class="gallery-list">${ids.map((id) => html`<figure data-id="${id}"><img src="/media/${id}" alt=""><button type="button" class="btn btn-small btn-ghost" data-remove>Remover</button></figure>`)}</div>
+  <textarea name="${name}" hidden>${ids.join("\n")}</textarea>
+  <label class="btn btn-small">Adicionar imagens<input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-gallery-upload></label></div>`;
+}
+__name(galleryField, "galleryField");
+async function contentSave(ctx) {
+  requireRole(ctx.user, "admin");
+  const f = await readForm(ctx.req, 512 * 1024, 2e4);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  const keys = BLOCKS.flatMap((g) => g.items.map(([k]) => k));
+  const stmts = keys.filter((k) => f.has(k)).map((k) => ctx.env.DB.prepare("INSERT INTO content_blocks (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at").bind(k, (f.get(k) || "").slice(0, 2e4), nowIso()));
+  if (stmts.length) await ctx.env.DB.batch(stmts);
+  await audit(ctx.env, ctx.user.id, "editar", "content_blocks");
+  return redirect(`/admin/conteudos?ok=${encodeURIComponent("Textos guardados.")}`);
+}
+__name(contentSave, "contentSave");
+var SETTINGS = [
+  ["studio_name", "Nome do est\xFAdio", "text"],
+  ["tagline", "Frase de apresenta\xE7\xE3o", "text"],
+  ["logo_id", "Log\xF3tipo", "image"],
+  ["phone", "Telefone", "text"],
+  ["mobile", "Telem\xF3vel", "text"],
+  ["whatsapp", "N\xFAmero de WhatsApp (com indicativo, ex.: 351912345678)", "text"],
+  ["whatsapp_default_msg", "Mensagem pr\xE9-preenchida do WhatsApp (geral)", "text"],
+  ["email", "Email", "text"],
+  ["address_line", "Morada", "text"],
+  ["postal_code", "C\xF3digo postal", "text"],
+  ["city", "Localidade", "text"],
+  ["lat", "Latitude (mapa)", "text"],
+  ["lng", "Longitude (mapa)", "text"],
+  ["opening_hours", "Hor\xE1rio de funcionamento (JSON)", "textarea"],
+  ["instagram", "Instagram (URL)", "text"],
+  ["facebook", "Facebook (URL)", "text"],
+  ["youtube", "YouTube (URL)", "text"],
+  ["regybox_url", "Link de reservas Regybox", "text"],
+  ["nutrition_app_url", "Link da app FitGroupStudio Nutrition", "text"],
+  ["show_instructors", "Mostrar instrutores nos hor\xE1rios", "check"],
+  ["seo_title", "SEO \u2014 t\xEDtulo da p\xE1gina inicial", "text"],
+  ["seo_description", "SEO \u2014 descri\xE7\xE3o", "textarea"],
+  ["og_image_id", "Imagem para partilhas (1200\xD7630)", "image"],
+  ["hero_image_id", "Imagem de fundo da p\xE1gina inicial", "image"],
+  ["brand_color", "Cor de destaque", "color"],
+  ["google_site_verification", "Google Search Console \u2014 c\xF3digo de verifica\xE7\xE3o (meta tag)", "text"],
+  ["policy_version", "Vers\xE3o da pol\xEDtica de privacidade em vigor", "text"],
+  ["retention_months_lost", "Reten\xE7\xE3o de leads n\xE3o convertidos (meses sem atividade)", "text"],
+  ["retention_months_contact", "Reten\xE7\xE3o de pedidos de contacto (meses)", "text"]
+];
+async function settingsPage(ctx, err2) {
+  requireRole(ctx.user, "admin");
+  const rows = await all(ctx.env, "SELECT key, value FROM settings");
+  const v = Object.fromEntries(rows.map((r) => [r.key, r.value]));
+  return adminPage(ctx, "Configura\xE7\xF5es", html`
+<header class="page-title"><h1>Configurações gerais</h1></header>
+${err2 ? html`<p class="flash error">${err2}</p>` : ""}
+<form method="post" action="/admin/configuracoes" class="card form-grid">${csrf(ctx)}
+${SETTINGS.map(([k, label, t]) => t === "image" ? imageField(k, label, v[k] || "") : t === "textarea" ? html`<div class="field wide"><label for="s-${k}">${label}</label><textarea id="s-${k}" name="${k}" rows="${k === "opening_hours" ? 6 : 3}">${v[k] || ""}</textarea>${k === "opening_hours" ? html`<p class="hint">Formato: [{"days":"Segunda a sexta","periods":["07:00–11:30","12:45–17:00"]}]</p>` : ""}</div>` : t === "color" ? html`<div class="field"><label for="s-${k}">${label}</label><input type="color" id="s-${k}" name="${k}" value="${v[k] || "#ff5a1f"}"></div>` : t === "check" ? html`<div class="field"><input type="hidden" name="${k}" value="0"><label class="check"><input type="checkbox" name="${k}" value="1"${v[k] === "1" ? raw(" checked") : ""}> ${label}</label></div>` : html`<div class="field"><label for="s-${k}">${label}</label><input id="s-${k}" name="${k}" value="${v[k] || ""}" maxlength="300"></div>`)}
+<div class="form-actions"><button class="btn btn-primary">Guardar configurações</button></div>
+</form>`, { status: err2 ? 422 : 200 });
+}
+__name(settingsPage, "settingsPage");
+async function settingsSave(ctx) {
+  requireRole(ctx.user, "admin");
+  const fd = await ctx.req.formData();
+  const f = /* @__PURE__ */ new Map();
+  for (const [k, val2] of fd.entries()) if (typeof val2 === "string") f.set(k, val2);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  const val = /* @__PURE__ */ __name((k) => (f.get(k) || "").trim().slice(0, 2e3), "val");
+  try {
+    JSON.parse(val("opening_hours") || "[]");
+  } catch {
+    return settingsPage(ctx, "O hor\xE1rio de funcionamento n\xE3o est\xE1 num formato v\xE1lido.");
+  }
+  for (const k of ["instagram", "facebook", "youtube", "regybox_url", "nutrition_app_url"]) if (val(k) && !/^https:\/\/[^\s"<>]+$/.test(val(k))) return settingsPage(ctx, `O endere\xE7o em "${k}" tem de come\xE7ar por https://`);
+  if (val("email") && !isEmail(val("email"))) return settingsPage(ctx, "Email inv\xE1lido.");
+  if (val("whatsapp") && !/^\d{9,15}$/.test(val("whatsapp").replace(/\D/g, ""))) return settingsPage(ctx, "N\xFAmero de WhatsApp inv\xE1lido.");
+  for (const k of ["logo_id", "og_image_id", "hero_image_id"]) if (val(k) && !/^[a-f0-9]{64}$/.test(val(k))) f.set(k, "");
+  const stmts = SETTINGS.filter(([k]) => f.has(k)).map(([k]) => ctx.env.DB.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").bind(k, k === "whatsapp" ? val(k).replace(/\D/g, "") : val(k)));
+  await ctx.env.DB.batch(stmts);
+  await audit(ctx.env, ctx.user.id, "editar", "settings");
+  return redirect(`/admin/configuracoes?ok=${encodeURIComponent("Configura\xE7\xF5es guardadas.")}`);
+}
+__name(settingsSave, "settingsSave");
+async function usersPage(ctx, err2) {
+  requireRole(ctx.user, "admin");
+  const users = await all(ctx.env, "SELECT * FROM admin_users ORDER BY active DESC, role, name");
+  return adminPage(ctx, "Utilizadores", html`
+<header class="page-title"><h1>Utilizadores do painel</h1></header>
+<p class="intro">Cada pessoa entra com a sua conta Google. O email tem de coincidir exatamente com a conta Google usada. Colaboradores só acedem aos leads, tarefas e pedidos de contacto.</p>
+${err2 ? html`<p class="flash error">${err2}</p>` : ""}
+<div class="table-wrap"><table class="table"><thead><tr><th>Nome</th><th>Email</th><th>Perfil</th><th>Último acesso</th><th>Estado</th><th></th></tr></thead><tbody>
+${users.map((u) => html`<tr${!u.active ? raw(' class="muted"') : ""}><td>${u.name || "\u2014"}</td><td>${u.email}</td><td>${u.role === "admin" ? "Administrador" : "Colaborador"}</td><td>${fmtDate(u.last_login_at, true) || "Nunca"}</td><td>${u.active ? "Ativo" : "Desativado"}</td>
+<td>${u.id !== ctx.user.id ? html`<form method="post" action="/admin/utilizadores/${u.id}" class="row">${csrf(ctx)}
+  <select name="role" aria-label="Perfil"><option value="colaborador"${u.role === "colaborador" ? raw(" selected") : ""}>Colaborador</option><option value="admin"${u.role === "admin" ? raw(" selected") : ""}>Administrador</option></select>
+  <select name="active" aria-label="Estado"><option value="1"${u.active ? raw(" selected") : ""}>Ativo</option><option value="0"${!u.active ? raw(" selected") : ""}>Desativado</option></select>
+  <button class="btn btn-small">Guardar</button></form>` : html`<span class="small">É a sua conta</span>`}</td></tr>`)}
+</tbody></table></div>
+<form method="post" action="/admin/utilizadores/novo" class="card form-grid">${csrf(ctx)}<h2 class="wide">Adicionar utilizador</h2>
+  <div class="field"><label for="un">Nome</label><input id="un" name="name" maxlength="80"></div>
+  <div class="field"><label for="ue">Email da conta Google *</label><input id="ue" name="email" type="email" required maxlength="200"></div>
+  <div class="field"><label for="ur">Perfil</label><select id="ur" name="role"><option value="colaborador">Colaborador</option><option value="admin">Administrador</option></select></div>
+  <div class="form-actions"><button class="btn btn-primary">Adicionar</button></div>
+</form>`, { status: err2 ? 422 : 200 });
+}
+__name(usersPage, "usersPage");
+async function userCreate(ctx) {
+  requireRole(ctx.user, "admin");
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  const email = str(f, "email", 200).toLowerCase();
+  const role = f.get("role") === "admin" ? "admin" : "colaborador";
+  if (!isEmail(email)) return usersPage(ctx, "Email inv\xE1lido.");
+  try {
+    await run(ctx.env, "INSERT INTO admin_users (email, name, role) VALUES (?, ?, ?)", email, str(f, "name", 80) || null, role);
+  } catch {
+    return usersPage(ctx, "Esse email j\xE1 est\xE1 registado.");
+  }
+  await audit(ctx.env, ctx.user.id, "criar_utilizador", "admin_users", email.replace(/(.{2}).*(@.*)/, "$1***$2"), role);
+  return redirect(`/admin/utilizadores?ok=${encodeURIComponent("Utilizador adicionado.")}`);
+}
+__name(userCreate, "userCreate");
+async function userUpdate(ctx, id) {
+  requireRole(ctx.user, "admin");
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  if (id === ctx.user.id) throw new HttpError(400, "N\xE3o pode alterar o seu pr\xF3prio perfil.");
+  const role = f.get("role") === "admin" ? "admin" : "colaborador";
+  const active = f.get("active") === "1" ? 1 : 0;
+  await ctx.env.DB.batch([
+    ctx.env.DB.prepare("UPDATE admin_users SET role = ?, active = ? WHERE id = ?").bind(role, active, id),
+    ...active ? [] : [ctx.env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(id)]
+  ]);
+  await audit(ctx.env, ctx.user.id, "alterar_utilizador", "admin_users", id, `${role}/${active}`);
+  return redirect(`/admin/utilizadores?ok=${encodeURIComponent("Utilizador atualizado.")}`);
+}
+__name(userUpdate, "userUpdate");
+async function gdprPage(ctx, err2) {
+  requireRole(ctx.user, "admin");
+  const [reqs, stats, settings] = await Promise.all([
+    all(ctx.env, "SELECT * FROM data_subject_requests ORDER BY status = 'aberto' DESC, received_at DESC LIMIT 100"),
+    first(ctx.env, `SELECT (SELECT COUNT(*) FROM consent_records) AS consents, (SELECT COUNT(*) FROM consent_records WHERE purpose = 'marketing' AND granted = 1 AND withdrawn_at IS NULL) AS mkt,
+      (SELECT COUNT(*) FROM leads WHERE anonymized_at IS NOT NULL) AS anon`),
+    all(ctx.env, "SELECT key, value FROM settings WHERE key IN ('retention_months_lost','retention_months_contact','policy_version')")
+  ]);
+  const s = Object.fromEntries(settings.map((r) => [r.key, r.value]));
+  return adminPage(ctx, "RGPD", html`
+<header class="page-title"><h1>Proteção de dados (RGPD)</h1></header>
+${err2 ? html`<p class="flash error">${err2}</p>` : ""}
+<section class="kpis"><div class="kpi"><p>Registos de consentimento</p><strong>${stats?.consents || 0}</strong></div><div class="kpi"><p>Consentimentos de marketing ativos</p><strong>${stats?.mkt || 0}</strong></div><div class="kpi"><p>Leads anonimizados</p><strong>${stats?.anon || 0}</strong></div></section>
+<section class="card"><h2>Política de retenção (automática)</h2>
+<ul><li>Leads não convertidos sem atividade há mais de <strong>${s.retention_months_lost || 24} meses</strong> são anonimizados automaticamente todos os dias às 03:17 UTC.</li>
+<li>Pedidos de contacto com mais de <strong>${s.retention_months_contact || 12} meses</strong> são anonimizados.</li>
+<li>Sessões expiradas e registos anti-spam (IP com hash) são apagados diariamente.</li>
+<li>Versão da política em vigor: <strong>${s.policy_version}</strong>. Altere-a em Configurações quando publicar uma nova versão — os novos consentimentos ficam associados a ela.</li></ul>
+<p class="small">Os prazos podem ser alterados em Configurações.</p></section>
+<section class="card"><h2>Pedidos dos titulares</h2>
+<p class="small">Registe aqui pedidos de acesso, retificação, apagamento, oposição, limitação ou portabilidade. Prazo legal de resposta: 1 mês. Para exportar ou anonimizar um lead, abra a ficha do lead.</p>
+<div class="table-wrap"><table class="table"><thead><tr><th>Recebido</th><th>Titular</th><th>Tipo</th><th>Prazo</th><th>Estado</th><th></th></tr></thead><tbody>
+${reqs.map((r) => html`<tr><td>${fmtDate(r.received_at)}</td><td>${r.requester}<br><span class="small">${r.contact || ""}</span>${r.lead_id ? html`<br><a href="/admin/leads/${r.lead_id}">Ver lead</a>` : ""}</td><td>${r.type}</td>
+<td class="${r.status === "aberto" && r.due_at < nowIso() ? "late" : ""}">${fmtDate(r.due_at)}</td><td>${r.status}</td>
+<td>${r.status === "aberto" ? html`<form method="post" action="/admin/rgpd/${r.id}" class="row">${csrf(ctx)}<input name="notes" placeholder="Nota de resolução" maxlength="300"><button name="status" value="concluido" class="btn btn-small">Concluir</button><button name="status" value="recusado" class="btn btn-small btn-ghost">Recusar</button></form>` : html`<span class="small">${r.notes || ""}</span>`}</td></tr>`)}
+${reqs.length ? "" : html`<tr><td colspan="6" class="empty">Sem pedidos registados.</td></tr>`}</tbody></table></div>
+<form method="post" action="/admin/rgpd/novo" class="form-grid">${csrf(ctx)}
+  <div class="field"><label for="dr">Titular *</label><input id="dr" name="requester" required maxlength="120"></div>
+  <div class="field"><label for="dc">Contacto</label><input id="dc" name="contact" maxlength="120"></div>
+  <div class="field"><label for="dt">Tipo *</label><select id="dt" name="type">${["acesso", "retificacao", "eliminacao", "oposicao", "limitacao", "portabilidade"].map((t) => html`<option value="${t}">${t}</option>`)}</select></div>
+  <div class="field"><label for="dl">ID do lead (opcional)</label><input id="dl" name="lead_id" maxlength="40"></div>
+  <div class="form-actions"><button class="btn btn-primary">Registar pedido</button></div>
+</form></section>`, { status: err2 ? 422 : 200 });
+}
+__name(gdprPage, "gdprPage");
+async function gdprCreate(ctx) {
+  requireRole(ctx.user, "admin");
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  const type = str(f, "type", 20);
+  if (!["acesso", "retificacao", "eliminacao", "oposicao", "limitacao", "portabilidade"].includes(type) || !str(f, "requester", 120)) return gdprPage(ctx, "Preencha o titular e o tipo.");
+  const lid = str(f, "lead_id", 40);
+  const lead = lid ? await first(ctx.env, "SELECT id FROM leads WHERE id = ?", lid) : null;
+  await run(
+    ctx.env,
+    "INSERT INTO data_subject_requests (requester, contact, type, lead_id, due_at, handled_by) VALUES (?, ?, ?, ?, ?, ?)",
+    str(f, "requester", 120),
+    str(f, "contact", 120) || null,
+    type,
+    lead ? lid : null,
+    new Date(Date.now() + 30 * 864e5).toISOString(),
+    ctx.user.id
+  );
+  await audit(ctx.env, ctx.user.id, "pedido_titular", "data_subject_requests", void 0, type);
+  return redirect(`/admin/rgpd?ok=${encodeURIComponent("Pedido registado.")}`);
+}
+__name(gdprCreate, "gdprCreate");
+async function gdprClose(ctx, id) {
+  requireRole(ctx.user, "admin");
+  const f = await readForm(ctx.req);
+  checkCsrf(ctx.req, ctx.url, ctx.user, f);
+  const st = f.get("status") === "recusado" ? "recusado" : "concluido";
+  await run(ctx.env, "UPDATE data_subject_requests SET status = ?, notes = ?, closed_at = ?, handled_by = ? WHERE id = ?", st, str(f, "notes", 300) || null, nowIso(), ctx.user.id, id);
+  return redirect(`/admin/rgpd?ok=${encodeURIComponent("Pedido atualizado.")}`);
+}
+__name(gdprClose, "gdprClose");
+async function auditPage(ctx) {
+  requireRole(ctx.user, "admin");
+  const p = Math.max(1, intOrNull(ctx.url.searchParams.get("p")) || 1);
+  const rows = await all(ctx.env, "SELECT a.*, COALESCE(u.name, u.email) AS uname FROM audit_log a LEFT JOIN admin_users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 101 OFFSET ?", (p - 1) * 100);
+  return adminPage(ctx, "Registo de atividade", html`<header class="page-title"><h1>Registo de atividade</h1></header>
+<div class="table-wrap"><table class="table compact"><thead><tr><th>Data</th><th>Utilizador</th><th>Ação</th><th>Entidade</th><th>Detalhe</th></tr></thead><tbody>
+${rows.slice(0, 100).map((r) => html`<tr><td>${fmtDate(r.created_at, true)}</td><td>${r.uname || "Sistema"}</td><td>${r.action}</td><td>${r.entity || ""} ${r.entity_id ? html`<span class="small">${String(r.entity_id).slice(0, 12)}</span>` : ""}</td><td class="small">${r.details || ""}</td></tr>`)}
+</tbody></table></div>${pager(ctx.url, p, rows.length > 100)}`);
+}
+__name(auditPage, "auditPage");
+var MAGIC = [
+  ["image/jpeg", (b) => b[0] === 255 && b[1] === 216 && b[2] === 255],
+  ["image/png", (b) => b[0] === 137 && b[1] === 80 && b[2] === 78 && b[3] === 71],
+  ["image/webp", (b) => b[0] === 82 && b[1] === 73 && b[2] === 70 && b[3] === 70 && b[8] === 87 && b[9] === 69 && b[10] === 66 && b[11] === 80]
+];
+async function mediaUpload(ctx) {
+  requireRole(ctx.user, "admin");
+  const len = Number(ctx.req.headers.get("content-length") || "0");
+  if (len > 17e5) return json({ error: "Imagem demasiado grande (m\xE1x. 1,5 MB depois de comprimida)." }, 413);
+  const fd = await ctx.req.formData();
+  const form = /* @__PURE__ */ new Map([["_csrf", String(fd.get("_csrf") || "")]]);
+  checkCsrf(ctx.req, ctx.url, ctx.user, form);
+  const file = fd.get("file");
+  if (!file || typeof file === "string") return json({ error: "Ficheiro em falta." }, 400);
+  const buf = await file.arrayBuffer();
+  if (buf.byteLength > 1572864) return json({ error: "Imagem demasiado grande (m\xE1x. 1,5 MB)." }, 413);
+  const head = new Uint8Array(buf.slice(0, 12));
+  const mime = MAGIC.find(([, t]) => t(head))?.[0];
+  if (!mime) return json({ error: "Formato n\xE3o suportado. Use JPEG, PNG ou WebP." }, 415);
+  const id = await sha256(buf);
+  const w = intOrNull(String(fd.get("width") || "")), h = intOrNull(String(fd.get("height") || ""));
+  await run(ctx.env, "INSERT OR IGNORE INTO media (id, mime, bytes, size, width, height, alt) VALUES (?, ?, ?, ?, ?, ?, ?)", id, mime, buf, buf.byteLength, w, h, String(fd.get("alt") || "").slice(0, 200) || null);
+  await audit(ctx.env, ctx.user.id, "upload", "media", id.slice(0, 12), `${Math.round(buf.byteLength / 1024)} KB`);
+  return json({ id });
+}
+__name(mediaUpload, "mediaUpload");
+async function serveMedia(env, id) {
+  if (!/^[a-f0-9]{64}$/.test(id)) return new Response("Not found", { status: 404 });
+  const r = await env.DB.prepare("SELECT mime, bytes FROM media WHERE id = ?").bind(id).first();
+  if (!r) return new Response("Not found", { status: 404 });
+  return new Response(new Uint8Array(r.bytes), {
+    headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" }
+  });
+}
+__name(serveMedia, "serveMedia");
+async function retentionJob(env) {
+  const s = Object.fromEntries((await all(env, "SELECT key, value FROM settings WHERE key LIKE 'retention_%'")).map((r) => [r.key, Number(r.value)]));
+  const lostCut = new Date(Date.now() - (s.retention_months_lost || 24) * 30.44 * 864e5).toISOString();
+  const contactCut = new Date(Date.now() - (s.retention_months_contact || 12) * 30.44 * 864e5).toISOString();
+  const old = await all(env, "SELECT id FROM leads WHERE anonymized_at IS NULL AND status <> 'convertido' AND updated_at < ? LIMIT 200", lostCut);
+  for (const l of old) await anonymizeLead(env, l.id);
+  const now = nowIso();
+  await env.DB.batch([
+    env.DB.prepare("UPDATE contact_requests SET name = 'Anonimizado', contact = NULL, email = NULL, message = '[anonimizado]', anonymized_at = ? WHERE anonymized_at IS NULL AND created_at < ?").bind(now, contactCut),
+    env.DB.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(now),
+    env.DB.prepare("DELETE FROM rate_limits WHERE expires_at < ?").bind(now),
+    env.DB.prepare("DELETE FROM oauth_states WHERE created_at < ?").bind(new Date(Date.now() - 36e5).toISOString())
+  ]);
+  if (old.length) await audit(env, null, "retencao_automatica", "leads", void 0, `${old.length} anonimizados`);
+}
+__name(retentionJob, "retentionJob");
+
+// src/admin/router.ts
+var origModalidades = DEFS.modalidades.validate;
+DEFS.modalidades.validate = async (d, ctx, id) => {
+  const e = await origModalidades(d, ctx, id);
+  if (e) return e;
+  return await slugTaken(ctx, "class_types", "slug", d.slug, id) ? "J\xE1 existe uma modalidade com esse endere\xE7o." : null;
+};
+for (const [k, table] of [["planos", "membership_plans"], ["servicos", "services"]]) {
+  DEFS[k].validate = async (d, ctx, id) => await slugTaken(ctx, table, "slug", d.slug, id) ? "J\xE1 existe um registo com esse endere\xE7o." : null;
+}
+DEFS.campanhas.validate = async (d, ctx, id) => await slugTaken(ctx, "campaigns", "code", d.code, id) ? "J\xE1 existe uma campanha com esse c\xF3digo." : null;
+var isLocal2 = /* @__PURE__ */ __name((url) => url.hostname === "localhost" || url.hostname === "127.0.0.1", "isLocal");
+async function handleAdmin(req, env, url, base) {
+  const path = url.pathname.replace(/\/+$/, "") || "/admin";
+  const m = req.method;
+  const devLogin = env.DEV_LOGIN === "1" && isLocal2(url);
+  if (path === "/admin/login") return loginPage(url.searchParams.get("erro"), devLogin, !!env.GOOGLE_CLIENT_ID);
+  if (path === "/admin/auth/google") return startGoogle(env, url);
+  if (path === "/admin/auth/callback") {
+    try {
+      return await finishGoogle(req, env, url);
+    } catch (e) {
+      if (e instanceof HttpError) return redirect(`/admin/login?erro=${encodeURIComponent(e.message)}`);
+      throw e;
+    }
+  }
+  if (path === "/admin/auth/dev" && m === "POST") {
+    if (!devLogin) return new Response("Not found", { status: 404 });
+    const f = await readForm(req);
+    try {
+      return await loginEmail(env, url, (f.get("email") || "").toLowerCase().trim(), null);
+    } catch (e) {
+      if (e instanceof HttpError) return redirect(`/admin/login?erro=${encodeURIComponent(e.message)}`);
+      throw e;
+    }
+  }
+  const user = await currentUser(req, env);
+  if (!user) return m === "GET" ? redirect("/admin/login", 302) : new Response("Sess\xE3o expirada", { status: 401 });
+  const ctx = { env, req, url, user, base };
+  if (path === "/admin/logout" && m === "POST") {
+    const f = await readForm(req);
+    checkCsrf(req, url, user, f);
+    return redirect("/admin/login", 303, { "Set-Cookie": await destroySession(req, env, url) });
+  }
+  if (path === "/admin" && m === "GET") return dashboard(ctx);
+  if (path === "/admin/funil") return funnelPage(ctx);
+  if (path === "/admin/tarefas") return tasksPage(ctx);
+  if (path === "/admin/leads") return leadsList(ctx);
+  if (path === "/admin/leads.csv") return leadsCsv(ctx);
+  if (path === "/admin/leads/novo") return m === "POST" ? leadCreate(ctx) : leadNewForm(ctx);
+  let r;
+  if (r = path.match(/^\/admin\/leads\/([0-9a-f-]{36})(?:\/([a-z.-]+))?$/)) {
+    const [, id, action] = r;
+    if (!action && m === "GET") return leadDetail(ctx, id);
+    if (m === "POST") {
+      if (action === "estado") return leadStatus(ctx, id);
+      if (action === "seguimento") return leadFollowUp(ctx, id);
+      if (action === "interacao") return leadInteraction(ctx, id);
+      if (action === "tarefa") return leadTask(ctx, id);
+      if (action === "anonimizar") return leadAnonymize(ctx, id);
+      if (action === "retirar-marketing") return leadWithdrawMarketing(ctx, id);
+    }
+    if (action === "dados.json" && m === "GET") return leadExportJson(ctx, id);
+  }
+  if ((r = path.match(/^\/admin\/tarefas\/(\d+)\/concluir$/)) && m === "POST") return taskDone(ctx, Number(r[1]));
+  if ((r = path.match(/^\/admin\/aulas\/(\d+)$/)) && m === "POST") return bookingStatus(ctx, Number(r[1]));
+  if (path === "/admin/contactos") return contactsList(ctx);
+  if ((r = path.match(/^\/admin\/contactos\/(\d+)$/)) && m === "POST") return contactAction(ctx, Number(r[1]));
+  if (path === "/admin/media" && m === "POST") return mediaUpload(ctx);
+  if (path === "/admin/conteudos") return m === "POST" ? contentSave(ctx) : contentPage(ctx);
+  if (path === "/admin/configuracoes") return m === "POST" ? settingsSave(ctx) : settingsPage(ctx);
+  if (path === "/admin/utilizadores") return usersPage(ctx);
+  if (path === "/admin/utilizadores/novo" && m === "POST") return userCreate(ctx);
+  if ((r = path.match(/^\/admin\/utilizadores\/(\d+)$/)) && m === "POST") return userUpdate(ctx, Number(r[1]));
+  if (path === "/admin/rgpd") return gdprPage(ctx);
+  if (path === "/admin/rgpd/novo" && m === "POST") return gdprCreate(ctx);
+  if ((r = path.match(/^\/admin\/rgpd\/(\d+)$/)) && m === "POST") return gdprClose(ctx, Number(r[1]));
+  if (path === "/admin/auditoria") return auditPage(ctx);
+  if ((r = path.match(/^\/admin\/([a-z]+)(?:\/(novo|\d+))?(?:\/(remover))?$/)) && DEFS[r[1]]) {
+    const d = DEFS[r[1]];
+    const id = r[2] && r[2] !== "novo" ? Number(r[2]) : null;
+    if (!r[2]) return crudList(ctx, d);
+    if (r[3] === "remover" && id && m === "POST") return crudRemove(ctx, d, id);
+    if (m === "POST") return crudSave(ctx, d, id);
+    return crudForm(ctx, d, id);
+  }
+  throw new HttpError(404, "P\xE1gina n\xE3o encontrada.");
+}
+__name(handleAdmin, "handleAdmin");
+
+// src/lib/guard.ts
+async function guardPublicForm(req, env, form, kind) {
+  if ((form.get("website") || "").trim() !== "") throw new HttpError(400, "Pedido inv\xE1lido.");
+  const t = Number(form.get("_t") || "0");
+  if (!t || Date.now() - t < 3e3 || Date.now() - t > 6 * 36e5) throw new HttpError(400, "Por favor, volte a submeter o formul\xE1rio.");
+  const ip = req.headers.get("cf-connecting-ip") || "local";
+  const hour = (/* @__PURE__ */ new Date()).toISOString().slice(0, 13);
+  const key = await sha256(`${env.HASH_SALT || "fgs"}|${kind}|${ip}|${hour}`);
+  const row = await first(env, "SELECT count FROM rate_limits WHERE key = ?", key);
+  if (row && row.count >= 6) throw new HttpError(429, "Recebemos v\xE1rios pedidos seguidos. Tente mais tarde ou fale connosco pelo WhatsApp.");
+  await run(env, "INSERT INTO rate_limits (key, count, expires_at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = count + 1", key, new Date(Date.now() + 36e5).toISOString());
+  if (env.TURNSTILE_SECRET) {
+    const token = form.get("cf-turnstile-response") || "";
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token, remoteip: ip })
+    });
+    const j = await r.json();
+    if (!j.success) throw new HttpError(400, "N\xE3o foi poss\xEDvel confirmar que \xE9 uma pessoa. Tente novamente.");
+  }
+}
+__name(guardPublicForm, "guardPublicForm");
+async function notifyAdmin(env, base, text) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: `${text}
+${base}/admin/leads?status=novo`, disable_web_page_preview: true })
+    });
+  } catch {
+  }
+}
+__name(notifyAdmin, "notifyAdmin");
+
+// src/site/layout.ts
+var NAV2 = [
+  ["/aulas-de-grupo", "Aulas de grupo"],
+  ["/treino-personalizado", "Treino personalizado"],
+  ["/acompanhamento-alimentar", "Alimenta\xE7\xE3o"],
+  ["/horarios", "Hor\xE1rios"],
+  ["/planos", "Planos"],
+  ["/sobre-nos", "Sobre n\xF3s"],
+  ["/contactos", "Contactos"]
+];
+var waLink = /* @__PURE__ */ __name((number, msg) => `https://wa.me/${(number || "").replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`, "waLink");
+var mediaUrl = /* @__PURE__ */ __name((id) => id ? `/media/${id}` : "", "mediaUrl");
+function gymJsonLd(ctx) {
+  const s = ctx.site.settings;
+  let hours = [];
+  try {
+    const oh = JSON.parse(s.opening_hours || "[]");
+    for (const g of oh) {
+      const days = /segunda a sexta/i.test(g.days) ? ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"] : /s[áa]bado/i.test(g.days) ? ["Saturday", "Sunday"] : [];
+      for (const p of g.periods || []) {
+        const [o, c] = String(p).split(/[–-]/).map((x) => x.trim());
+        if (days.length && o && c) hours.push({ "@type": "OpeningHoursSpecification", dayOfWeek: days, opens: o, closes: c });
+      }
+    }
+  } catch {
+    hours = [];
+  }
+  return {
+    "@context": "https://schema.org",
+    "@type": "ExerciseGym",
+    "@id": `${ctx.base}/#estudio`,
+    name: s.studio_name,
+    description: s.seo_description,
+    url: `${ctx.base}/`,
+    telephone: s.phone ? `+351${s.phone.replace(/\D/g, "")}` : void 0,
+    email: s.email || void 0,
+    image: s.og_image_id ? `${ctx.base}/media/${s.og_image_id}` : void 0,
+    address: { "@type": "PostalAddress", streetAddress: s.address_line, postalCode: s.postal_code, addressLocality: s.city, addressRegion: s.region, addressCountry: "PT" },
+    geo: s.lat ? { "@type": "GeoCoordinates", latitude: Number(s.lat), longitude: Number(s.lng) } : void 0,
+    openingHoursSpecification: hours,
+    sameAs: [s.instagram, s.facebook, s.youtube].filter(Boolean),
+    areaServed: { "@type": "City", name: "Rio Maior" }
+  };
+}
+__name(gymJsonLd, "gymJsonLd");
+function logo(ctx) {
+  const s = ctx.site.settings;
+  if (s.logo_id) return html`<img src="${mediaUrl(s.logo_id)}" alt="${s.studio_name}" class="logo-img" width="140" height="40">`;
+  return html`<span class="wordmark"><b>Fit</b>Group<i>Studio</i></span>`;
+}
+__name(logo, "logo");
+var _a2;
+function layout(ctx, o) {
+  const s = ctx.site.settings;
+  const title = o.title === s.seo_title ? o.title : `${o.title} | ${s.studio_name} Rio Maior`;
+  const desc = o.description || s.seo_description;
+  const canonical = `${ctx.base}${o.path}`;
+  const og = o.ogImage || (s.og_image_id ? `${ctx.base}/media/${s.og_image_id}` : `${ctx.base}/og-default.png`);
+  const wa = waLink(s.whatsapp, o.waMsg || s.whatsapp_default_msg);
+  const camp = ctx.site.activeCampaign;
+  const brand = /^#[0-9a-f]{6}$/i.test(s.brand_color || "") ? s.brand_color : "#ff5a1f";
+  const ld = [gymJsonLd(ctx), ...o.jsonLd || []];
+  const current = /* @__PURE__ */ __name((href) => o.path === href || o.path.startsWith(href + "/") ? raw(' aria-current="page"') : "", "current");
+  return html(_a2 || (_a2 = __template(['<!doctype html>\n<html lang="pt-PT">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>', '</title>\n<meta name="description" content="', '">\n<link rel="canonical" href="', '">\n', "\n", '\n<meta property="og:type" content="website">\n<meta property="og:locale" content="pt_PT">\n<meta property="og:site_name" content="', '">\n<meta property="og:title" content="', '">\n<meta property="og:description" content="', '">\n<meta property="og:url" content="', '">\n<meta property="og:image" content="', '">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="theme-color" content="#14110f">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml">\n<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="stylesheet" href="/css/site.css?v=1">\n<style>:root{--accent:', '}</style>\n<script type="application/ld+json">', '<\/script>\n</head>\n<body class="', '">\n<a class="skip" href="#conteudo">Saltar para o conte\xFAdo</a>\n', '\n<header class="site-header">\n  <div class="wrap header-row">\n    <a href="/" class="brand" aria-label="', ' \u2014 p\xE1gina inicial">', '</a>\n    <nav class="main-nav" aria-label="Principal">\n      <details class="nav-toggle">\n        <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>\n        <ul>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-accent" href="/aula-experimental">Marcar aula experimental</a></li>\n        </ul>\n      </details>\n    </nav>\n    <a class="btn btn-accent header-cta" href="/aula-experimental">Aula experimental</a>\n  </div>\n</header>\n<main id="conteudo">\n', '\n</main>\n<footer class="site-footer">\n  <div class="wrap footer-grid">\n    <div>\n      <p class="footer-brand">', "</p>\n      <p>", '</p>\n      <p class="footer-social">\n        ', "\n        ", "\n        ", '\n      </p>\n    </div>\n    <div>\n      <h2 class="footer-h">Onde estamos</h2>\n      <address>', "<br>", " ", '</address>\n      <p><a href="/contactos#mapa">Ver no mapa</a></p>\n    </div>\n    <div>\n      <h2 class="footer-h">Contactos</h2>\n      <p>', "\n      ", "\n      ", '</p>\n      <p><a href="', '" rel="noopener" target="_blank">Falar no WhatsApp</a></p>\n    </div>\n    <div>\n      <h2 class="footer-h">Hor\xE1rio</h2>\n      ', '\n    </div>\n  </div>\n  <div class="wrap footer-legal">\n    <p>\xA9 ', " ", '</p>\n    <ul>\n      <li><a href="/perguntas-frequentes">Perguntas frequentes</a></li>\n      <li><a href="/privacidade">Privacidade</a></li>\n      <li><a href="/cookies">Cookies</a></li>\n      <li><a href="/tratamento-de-dados">Tratamento de dados</a></li>\n      <li><a href="/termos">Termos</a></li>\n      <li><a href="https://www.livroreclamacoes.pt" rel="noopener" target="_blank">Livro de Reclama\xE7\xF5es</a></li>\n    </ul>\n  </div>\n</footer>\n<a class="wa-float" href="', '" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">\n  <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3.2A12.7 12.7 0 0 0 5.1 22.3L3.3 28.8l6.7-1.8A12.8 12.8 0 1 0 16 3.2Zm0 23.3a10.5 10.5 0 0 1-5.4-1.5l-.4-.2-4 1 1.1-3.9-.3-.4A10.6 10.6 0 1 1 16 26.5Zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.6 8.6 0 0 1-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8.9 3.9.8a3.2 3.2 0 0 0 2.1-1.5 2.6 2.6 0 0 0 .2-1.5c-.1-.1-.3-.2-.6-.3Z"/></svg>\n  <span>WhatsApp</span>\n</a>\n<script src="/js/site.js?v=1" defer><\/script>\n</body>\n</html>'])), title, desc, canonical, o.noindex ? raw('<meta name="robots" content="noindex">') : "", s.google_site_verification ? html`<meta name="google-site-verification" content="${s.google_site_verification}">` : "", s.studio_name, title, desc, canonical, og, raw(brand), raw(JSON.stringify(ld).replace(/</g, "\\u003c")), o.bodyClass || "", camp ? html`<div class="campaign-bar"><p>${camp.banner_text} <a href="/planos?utm_campaign=${encodeURIComponent(camp.code)}">Saber mais</a></p></div>` : "", s.studio_name, logo(ctx), NAV2.map(([href, label]) => html`<li><a href="${href}"${current(href)}>${label}</a></li>`), o.body, logo(ctx), s.tagline, s.instagram ? html`<a href="${s.instagram}" rel="noopener" target="_blank">Instagram</a>` : "", s.facebook ? html`<a href="${s.facebook}" rel="noopener" target="_blank">Facebook</a>` : "", s.youtube ? html`<a href="${s.youtube}" rel="noopener" target="_blank">YouTube</a>` : "", s.address_line, s.postal_code, s.city, s.mobile ? html`<a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a><br>` : "", s.phone ? html`<a href="tel:+351${s.phone.replace(/\D/g, "")}">${s.phone}</a><br>` : "", s.email ? html`<a href="mailto:${s.email}">${s.email}</a>` : "", wa, openingHours(ctx), (/* @__PURE__ */ new Date()).getFullYear(), s.studio_name, wa);
+}
+__name(layout, "layout");
+function openingHours(ctx) {
+  let oh = [];
+  try {
+    oh = JSON.parse(ctx.site.settings.opening_hours || "[]");
+  } catch {
+    oh = [];
+  }
+  return html`<dl class="hours">${oh.map((g) => html`<dt>${g.days}</dt><dd>${(g.periods || []).join(" \xB7 ")}</dd>`)}</dl>`;
+}
+__name(openingHours, "openingHours");
+function attributionFields(url, sourcePage) {
+  const g = /* @__PURE__ */ __name((k) => (url.searchParams.get(k) || "").slice(0, 120), "g");
+  return html`<input type="hidden" name="utm_source" value="${g("utm_source")}">
+<input type="hidden" name="utm_medium" value="${g("utm_medium")}">
+<input type="hidden" name="utm_campaign" value="${g("utm_campaign")}">
+<input type="hidden" name="o" value="${g("o")}">
+<input type="hidden" name="lp" value="${g("lp")}">
+<input type="hidden" name="source_page" value="${(g("from") || sourcePage).slice(0, 200)}">
+<input type="hidden" name="_t" value="${Date.now()}">
+<div class="hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>`;
+}
+__name(attributionFields, "attributionFields");
+var _b;
+function turnstile(ctx) {
+  if (!ctx.env.TURNSTILE_SITE_KEY) return "";
+  return html(_b || (_b = __template(['<div class="cf-turnstile" data-sitekey="', '" data-language="pt-PT"></div><script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer><\/script>'])), ctx.env.TURNSTILE_SITE_KEY);
+}
+__name(turnstile, "turnstile");
+var intensityBar = /* @__PURE__ */ __name((n) => html`<span class="intensity" role="img" aria-label="Intensidade ${n} de 5">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= n ? "on" : ""}"></i>`)}</span>`, "intensityBar");
+function pageHead(kicker, title, lead) {
+  return html`<section class="page-head"><div class="wrap"><p class="kicker">${kicker}</p><h1>${title}</h1>${lead ? html`<p class="lead">${lead}</p>` : ""}</div></section>`;
+}
+__name(pageHead, "pageHead");
+
+// src/site/forms.ts
+var err = /* @__PURE__ */ __name((e, k) => e[k] ? html`<p class="field-error" id="e-${k}">${e[k]}</p>` : "", "err");
+var inv = /* @__PURE__ */ __name((e, k) => e[k] ? raw(` aria-invalid="true" aria-describedby="e-${k}"`) : "", "inv");
+var sel2 = /* @__PURE__ */ __name((a, b) => a === b ? raw(" selected") : "", "sel");
+function consentBlock(ctx, f, e) {
+  return html`<fieldset class="consent">
+  <legend class="sr-only">Proteção de dados</legend>
+  <label class="check"><input type="checkbox" name="consent_info" value="1" required ${f?.get("consent_info") ? raw("checked") : ""}${inv(e, "consent_info")}>
+    <span>Li a <a href="/tratamento-de-dados" target="_blank">informação sobre o tratamento dos meus dados</a> e aceito ser contactado para responder a este pedido. *</span></label>
+  ${err(e, "consent_info")}
+  <label class="check"><input type="checkbox" name="consent_marketing" value="1" ${f?.get("consent_marketing") ? raw("checked") : ""}>
+    <span>Quero receber novidades e campanhas do FitGroupStudio (opcional — podes retirar o consentimento quando quiseres).</span></label>
+</fieldset>`;
+}
+__name(consentBlock, "consentBlock");
+var CONSENT_INFO_TEXT = "Li a informa\xE7\xE3o sobre o tratamento dos meus dados e aceito ser contactado para responder a este pedido.";
+var CONSENT_MKT_TEXT = "Quero receber novidades e campanhas do FitGroupStudio (opcional).";
+function contactFields(f, e, emailOptional = true) {
+  const v = /* @__PURE__ */ __name((k) => f?.get(k) || "", "v");
+  return html`
+<div class="field"><label for="name">Nome completo *</label><input id="name" name="name" autocomplete="name" required maxlength="120" value="${v("name")}"${inv(e, "name")}>${err(e, "name")}</div>
+<div class="field-row">
+  <div class="field"><label for="phone">Telemóvel *</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" placeholder="9xx xxx xxx" value="${v("phone")}"${inv(e, "phone")}>${err(e, "phone")}</div>
+  <div class="field"><label for="email">Email${emailOptional ? html` <span class="opt">(opcional)</span>` : " *"}</label><input id="email" name="email" type="email" autocomplete="email" maxlength="200" value="${v("email")}"${emailOptional ? "" : raw(" required")}${inv(e, "email")}>${err(e, "email")}</div>
+</div>`;
+}
+__name(contactFields, "contactFields");
+async function trialForm(ctx, f = null, e = {}, status = 200) {
+  const types = await all(ctx.env, "SELECT id, slug, name FROM class_types WHERE active = 1 AND archived = 0 ORDER BY name");
+  const pre = f?.get("modalidade") ?? ctx.url.searchParams.get("modalidade") ?? "";
+  const v = /* @__PURE__ */ __name((k) => f?.get(k) || "", "v");
+  const s = ctx.site.settings;
+  const body = html`${pageHead("Aula experimental", "Experimenta antes de decidir", "Diz-nos o teu objetivo e o hor\xE1rio que te d\xE1 jeito. A nossa equipa contacta-te para marcar a aula.")}
+<section class="section section-tight"><div class="wrap form-layout">
+  <form class="form card" method="post" action="/aula-experimental" novalidate>
+    ${Object.keys(e).length ? html`<div class="form-alert" role="alert"><strong>${e._form || "Falta corrigir alguns campos."}</strong>${e._form ? "" : " Rev\xEA os campos assinalados."}</div>` : ""}
+    ${contactFields(f, e)}
+    <div class="field-row">
+      <div class="field"><label for="goal">Objetivo principal *</label><select id="goal" name="goal" required${inv(e, "goal")}><option value="">Escolher…</option>${Object.entries(GOALS).map(([k, l]) => html`<option value="${k}"${sel2(v("goal"), k)}>${l}</option>`)}</select>${err(e, "goal")}</div>
+      <div class="field"><label for="experience">Experiência de treino *</label><select id="experience" name="experience" required${inv(e, "experience")}><option value="">Escolher…</option>${Object.entries(EXPERIENCE).map(([k, l]) => html`<option value="${k}"${sel2(v("experience"), k)}>${l}</option>`)}</select>${err(e, "experience")}</div>
+    </div>
+    <div class="field-row">
+      <div class="field"><label for="modalidade">Modalidade pretendida *</label><select id="modalidade" name="modalidade" required${inv(e, "modalidade")}><option value="">Escolher…</option><option value="nao-sei"${sel2(pre, "nao-sei")}>Ainda não sei — quero uma sugestão</option>${types.map((t) => html`<option value="${t.slug}"${sel2(pre, t.slug)}>${t.name}</option>`)}</select>${err(e, "modalidade")}</div>
+      <div class="field"><label for="preferred_time">Horário preferido *</label><select id="preferred_time" name="preferred_time" required${inv(e, "preferred_time")}><option value="">Escolher…</option>${Object.entries(PREFERRED_TIME).map(([k, l]) => html`<option value="${k}"${sel2(v("preferred_time"), k)}>${l}</option>`)}</select>${err(e, "preferred_time")}</div>
+    </div>
+    <div class="field"><label for="message">Observações <span class="opt">(opcional)</span></label><textarea id="message" name="message" rows="3" maxlength="1000" placeholder="Ex.: prefiro ser contactado depois das 18h">${v("message")}</textarea>
+      <p class="hint">Não incluas informação de saúde. Se for relevante, fala connosco pessoalmente.</p></div>
+    ${consentBlock(ctx, f, e)}
+    ${attributionFields(ctx.url, f?.get("source_page") || "/aula-experimental")}
+    ${turnstile(ctx)}
+    <button class="btn btn-accent btn-lg btn-block" type="submit">Pedir aula experimental</button>
+    <p class="small">Este pedido não é uma reserva confirmada. Vamos contactar-te para combinar o dia e a hora.</p>
+  </form>
+  <aside class="form-aside">
+    <h2 class="h-md">Como funciona</h2>
+    <ol class="steps"><li><strong>Envias o pedido</strong><span>Leva menos de um minuto.</span></li><li><strong>Ligamos-te ou enviamos mensagem</strong><span>Para combinar dia, hora e modalidade.</span></li><li><strong>Vens treinar</strong><span>Roupa confortável, água e toalha. O resto é connosco.</span></li></ol>
+    <p>Preferes falar já?</p>
+    <a class="btn btn-ghost-dark" href="${waLink(s.whatsapp, "Ol\xE1! Gostava de marcar uma aula experimental.")}" rel="noopener" target="_blank">Marcar pelo WhatsApp</a>
+  </aside>
+</div></section>`;
+  const res = layout(ctx, { title: "Marcar aula experimental", description: "Pede a tua aula experimental no FitGroupStudio, em Rio Maior. Escolhe a modalidade e o hor\xE1rio que preferes.", path: "/aula-experimental", body, waMsg: "Ol\xE1! Gostava de marcar uma aula experimental." });
+  return page(res, { status });
+}
+__name(trialForm, "trialForm");
+async function attribution(ctx, f) {
+  const utm_source = str(f, "utm_source", 100) || null;
+  const utm_medium = str(f, "utm_medium", 100) || null;
+  const utm_campaign = str(f, "utm_campaign", 100) || null;
+  let ref = str(f, "o", 120).toLowerCase().replace(/^www\./, "");
+  if (ref === ctx.url.hostname) ref = "";
+  const campaign = utm_campaign ? await first(ctx.env, "SELECT id FROM campaigns WHERE code = ?", utm_campaign) : null;
+  const clean = /* @__PURE__ */ __name((p) => p.startsWith("/") ? p.split("?")[0].slice(0, 200) : null, "clean");
+  return {
+    channel: detectChannel(utm_source || "", ref),
+    landing_page: clean(str(f, "lp", 200)),
+    source_page: clean(str(f, "source_page", 200)),
+    referrer_host: ref || null,
+    utm_source,
+    utm_medium,
+    utm_campaign,
+    campaign_id: campaign?.id ?? null
+  };
+}
+__name(attribution, "attribution");
+function validateContact(f, e, emailRequired = false) {
+  const name = str(f, "name", 120);
+  if (name.length < 2) e.name = "Indica o teu nome.";
+  const phone = normalizePhone(str(f, "phone", 30));
+  if (!phone) e.phone = "Indica um n\xFAmero de telem\xF3vel v\xE1lido (ex.: 912 345 678).";
+  const email = str(f, "email", 200).toLowerCase();
+  if (email && !isEmail(email)) e.email = "O email n\xE3o parece v\xE1lido.";
+  if (emailRequired && !email) e.email = "Indica o teu email.";
+  if (f.get("consent_info") !== "1") e.consent_info = "Precisamos da tua confirma\xE7\xE3o para podermos responder ao pedido.";
+  return { name, phone, email: email || null };
+}
+__name(validateContact, "validateContact");
+async function recordConsents(ctx, type, id, f, sourcePage) {
+  const v = ctx.site.settings.policy_version || "v1";
+  const stmts = [
+    ctx.env.DB.prepare("INSERT INTO consent_records (subject_type, subject_id, purpose, granted, policy_version, text_shown, source_page) VALUES (?, ?, 'tratamento_pedido', 1, ?, ?, ?)").bind(type, id, v, CONSENT_INFO_TEXT, sourcePage),
+    ctx.env.DB.prepare("INSERT INTO consent_records (subject_type, subject_id, purpose, granted, policy_version, text_shown, source_page) VALUES (?, ?, 'marketing', ?, ?, ?, ?)").bind(type, id, f.get("consent_marketing") === "1" ? 1 : 0, v, CONSENT_MKT_TEXT, sourcePage)
+  ];
+  return stmts;
+}
+__name(recordConsents, "recordConsents");
+async function upsertLead(ctx, data, attr, f, note) {
+  const env = ctx.env;
+  const existing = await first(
+    env,
+    "SELECT id, status FROM leads WHERE phone = ? AND anonymized_at IS NULL AND status NOT IN ('convertido','nao_convertido') ORDER BY created_at DESC LIMIT 1",
+    data.phone
+  );
+  const stmts = [];
+  let id;
+  if (existing) {
+    id = existing.id;
+    stmts.push(env.DB.prepare(
+      `UPDATE leads SET email = COALESCE(?, email), goal = COALESCE(?, goal), experience = COALESCE(?, experience), class_type_id = COALESCE(?, class_type_id),
+       preferred_time = COALESCE(?, preferred_time), plan_id = COALESCE(?, plan_id), service_id = COALESCE(?, service_id),
+       marketing_consent = MAX(marketing_consent, ?), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`
+    ).bind(data.email, data.goal ?? null, data.experience ?? null, data.class_type_id ?? null, data.preferred_time ?? null, data.plan_id ?? null, data.service_id ?? null, f.get("consent_marketing") === "1" ? 1 : 0, id));
+    stmts.push(env.DB.prepare("INSERT INTO lead_interactions (lead_id, type, notes) VALUES (?, 'nota', ?)").bind(id, `Novo pedido pelo site \u2014 ${note}${data.message ? `: ${data.message}` : ""}`));
+  } else {
+    id = crypto.randomUUID();
+    stmts.push(env.DB.prepare(
+      `INSERT INTO leads (id, name, phone, email, goal, experience, class_type_id, preferred_time, message, form, plan_id, service_id, channel, landing_page, source_page,
+        referrer_host, utm_source, utm_medium, utm_campaign, campaign_id, marketing_consent)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      id,
+      data.name,
+      data.phone,
+      data.email,
+      data.goal ?? null,
+      data.experience ?? null,
+      data.class_type_id ?? null,
+      data.preferred_time ?? null,
+      data.message ?? null,
+      data.form,
+      data.plan_id ?? null,
+      data.service_id ?? null,
+      attr.channel,
+      attr.landing_page,
+      attr.source_page,
+      attr.referrer_host,
+      attr.utm_source,
+      attr.utm_medium,
+      attr.utm_campaign,
+      attr.campaign_id,
+      f.get("consent_marketing") === "1" ? 1 : 0
+    ));
+    stmts.push(env.DB.prepare("INSERT INTO lead_status_history (lead_id, from_status, to_status) VALUES (?, NULL, 'novo')").bind(id));
+  }
+  stmts.push(...await recordConsents(ctx, "lead", id, f, attr.source_page));
+  if (!existing) stmts.push(taskStmt(ctx.env, id, AUTO.novo, inHours(24)));
+  return { id, stmts, reused: !!existing };
+}
+__name(upsertLead, "upsertLead");
+async function submitTrial(ctx) {
+  const f = await readForm(ctx.req);
+  try {
+    await guardPublicForm(ctx.req, ctx.env, f, "trial");
+  } catch (x) {
+    if (x instanceof HttpError && x.status === 400 && !f.get("website")) return trialForm(ctx, f, { _form: x.message }, 422);
+    throw x;
+  }
+  const e = {};
+  const c = validateContact(f, e);
+  const goal = str(f, "goal", 30), experience = str(f, "experience", 30), pt = str(f, "preferred_time", 30), mod = str(f, "modalidade", 60);
+  if (!GOALS[goal]) e.goal = "Escolhe o teu objetivo.";
+  if (!EXPERIENCE[experience]) e.experience = "Escolhe a tua experi\xEAncia de treino.";
+  if (!PREFERRED_TIME[pt]) e.preferred_time = "Escolhe o hor\xE1rio preferido.";
+  let classType = null;
+  if (mod && mod !== "nao-sei") {
+    classType = await first(ctx.env, "SELECT id, name FROM class_types WHERE slug = ? AND active = 1 AND archived = 0", mod);
+    if (!classType) e.modalidade = "Escolhe uma modalidade da lista.";
+  } else if (!mod) e.modalidade = 'Escolhe uma modalidade (ou "Ainda n\xE3o sei").';
+  if (Object.keys(e).length) return trialForm(ctx, f, e, 422);
+  const attr = await attribution(ctx, f);
+  const message = str(f, "message", 1e3) || null;
+  const { id, stmts } = await upsertLead(ctx, { ...c, goal, experience, preferred_time: pt, class_type_id: classType?.id ?? null, message, form: "aula_experimental" }, attr, f, "aula experimental");
+  stmts.push(ctx.env.DB.prepare("INSERT INTO booking_requests (lead_id, class_type_id, preferred_time) VALUES (?, ?, ?)").bind(id, classType?.id ?? null, pt));
+  await ctx.env.DB.batch(stmts);
+  await notifyAdmin(ctx.env, ctx.base, "Novo pedido de aula experimental no site.");
+  return redirect("/obrigado?pedido=aula");
+}
+__name(submitTrial, "submitTrial");
+async function interestForm(ctx, kind, f = null, e = {}, status = 200) {
+  const env = ctx.env;
+  const slug = f?.get("item") || ctx.url.searchParams.get(kind === "adesao" ? "plano" : "servico") || "";
+  const plans2 = kind === "adesao" ? await all(env, "SELECT slug, name, price_cents FROM membership_plans WHERE active = 1 ORDER BY sort") : [];
+  const services = kind === "servico" ? await all(env, "SELECT slug, name FROM services WHERE active = 1 ORDER BY sort") : [];
+  const options = kind === "adesao" ? plans2.map((p) => [p.slug, p.name]) : [...services.map((s) => [s.slug, s.name]), ["acompanhamento-alimentar", "Acompanhamento alimentar (FitGroupStudio Nutrition)"]];
+  const chosen = options.find(([s]) => s === slug);
+  const v = /* @__PURE__ */ __name((k) => f?.get(k) || "", "v");
+  const path = kind === "adesao" ? "/aderir" : "/interesse";
+  const title = kind === "adesao" ? "Pedido de ades\xE3o" : "Pedido de informa\xE7\xE3o";
+  const body = html`${pageHead(
+    kind === "adesao" ? "Ades\xE3o" : "Tenho interesse",
+    chosen ? `${title}: ${chosen[1]}` : title,
+    kind === "adesao" ? "Sem pagamentos online. Envia o pedido e a nossa equipa contacta-te para concluir a ades\xE3o." : "Deixa o teu contacto e explicamos-te tudo, sem compromisso."
+  )}
+<section class="section section-tight"><div class="wrap form-layout">
+  <form class="form card" method="post" action="${path}" novalidate>
+    ${Object.keys(e).length ? html`<div class="form-alert" role="alert"><strong>${e._form || "Falta corrigir alguns campos."}</strong></div>` : ""}
+    <div class="field"><label for="item">${kind === "adesao" ? "Plano" : "Servi\xE7o"} *</label><select id="item" name="item" required${inv(e, "item")}><option value="">Escolher…</option>${options.map(([s, n]) => html`<option value="${s}"${sel2(slug, s)}>${n}</option>`)}</select>${err(e, "item")}</div>
+    ${contactFields(f, e)}
+    <div class="field"><label for="preferred_time">Melhor altura para te contactarmos <span class="opt">(opcional)</span></label><select id="preferred_time" name="preferred_time"><option value="">Indiferente</option>${Object.entries(PREFERRED_TIME).filter(([k]) => k !== "indiferente").map(([k, l]) => html`<option value="${k}"${sel2(v("preferred_time"), k)}>${l}</option>`)}</select></div>
+    <div class="field"><label for="message">Mensagem <span class="opt">(opcional)</span></label><textarea id="message" name="message" rows="3" maxlength="1000">${v("message")}</textarea><p class="hint">Não incluas informação de saúde.</p></div>
+    ${consentBlock(ctx, f, e)}
+    ${attributionFields(ctx.url, f?.get("source_page") || path)}
+    ${turnstile(ctx)}
+    <button class="btn btn-accent btn-lg btn-block" type="submit">Enviar pedido</button>
+  </form>
+  <aside class="form-aside"><h2 class="h-md">O que acontece a seguir</h2><p>Uma pessoa da equipa FitGroupStudio contacta-te por telefone ou WhatsApp. Não há pagamentos no site.</p>
+  <a class="btn btn-ghost-dark" href="${waLink(ctx.site.settings.whatsapp, chosen ? `Ol\xE1! Tenho interesse em ${chosen[1]}.` : ctx.site.settings.whatsapp_default_msg)}" rel="noopener" target="_blank">Falar no WhatsApp</a></aside>
+</div></section>`;
+  return page(layout(ctx, { title, path, body, noindex: true }), { status });
+}
+__name(interestForm, "interestForm");
+async function submitInterest(ctx, kind) {
+  const f = await readForm(ctx.req);
+  try {
+    await guardPublicForm(ctx.req, ctx.env, f, kind);
+  } catch (x) {
+    if (x instanceof HttpError && x.status === 400 && !f.get("website")) return interestForm(ctx, kind, f, { _form: x.message }, 422);
+    throw x;
+  }
+  const e = {};
+  const c = validateContact(f, e);
+  const item = str(f, "item", 80);
+  let plan = null, service = null, label = "";
+  if (kind === "adesao") {
+    plan = await first(ctx.env, "SELECT id, name FROM membership_plans WHERE slug = ? AND active = 1", item);
+    if (!plan) e.item = "Escolhe um plano.";
+    else label = `ades\xE3o ao plano ${plan.name}`;
+  } else if (item === "acompanhamento-alimentar") label = "acompanhamento alimentar";
+  else {
+    service = await first(ctx.env, "SELECT id, name FROM services WHERE slug = ? AND active = 1", item);
+    if (!service) e.item = "Escolhe um servi\xE7o.";
+    else label = service.name;
+  }
+  const pt = str(f, "preferred_time", 30);
+  if (Object.keys(e).length) return interestForm(ctx, kind, f, e, 422);
+  const attr = await attribution(ctx, f);
+  let message = str(f, "message", 1e3) || null;
+  if (item === "acompanhamento-alimentar") message = `[Acompanhamento alimentar] ${message || ""}`.trim();
+  const { stmts } = await upsertLead(ctx, { ...c, preferred_time: PREFERRED_TIME[pt] ? pt : null, plan_id: plan?.id ?? null, service_id: service?.id ?? null, message, form: kind === "adesao" ? "adesao" : "servico" }, attr, f, label);
+  await ctx.env.DB.batch(stmts);
+  await notifyAdmin(ctx.env, ctx.base, kind === "adesao" ? "Novo pedido de ades\xE3o no site." : "Novo pedido de informa\xE7\xE3o no site.");
+  return redirect(`/obrigado?pedido=${kind}`);
+}
+__name(submitInterest, "submitInterest");
+async function contactPage(ctx, f = null, e = {}, status = 200) {
+  const s = ctx.site.settings;
+  const v = /* @__PURE__ */ __name((k) => f?.get(k) || "", "v");
+  const mapsQ = `${s.lat},${s.lng}`;
+  const body = html`${pageHead("Contactos", "Fala connosco", "Estamos no Pavilh\xE3o Multiusos de Rio Maior. Escolhe a forma que te der mais jeito.")}
+<section class="section section-tight"><div class="wrap form-layout">
+  <div>
+    <div class="contact-cards">
+      <a class="contact-card" href="${waLink(s.whatsapp, s.whatsapp_default_msg)}" rel="noopener" target="_blank"><span>WhatsApp</span><strong>Enviar mensagem</strong></a>
+      ${s.mobile ? html`<a class="contact-card" href="tel:+351${s.mobile.replace(/\D/g, "")}"><span>Telemóvel</span><strong>${s.mobile}</strong></a>` : ""}
+      ${s.phone ? html`<a class="contact-card" href="tel:+351${s.phone.replace(/\D/g, "")}"><span>Telefone</span><strong>${s.phone}</strong></a>` : ""}
+      ${s.email ? html`<a class="contact-card" href="mailto:${s.email}"><span>Email</span><strong>${s.email}</strong></a>` : ""}
+    </div>
+    <h2 class="h-md" id="mapa">Morada</h2>
+    <address class="lead">${s.address_line}<br>${s.postal_code} ${s.city}</address>
+    <div class="map" data-map="https://www.google.com/maps?q=${encodeURIComponent(mapsQ)}&z=16&output=embed">
+      <p>O mapa é fornecido pela Google e só é carregado se clicares.</p>
+      <button type="button" class="btn btn-dark" data-map-load>Mostrar mapa</button>
+      <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQ)}" rel="noopener" target="_blank">Abrir no Google Maps</a>
+    </div>
+    <p class="footer-social">${s.instagram ? html`<a href="${s.instagram}" rel="noopener" target="_blank">Instagram</a>` : ""} ${s.facebook ? html`<a href="${s.facebook}" rel="noopener" target="_blank">Facebook</a>` : ""}</p>
+  </div>
+  <form class="form card" method="post" action="/contactos" novalidate>
+    <h2 class="h-md">Enviar mensagem</h2>
+    ${Object.keys(e).length ? html`<div class="form-alert" role="alert"><strong>${e._form || "Falta corrigir alguns campos."}</strong></div>` : ""}
+    <div class="field"><label for="c-name">Nome *</label><input id="c-name" name="name" autocomplete="name" required maxlength="120" value="${v("name")}"${inv(e, "name")}>${err(e, "name")}</div>
+    <div class="field-row">
+      <div class="field"><label for="c-contact">Contacto telefónico *</label><input id="c-contact" name="phone" type="tel" autocomplete="tel" maxlength="20" required value="${v("phone")}"${inv(e, "phone")}>${err(e, "phone")}</div>
+      <div class="field"><label for="c-email">Email <span class="opt">(opcional)</span></label><input id="c-email" name="email" type="email" autocomplete="email" maxlength="200" value="${v("email")}"${inv(e, "email")}>${err(e, "email")}</div>
+    </div>
+    <div class="field"><label for="c-subject">Assunto *</label><input id="c-subject" name="subject" required maxlength="150" value="${v("subject")}"${inv(e, "subject")}>${err(e, "subject")}</div>
+    <div class="field"><label for="c-message">Mensagem *</label><textarea id="c-message" name="message" rows="5" required maxlength="2000"${inv(e, "message")}>${v("message")}</textarea>${err(e, "message")}<p class="hint">Não incluas informação de saúde.</p></div>
+    ${consentBlock(ctx, f, e)}
+    ${attributionFields(ctx.url, "/contactos")}
+    ${turnstile(ctx)}
+    <button class="btn btn-accent btn-block" type="submit">Enviar mensagem</button>
+  </form>
+</div></section>`;
+  return page(layout(ctx, { title: "Contactos", description: "Contactos do FitGroupStudio em Rio Maior: WhatsApp, telefone, email e morada no Pavilh\xE3o Multiusos.", path: "/contactos", body }), { status });
+}
+__name(contactPage, "contactPage");
+async function submitContact(ctx) {
+  const f = await readForm(ctx.req);
+  try {
+    await guardPublicForm(ctx.req, ctx.env, f, "contact");
+  } catch (x) {
+    if (x instanceof HttpError && x.status === 400 && !f.get("website")) return contactPage(ctx, f, { _form: x.message }, 422);
+    throw x;
+  }
+  const e = {};
+  const c = validateContact(f, e);
+  const subject = str(f, "subject", 150), message = str(f, "message", 2e3);
+  if (subject.length < 2) e.subject = "Indica o assunto.";
+  if (message.length < 5) e.message = "Escreve a tua mensagem.";
+  if (Object.keys(e).length) return contactPage(ctx, f, e, 422);
+  const r = await first(
+    ctx.env,
+    "INSERT INTO contact_requests (name, contact, email, subject, message, source_page) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+    c.name,
+    c.phone,
+    c.email,
+    subject,
+    message,
+    "/contactos"
+  );
+  await ctx.env.DB.batch(await recordConsents(ctx, "contacto", String(r.id), f, "/contactos"));
+  await notifyAdmin(ctx.env, ctx.base, "Nova mensagem de contacto no site.");
+  return redirect("/obrigado?pedido=contacto");
+}
+__name(submitContact, "submitContact");
+function thanks(ctx) {
+  const kind = ctx.url.searchParams.get("pedido") || "";
+  const s = ctx.site.settings;
+  const msgs = {
+    aula: ["Pedido recebido!", ctx.site.blocks.trial_success || "", "Ol\xE1! Acabei de pedir uma aula experimental no site."],
+    adesao: ["Pedido de ades\xE3o recebido!", "A nossa equipa vai contactar-te para concluir a ades\xE3o. N\xE3o \xE9 feito nenhum pagamento no site.", "Ol\xE1! Acabei de enviar um pedido de ades\xE3o no site."],
+    servico: ["Pedido recebido!", "Vamos contactar-te em breve com toda a informa\xE7\xE3o.", "Ol\xE1! Acabei de enviar um pedido de informa\xE7\xE3o no site."],
+    contacto: ["Mensagem enviada!", "Obrigado pelo contacto. Respondemos assim que poss\xEDvel.", "Ol\xE1! Acabei de enviar uma mensagem pelo site."]
+  };
+  const [t, m, wa] = msgs[kind] || msgs.contacto;
+  const body = html`<section class="thanks"><div class="wrap narrow">
+  <p class="kicker">Obrigado</p><h1 class="display">${t}</h1><p class="lead">${m}</p>
+  <div class="cta-row"><a class="btn btn-accent btn-lg" href="${waLink(s.whatsapp, wa)}" rel="noopener" target="_blank">Falar já no WhatsApp</a><a class="btn btn-ghost-dark btn-lg" href="/horarios">Ver horários</a></div>
+</div></section>`;
+  return page(layout(ctx, { title: t, path: "/obrigado", body, noindex: true, waMsg: wa }));
+}
+__name(thanks, "thanks");
+
+// src/site/pages.ts
+var B = /* @__PURE__ */ __name((ctx, k) => ctx.site.blocks[k] || "", "B");
+function photo(id, alt, cls = "", sizes = "") {
+  if (!id) return "";
+  return html`<img src="${mediaUrl(id)}" alt="${alt}" loading="lazy" decoding="async" class="${cls}"${sizes ? raw(` sizes="${sizes}"`) : ""}>`;
+}
+__name(photo, "photo");
+function classCard(t, from) {
+  const goals = (t.goals || "").split(",").filter(Boolean);
+  return html`<article class="class-card" data-goals="${goals.join(" ")}">
+  ${t.photo_id ? html`<div class="class-card-img">${photo(t.photo_id, t.name)}</div>` : html`<div class="class-card-img placeholder" aria-hidden="true"><span>${t.name}</span></div>`}
+  <div class="class-card-body">
+    <h3><a href="/aulas-de-grupo/${t.slug}">${t.name}</a></h3>
+    <p>${t.summary}</p>
+    <p class="meta">${intensityBar(t.intensity)} <span>${t.duration_min} min</span></p>
+    <ul class="tags">${goals.slice(0, 3).map((g) => html`<li>${FILTER_GOALS[g] || g}</li>`)}</ul>
+  </div>
+  <a class="card-link" href="/aula-experimental?modalidade=${t.slug}&from=${encodeURIComponent(from)}">Experimentar</a>
+</article>`;
+}
+__name(classCard, "classCard");
+function planCard(p, ctx) {
+  return html`<article class="plan-card${p.highlight ? " is-highlight" : ""}">
+  ${p.highlight ? html`<p class="plan-flag">O mais completo</p>` : ""}
+  <h3>${p.name}</h3>
+  <p class="plan-tag">${p.tagline}</p>
+  <p class="price"><strong>${euro(p.price_cents)}</strong><span>/${PERIODS[p.period] || p.period}</span></p>
+  <dl class="plan-facts">
+    ${p.hours_included ? html`<dt>Horário</dt><dd>${p.hours_included}</dd>` : ""}
+    ${p.classes_included ? html`<dt>Aulas</dt><dd>${p.classes_included}</dd>` : ""}
+    ${p.commitment ? html`<dt>Fidelização</dt><dd>${p.commitment}</dd>` : ""}
+  </dl>
+  <ul class="checks">${lines(p.benefits).map((b) => html`<li>${b}</li>`)}</ul>
+  ${p.conditions ? html`<p class="small">${p.conditions}</p>` : ""}
+  <a class="btn ${p.highlight ? "btn-accent" : "btn-dark"}" href="/aderir?plano=${p.slug}">Quero aderir</a>
+</article>`;
+}
+__name(planCard, "planCard");
+async function home(ctx) {
+  const env = ctx.env;
+  const [types, plans2, services, testimonials, faqs, counts] = await Promise.all([
+    all(env, "SELECT * FROM class_types WHERE active = 1 AND archived = 0 ORDER BY sort LIMIT 8"),
+    all(env, "SELECT * FROM membership_plans WHERE active = 1 ORDER BY sort"),
+    all(env, "SELECT * FROM services WHERE active = 1 ORDER BY sort"),
+    all(env, "SELECT * FROM testimonials WHERE active = 1 AND consent_confirmed = 1 ORDER BY sort LIMIT 6"),
+    all(env, "SELECT * FROM faqs WHERE active = 1 ORDER BY sort LIMIT 5"),
+    first(env, "SELECT (SELECT COUNT(*) FROM class_types WHERE active = 1 AND archived = 0) AS types, (SELECT COUNT(*) FROM class_schedules s JOIN class_types t ON t.id = s.class_type_id WHERE s.published = 1 AND t.active = 1) AS weekly")
+  ]);
+  const s = ctx.site.settings;
+  const hero = s.hero_image_id;
+  const monthly = Math.floor((counts?.weekly || 0) * 52 / 12 / 10) * 10;
+  const diffs = lines(B(ctx, "differentiators")).map((l) => l.split("|"));
+  const minPrice = plans2.length ? Math.min(...plans2.map((p) => p.price_cents)) : null;
+  const body = html`
+<section class="hero${hero ? " has-img" : ""}">
+  ${hero ? html`<img class="hero-img" src="${mediaUrl(hero)}" alt="" fetchpriority="high">` : ""}
+  <div class="wrap hero-inner">
+    <p class="kicker">${B(ctx, "hero_kicker")}</p>
+    <h1 class="display">${B(ctx, "hero_title")}</h1>
+    <p class="lead">${B(ctx, "hero_subtitle")}</p>
+    <div class="cta-row">
+      <a class="btn btn-accent btn-lg" href="/aula-experimental?from=/">Marcar aula experimental</a>
+      <a class="btn btn-ghost btn-lg" href="${waLink(s.whatsapp, s.whatsapp_default_msg)}" rel="noopener" target="_blank">Falar no WhatsApp</a>
+    </div>
+  </div>
+  <div class="stat-strip">
+    <div class="wrap stats">
+      ${monthly ? html`<p><strong>${monthly}+</strong><span>aulas por mês</span></p>` : ""}
+      <p><strong>${counts?.types || 0}</strong><span>modalidades</span></p>
+      <p><strong>7</strong><span>dias por semana</span></p>
+      ${minPrice !== null ? html`<p><strong>${euro(minPrice)}</strong><span>planos a partir de, por mês</span></p>` : ""}
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap split">
+    <div>
+      <p class="kicker">Porquê o FGS</p>
+      <h2 class="h-xl">${B(ctx, "value_title")}</h2>
+      <p class="lead">${B(ctx, "value_text")}</p>
+    </div>
+    <ol class="diffs">
+      ${diffs.map(([t, d], i) => html`<li><span class="num">${String(i + 1).padStart(2, "0")}</span><div><h3>${t}</h3><p>${d || ""}</p></div></li>`)}
+    </ol>
+  </div>
+</section>
+
+<section class="section section-ink">
+  <div class="wrap">
+    <div class="section-head">
+      <div><p class="kicker">Aulas de grupo</p><h2 class="h-xl">Escolhe pelo teu objetivo</h2><p>${B(ctx, "groups_intro")}</p></div>
+      <a class="btn btn-light" href="/aulas-de-grupo">Ver todas as modalidades</a>
+    </div>
+    <div class="goal-chips">${Object.entries(FILTER_GOALS).map(([k, v]) => html`<a href="/aulas-de-grupo?objetivo=${k}">${v}</a>`)}</div>
+    <div class="class-grid">${types.map((t) => classCard(t, "/"))}</div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <div class="section-head"><div><p class="kicker">Treino personalizado</p><h2 class="h-xl">Um treinador só para os teus objetivos</h2><p>${B(ctx, "pt_intro")}</p></div>
+    <a class="btn btn-dark" href="/treino-personalizado">Conhecer o treino personalizado</a></div>
+    <div class="service-row">
+      ${services.map((sv) => html`<article class="service-mini">
+        <h3>${sv.name}</h3><p>${sv.summary}</p>
+        ${sv.price_from_cents ? html`<p class="from">Desde <strong>${euro(sv.price_from_cents)}</strong>${sv.price_note || ""}</p>` : html`<p class="from">Condições sob consulta</p>`}
+        <a href="/treino-personalizado#${sv.slug}">Saber mais →</a></article>`)}
+    </div>
+  </div>
+</section>
+
+<section class="section section-accent">
+  <div class="wrap split">
+    <div><p class="kicker">Acompanhamento alimentar</p><h2 class="h-xl">FitGroupStudio Nutrition</h2><p class="lead">${B(ctx, "nutrition_intro")}</p></div>
+    <div class="center-v"><a class="btn btn-dark btn-lg" href="/acompanhamento-alimentar">Conhecer o acompanhamento alimentar</a></div>
+  </div>
+</section>
+
+${testimonials.length ? html`<section class="section"><div class="wrap"><p class="kicker">Testemunhos</p><h2 class="h-xl">Quem treina connosco</h2>
+  <div class="quotes">${testimonials.map((t) => html`<figure class="quote">${t.photo_id ? photo(t.photo_id, t.author, "quote-photo") : ""}<blockquote>“${t.quote}”</blockquote><figcaption><strong>${t.author}</strong>${t.detail ? html` · ${t.detail}` : ""}</figcaption></figure>`)}</div></div></section>` : ""}
+
+<section class="section section-paper">
+  <div class="wrap">
+    <div class="section-head"><div><p class="kicker">Planos</p><h2 class="h-xl">Um plano para a tua rotina</h2></div><a class="btn btn-dark" href="/planos">Comparar planos</a></div>
+    <div class="plan-grid">${plans2.map((p) => planCard(p, ctx))}</div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="wrap split">
+    <div>
+      <p class="kicker">Horários e localização</p>
+      <h2 class="h-xl">Em Rio Maior, no Pavilhão Multiusos</h2>
+      <address class="lead">${s.address_line}<br>${s.postal_code} ${s.city}</address>
+      ${openingHours(ctx)}
+      <div class="cta-row"><a class="btn btn-dark" href="/horarios">Ver horário das aulas</a><a class="btn btn-ghost-dark" href="/contactos#mapa">Como chegar</a></div>
+    </div>
+    <div>
+      <p class="kicker">Perguntas frequentes</p>
+      <div class="faq-list">${faqs.map((f) => html`<details><summary>${f.question}</summary><p>${f.answer}</p></details>`)}</div>
+      <p><a href="/perguntas-frequentes">Ver todas as perguntas →</a></p>
+    </div>
+  </div>
+</section>
+
+${finalCta(ctx, "/")}`;
+  return layout(ctx, { title: s.seo_title, path: "/", body });
+}
+__name(home, "home");
+function finalCta(ctx, from, msg) {
+  const s = ctx.site.settings;
+  return html`<section class="final-cta"><div class="wrap">
+  <h2 class="display">A primeira aula é para experimentar.</h2>
+  <p class="lead">Diz-nos o teu objetivo e o horário que te dá jeito. Nós tratamos do resto.</p>
+  <div class="cta-row"><a class="btn btn-accent btn-lg" href="/aula-experimental?from=${encodeURIComponent(from)}">Marcar aula experimental</a>
+  <a class="btn btn-ghost btn-lg" href="${waLink(s.whatsapp, msg || s.whatsapp_default_msg)}" rel="noopener" target="_blank">Falar no WhatsApp</a></div>
+</div></section>`;
+}
+__name(finalCta, "finalCta");
+async function classes(ctx) {
+  const goal = ctx.url.searchParams.get("objetivo") || "";
+  const types = await all(ctx.env, "SELECT * FROM class_types WHERE active = 1 AND archived = 0 ORDER BY sort");
+  const shown = goal && FILTER_GOALS[goal] ? types.filter((t) => (t.goals || "").split(",").includes(goal)) : types;
+  const body = html`${pageHead("Aulas de grupo", "Encontra a modalidade certa para ti", B(ctx, "groups_intro"))}
+<section class="section section-tight"><div class="wrap">
+  <form class="filters" method="get" action="/aulas-de-grupo" data-filter>
+    <p class="filters-label" id="flabel">Filtrar por objetivo</p>
+    <div class="chip-group" role="group" aria-labelledby="flabel">
+      <label class="chip"><input type="radio" name="objetivo" value="" ${!goal ? raw("checked") : ""}><span>Todas</span></label>
+      ${Object.entries(FILTER_GOALS).map(([k, v]) => html`<label class="chip"><input type="radio" name="objetivo" value="${k}" ${goal === k ? raw("checked") : ""}><span>${v}</span></label>`)}
+    </div>
+    <noscript><button class="btn btn-dark" type="submit">Filtrar</button></noscript>
+  </form>
+  <p class="result-count" aria-live="polite"><span data-count>${shown.length}</span> modalidades</p>
+  <div class="class-grid" data-grid>${types.map((t) => {
+    const hidden = goal && FILTER_GOALS[goal] && !(t.goals || "").split(",").includes(goal);
+    return hidden ? html`<div hidden data-wrap>${classCard(t, "/aulas-de-grupo")}</div>` : html`<div data-wrap>${classCard(t, "/aulas-de-grupo")}</div>`;
+  })}</div>
+</div></section>
+${finalCta(ctx, "/aulas-de-grupo")}`;
+  return layout(ctx, { title: "Aulas de grupo", description: "Bike, HIIT, Pilates, TRX, Mobilidade e muito mais. Filtra as aulas de grupo do FitGroupStudio pelo teu objetivo e marca uma aula experimental.", path: "/aulas-de-grupo", body });
+}
+__name(classes, "classes");
+async function classDetail(ctx, slug) {
+  const t = await first(ctx.env, "SELECT * FROM class_types WHERE slug = ? AND active = 1 AND archived = 0", slug);
+  if (!t) return null;
+  const sched = await all(
+    ctx.env,
+    `SELECT s.weekday, s.start_time, s.duration_min, s.availability, i.name AS instructor, i.show_public FROM class_schedules s
+     LEFT JOIN instructors i ON i.id = s.instructor_id WHERE s.class_type_id = ? AND s.published = 1 ORDER BY s.weekday, s.start_time`,
+    t.id
+  );
+  const showI = ctx.site.settings.show_instructors === "1";
+  const goals = (t.goals || "").split(",").filter(Boolean);
+  const path = `/aulas-de-grupo/${t.slug}`;
+  const body = html`
+<section class="page-head class-head"><div class="wrap split">
+  <div>
+    <p class="kicker"><a href="/aulas-de-grupo">Aulas de grupo</a> / ${t.name}</p>
+    <h1 class="display">${t.name}</h1>
+    <p class="lead">${t.summary}</p>
+    <p class="meta big">${intensityBar(t.intensity)} <span>Intensidade ${t.intensity}/5</span> <span>· ${t.duration_min} min (duração habitual)</span></p>
+    <div class="cta-row"><a class="btn btn-accent btn-lg" href="/aula-experimental?modalidade=${t.slug}&from=${encodeURIComponent(path)}">Experimentar ${t.name}</a></div>
+  </div>
+  <div>${t.photo_id ? photo(t.photo_id, `Aula de ${t.name} no FitGroupStudio`, "rounded") : ""}</div>
+</div></section>
+<section class="section"><div class="wrap grid-3">
+  <div><h2 class="h-md">Como é a aula</h2><p>${t.description}</p><ul class="tags">${goals.map((g) => html`<li><a href="/aulas-de-grupo?objetivo=${g}">${FILTER_GOALS[g] || g}</a></li>`)}</ul></div>
+  <div><h2 class="h-md">Objetivos</h2><ul class="checks">${lines(t.objectives).map((x) => html`<li>${x}</li>`)}</ul></div>
+  <div><h2 class="h-md">Benefícios</h2><ul class="checks">${lines(t.benefits).map((x) => html`<li>${x}</li>`)}</ul></div>
+</div></section>
+<section class="section section-paper"><div class="wrap">
+  <h2 class="h-lg">Quando há ${t.name}</h2>
+  ${sched.length ? html`<ul class="slot-list">${sched.map((x) => html`<li><strong>${WEEKDAYS[x.weekday]}</strong><span>${x.start_time} · ${x.duration_min} min</span>${showI && x.instructor && x.show_public ? html`<span>${x.instructor}</span>` : ""}${x.availability ? html`<span class="small">${x.availability}</span>` : ""}</li>`)}</ul>
+  <p class="small">Horário informativo. Os sócios reservam as aulas na aplicação Regybox.</p>` : html`<p>De momento esta modalidade não tem aulas no horário semanal. Fala connosco para saberes quando voltam.</p>`}
+</div></section>
+${finalCta(ctx, path, `Ol\xE1! Gostava de experimentar a aula de ${t.name}.`)}`;
+  return layout(ctx, {
+    title: `${t.name} \u2014 aula de grupo`,
+    description: `${t.summary} Aulas de ${t.name} no FitGroupStudio, em Rio Maior. Marca uma aula experimental.`.slice(0, 160),
+    path,
+    body,
+    waMsg: `Ol\xE1! Gostava de experimentar a aula de ${t.name}.`,
+    ogImage: t.photo_id ? `${ctx.base}/media/${t.photo_id}` : null,
+    jsonLd: [{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
+      { "@type": "ListItem", position: 1, name: "Aulas de grupo", item: `${ctx.base}/aulas-de-grupo` },
+      { "@type": "ListItem", position: 2, name: t.name, item: `${ctx.base}${path}` }
+    ] }]
+  });
+}
+__name(classDetail, "classDetail");
+async function schedule(ctx) {
+  const rows = await all(
+    ctx.env,
+    `SELECT s.weekday, s.start_time, s.duration_min, s.availability, t.name, t.slug, t.intensity, i.name AS instructor, i.show_public FROM class_schedules s
+     JOIN class_types t ON t.id = s.class_type_id AND t.active = 1 AND t.archived = 0
+     LEFT JOIN instructors i ON i.id = s.instructor_id WHERE s.published = 1 ORDER BY s.weekday, s.start_time`
+  );
+  const showI = ctx.site.settings.show_instructors === "1";
+  const s = ctx.site.settings;
+  const byDay = {};
+  for (const r of rows) (byDay[r.weekday] ||= []).push(r);
+  const end = /* @__PURE__ */ __name((start, mins) => {
+    const [h, m] = start.split(":").map(Number);
+    const t = h * 60 + m + mins;
+    return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`;
+  }, "end");
+  const body = html`${pageHead("Hor\xE1rios", "Hor\xE1rio semanal das aulas", "Hor\xE1rio informativo. A disponibilidade de vagas e as reservas s\xE3o geridas na aplica\xE7\xE3o Regybox.")}
+<section class="section section-tight"><div class="wrap">
+  <div class="sched-actions">
+    ${s.regybox_url ? html`<a class="btn btn-dark" href="${s.regybox_url}" rel="noopener" target="_blank">Já és sócio? Reservar no Regybox</a>` : html`<p class="small">Já és sócio? Reserva as tuas aulas na aplicação Regybox.</p>`}
+    <a class="btn btn-accent" href="/aula-experimental?from=/horarios">Ainda não és sócio? Pede uma aula experimental</a>
+  </div>
+  <div class="day-tabs" role="tablist" aria-label="Dias da semana">
+    ${[1, 2, 3, 4, 5, 6, 7].map((d) => html`<a href="#dia-${d}" role="tab" data-day="${d}">${WEEKDAYS[d].slice(0, 3)}</a>`)}
+  </div>
+  <div class="week">
+    ${[1, 2, 3, 4, 5, 6, 7].map((d) => html`<section class="day" id="dia-${d}" aria-labelledby="h-dia-${d}">
+      <h2 id="h-dia-${d}">${WEEKDAYS[d]}</h2>
+      ${(byDay[d] || []).length ? html`<ol>${(byDay[d] || []).map((r) => html`<li class="slot i${r.intensity}">
+        <time>${r.start_time}–${end(r.start_time, r.duration_min)}</time>
+        <a href="/aulas-de-grupo/${r.slug}">${r.name}</a>
+        ${showI && r.instructor && r.show_public ? html`<span class="who">${r.instructor}</span>` : ""}
+      </li>`)}</ol>` : html`<p class="small">Sem aulas.</p>`}
+    </section>`)}
+  </div>
+  <h2 class="h-md">Períodos de funcionamento</h2>
+  ${openingHours(ctx)}
+  <p class="small">Feriados: consulta a aplicação Regybox ou fala connosco. Os horários podem ser ajustados.</p>
+</div></section>
+${finalCta(ctx, "/horarios")}`;
+  return layout(ctx, { title: "Hor\xE1rios das aulas", description: "Hor\xE1rio semanal das aulas de grupo do FitGroupStudio em Rio Maior: manh\xE3, hora de almo\xE7o, final do dia e fins de semana.", path: "/horarios", body });
+}
+__name(schedule, "schedule");
+async function personal(ctx) {
+  const services = await all(ctx.env, "SELECT * FROM services WHERE active = 1 ORDER BY sort");
+  const body = html`${pageHead("Treino personalizado", "Treino feito \xE0 tua medida", B(ctx, "pt_intro"))}
+<section class="section section-tight"><div class="wrap service-stack">
+  ${services.map((sv, i) => html`<article class="service" id="${sv.slug}">
+    <div class="service-num">${String(i + 1).padStart(2, "0")}</div>
+    <div class="service-main">
+      <h2 class="h-xl">${sv.name}</h2>
+      <p class="lead">${sv.summary}</p>
+      <p>${sv.description}</p>
+      <div class="grid-2">
+        <div><h3 class="h-sm">O que inclui</h3><ul class="checks">${lines(sv.features).map((x) => html`<li>${x}</li>`)}</ul></div>
+        <div><h3 class="h-sm">Benefícios</h3><ul class="checks">${lines(sv.benefits).map((x) => html`<li>${x}</li>`)}</ul></div>
+      </div>
+    </div>
+    <aside class="service-side">
+      ${sv.photo_id ? photo(sv.photo_id, sv.name, "rounded") : ""}
+      ${sv.price_from_cents ? html`<p class="price"><span class="small">Desde</span> <strong>${euro(sv.price_from_cents)}</strong><span>${sv.price_note || ""}</span></p>` : ""}
+      ${sv.conditions ? html`<p class="small">${sv.conditions}</p>` : ""}
+      <a class="btn btn-accent" href="/interesse?servico=${sv.slug}">Tenho interesse</a>
+      <a class="btn btn-ghost-dark" href="${waLink(ctx.site.settings.whatsapp, `Ol\xE1! Gostava de saber mais sobre ${sv.name}.`)}" rel="noopener" target="_blank">Perguntar no WhatsApp</a>
+    </aside>
+  </article>`)}
+</div></section>
+${finalCta(ctx, "/treino-personalizado", "Ol\xE1! Gostava de saber mais sobre o treino personalizado.")}`;
+  return layout(ctx, { title: "Treino personalizado", description: "PT Individual, PT Duo e Small Group Training em Rio Maior: avalia\xE7\xE3o f\xEDsica, objetivos definidos e acompanhamento da evolu\xE7\xE3o.", path: "/treino-personalizado", body, waMsg: "Ol\xE1! Gostava de saber mais sobre o treino personalizado." });
+}
+__name(personal, "personal");
+async function nutrition(ctx) {
+  const shots = lines(B(ctx, "nutrition_screens"));
+  const feats = lines(B(ctx, "nutrition_features"));
+  const appUrl = ctx.site.settings.nutrition_app_url;
+  const body = html`${pageHead("Acompanhamento alimentar", "FitGroupStudio Nutrition", B(ctx, "nutrition_intro"))}
+<section class="section section-tight"><div class="wrap split">
+  <div>
+    <h2 class="h-lg">O que é</h2>
+    ${md(B(ctx, "nutrition_body"))}
+    ${feats.length ? html`<h2 class="h-lg">Funcionalidades</h2><ul class="checks">${feats.map((f) => html`<li>${f}</li>`)}</ul>` : ""}
+    <h2 class="h-lg">Como aceder</h2>
+    ${md(B(ctx, "nutrition_access"))}
+    <p class="badge-note">${B(ctx, "nutrition_exclusive")}</p>
+    <div class="cta-row">
+      <a class="btn btn-accent" href="/interesse?servico=acompanhamento-alimentar">Conhecer o acompanhamento alimentar</a>
+      ${appUrl ? html`<a class="btn btn-ghost-dark" href="${appUrl}" rel="noopener" target="_blank">Abrir a aplicação</a>` : ""}
+    </div>
+  </div>
+  <div class="phone-shots">${shots.length ? shots.map((id) => photo(id, "Captura de ecr\xE3 da aplica\xE7\xE3o FitGroupStudio Nutrition", "shot")) : ""}</div>
+</div></section>
+${finalCta(ctx, "/acompanhamento-alimentar", "Ol\xE1! Gostava de saber mais sobre o acompanhamento alimentar.")}`;
+  return layout(ctx, { title: "Acompanhamento alimentar \u2014 FitGroupStudio Nutrition", description: "FitGroupStudio Nutrition: acompanhamento alimentar para complementar o teu treino. Exclusivo para s\xF3cios do FitGroupStudio em Rio Maior.", path: "/acompanhamento-alimentar", body, waMsg: "Ol\xE1! Gostava de saber mais sobre o acompanhamento alimentar." });
+}
+__name(nutrition, "nutrition");
+async function plans(ctx) {
+  const plans2 = await all(ctx.env, "SELECT * FROM membership_plans WHERE active = 1 ORDER BY sort");
+  const body = html`${pageHead("Planos e mensalidades", "Escolhe o plano que encaixa na tua rotina", "Sem pagamentos online: escolhe o plano, envia o pedido e a nossa equipa trata da ades\xE3o contigo.")}
+<section class="section section-tight"><div class="wrap">
+  <div class="plan-grid">${plans2.map((p) => planCard(p, ctx))}</div>
+  <p class="small center">Preços com as condições em vigor. A adesão é concluída no estúdio.</p>
+</div></section>
+${finalCta(ctx, "/planos", "Ol\xE1! Gostava de saber mais sobre os planos.")}`;
+  return layout(ctx, { title: "Planos e mensalidades", description: "Planos Livre de Tr\xE2nsito, Manh\xE3, Hora do Almo\xE7o e Fins de Semana no FitGroupStudio em Rio Maior. Sem fideliza\xE7\xE3o.", path: "/planos", body, waMsg: "Ol\xE1! Gostava de saber mais sobre os planos." });
+}
+__name(plans, "plans");
+async function about(ctx) {
+  const team = await all(ctx.env, "SELECT * FROM instructors WHERE active = 1 AND show_public = 1 ORDER BY sort");
+  const sec = /* @__PURE__ */ __name((k, t) => B(ctx, k).trim() ? html`<section class="about-block"><h2 class="h-lg">${t}</h2>${md(B(ctx, k))}</section>` : "", "sec");
+  const gallery = lines(B(ctx, "about_photos"));
+  const body = html`${pageHead("Sobre n\xF3s", "O FitGroupStudio", ctx.site.settings.tagline)}
+<section class="section section-tight"><div class="wrap narrow">
+  ${sec("about_history", "A nossa hist\xF3ria")}
+  ${sec("about_mission", "Miss\xE3o")}
+  ${sec("about_vision", "Vis\xE3o")}
+  ${sec("about_values", "Valores")}
+  ${sec("about_philosophy", "Filosofia de treino")}
+  ${sec("about_facilities", "Instala\xE7\xF5es")}
+</div></section>
+${gallery.length ? html`<section class="section section-tight"><div class="wrap gallery">${gallery.map((id) => photo(id, "Instala\xE7\xF5es do FitGroupStudio"))}</div></section>` : ""}
+${team.length ? html`<section class="section section-paper"><div class="wrap"><h2 class="h-xl">Equipa</h2>${md(B(ctx, "about_team"))}
+  <div class="team">${team.map((p) => html`<figure>${p.photo_id ? photo(p.photo_id, p.name) : html`<div class="avatar" aria-hidden="true">${p.name.split(" ").map((x) => x[0]).slice(0, 2).join("")}</div>`}<figcaption><strong>${p.name}</strong><span>${p.role_title || ""}</span>${p.bio ? html`<p>${p.bio}</p>` : ""}</figcaption></figure>`)}</div></div></section>` : ""}
+${finalCta(ctx, "/sobre-nos")}`;
+  return layout(ctx, { title: "Sobre n\xF3s", description: "Conhece o FitGroupStudio: equipa, instala\xE7\xF5es e filosofia de treino em grupo e personalizado em Rio Maior.", path: "/sobre-nos", body });
+}
+__name(about, "about");
+async function faq(ctx) {
+  const faqs = await all(ctx.env, "SELECT * FROM faqs WHERE active = 1 ORDER BY sort");
+  const body = html`${pageHead("Perguntas frequentes", "Tudo o que precisas de saber antes de come\xE7ar")}
+<section class="section section-tight"><div class="wrap narrow faq-list">
+  ${faqs.map((f) => html`<details><summary><span class="cat">${f.category}</span>${f.question}</summary>${md(f.answer)}</details>`)}
+</div></section>${finalCta(ctx, "/perguntas-frequentes")}`;
+  return layout(ctx, {
+    title: "Perguntas frequentes",
+    description: "Primeira aula, experi\xEAncia, hor\xE1rios, mensalidades, fideliza\xE7\xE3o, reservas e localiza\xE7\xE3o do FitGroupStudio em Rio Maior.",
+    path: "/perguntas-frequentes",
+    body,
+    jsonLd: [{ "@context": "https://schema.org", "@type": "FAQPage", mainEntity: faqs.map((f) => ({ "@type": "Question", name: f.question, acceptedAnswer: { "@type": "Answer", text: f.answer } })) }]
+  });
+}
+__name(faq, "faq");
+function legal(ctx, key, title, path) {
+  const body = html`${pageHead("Informa\xE7\xE3o legal", title)}<section class="section section-tight"><div class="wrap narrow prose">${md(B(ctx, key))}</div></section>`;
+  return layout(ctx, { title, path, body });
+}
+__name(legal, "legal");
+function notFound(ctx) {
+  const body = html`${pageHead("Erro 404", "P\xE1gina n\xE3o encontrada", "A p\xE1gina que procuras n\xE3o existe ou mudou de s\xEDtio.")}
+<section class="section section-tight"><div class="wrap cta-row"><a class="btn btn-dark" href="/">Ir para a página inicial</a><a class="btn btn-accent" href="/aula-experimental">Marcar aula experimental</a></div></section>`;
+  return layout(ctx, { title: "P\xE1gina n\xE3o encontrada", path: ctx.url.pathname, body, noindex: true });
+}
+__name(notFound, "notFound");
+function errorPage(ctx, title, msg) {
+  const body = html`${pageHead("Ups", title, msg)}<section class="section section-tight"><div class="wrap cta-row"><a class="btn btn-dark" href="/">Página inicial</a><a class="btn btn-accent" href="${waLink(ctx.site.settings.whatsapp, ctx.site.settings.whatsapp_default_msg)}">Falar no WhatsApp</a></div></section>`;
+  return layout(ctx, { title, path: ctx.url.pathname, body, noindex: true });
+}
+__name(errorPage, "errorPage");
+
+// src/index.ts
+async function sitemap(ctx) {
+  const types = await ctx.env.DB.prepare("SELECT slug FROM class_types WHERE active = 1 AND archived = 0").all();
+  const paths = [
+    "/",
+    "/aulas-de-grupo",
+    "/horarios",
+    "/treino-personalizado",
+    "/acompanhamento-alimentar",
+    "/planos",
+    "/sobre-nos",
+    "/contactos",
+    "/perguntas-frequentes",
+    "/aula-experimental",
+    "/privacidade",
+    "/cookies",
+    "/tratamento-de-dados",
+    "/termos",
+    ...(types.results || []).map((t) => `/aulas-de-grupo/${t.slug}`)
+  ];
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${paths.map((p) => `  <url><loc>${ctx.base}${p}</loc></url>`).join("\n")}
+</urlset>`;
+  return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
+}
+__name(sitemap, "sitemap");
+function robots(base) {
+  return new Response(`User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /obrigado
+Disallow: /aderir
+Disallow: /interesse
+
+Sitemap: ${base}/sitemap.xml
+`, { headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+__name(robots, "robots");
+async function hit(req, env, url) {
+  try {
+    const body = await req.json().catch(() => ({}));
+    let ref = "";
+    try {
+      ref = body.r ? new URL(body.r).hostname.replace(/^www\./, "") : "";
+    } catch {
+      ref = "";
+    }
+    if (ref === url.hostname) return new Response(null, { status: 204 });
+    const ch = detectChannel(String(body.u || "").slice(0, 60), ref);
+    await run(env, "INSERT INTO visits_daily (day, channel, count) VALUES (?, ?, 1) ON CONFLICT(day, channel) DO UPDATE SET count = count + 1", lisbonParts().day, ch);
+  } catch {
+  }
+  return new Response(null, { status: 204 });
+}
+__name(hit, "hit");
+async function publicRoutes(ctx) {
+  const { req, url } = ctx;
+  const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
+  const m = req.method;
+  if (m === "POST") {
+    if (path === "/aula-experimental") return submitTrial(ctx);
+    if (path === "/aderir") return submitInterest(ctx, "adesao");
+    if (path === "/interesse") return submitInterest(ctx, "servico");
+    if (path === "/contactos") return submitContact(ctx);
+    return null;
+  }
+  if (m !== "GET" && m !== "HEAD") return null;
+  const cache = { headers: { "Cache-Control": "public, max-age=60" } };
+  switch (path) {
+    case "/":
+      return page(await home(ctx), cache);
+    case "/aulas-de-grupo":
+      return page(await classes(ctx), cache);
+    case "/horarios":
+      return page(await schedule(ctx), cache);
+    case "/treino-personalizado":
+      return page(await personal(ctx), cache);
+    case "/acompanhamento-alimentar":
+      return page(await nutrition(ctx), cache);
+    case "/planos":
+      return page(await plans(ctx), cache);
+    case "/sobre-nos":
+      return page(await about(ctx), cache);
+    case "/perguntas-frequentes":
+      return page(await faq(ctx), cache);
+    case "/contactos":
+      return contactPage(ctx);
+    case "/aula-experimental":
+      return trialForm(ctx);
+    case "/aderir":
+      return interestForm(ctx, "adesao");
+    case "/interesse":
+      return interestForm(ctx, "servico");
+    case "/obrigado":
+      return thanks(ctx);
+    case "/privacidade":
+      return page(legal(ctx, "legal_privacy", "Pol\xEDtica de privacidade", path), cache);
+    case "/cookies":
+      return page(legal(ctx, "legal_cookies", "Pol\xEDtica de cookies", path), cache);
+    case "/tratamento-de-dados":
+      return page(legal(ctx, "legal_data", "Informa\xE7\xE3o sobre tratamento de dados", path), cache);
+    case "/termos":
+      return page(legal(ctx, "legal_terms", "Termos de utiliza\xE7\xE3o", path), cache);
+    case "/sitemap.xml":
+      return sitemap(ctx);
+  }
+  const mm = path.match(/^\/aulas-de-grupo\/([a-z0-9-]{1,60})$/);
+  if (mm) {
+    const r = await classDetail(ctx, mm[1]);
+    return r ? page(r, cache) : null;
+  }
+  return null;
+}
+__name(publicRoutes, "publicRoutes");
+async function runDaily(env, base, today) {
+  const r = await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('last_daily_run', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1 WHERE value <> ?1").bind(today).run();
+  if (!r.meta.changes) return;
+  await Promise.all([retentionJob(env), dailyAutomation(env, base)]);
+}
+__name(runDaily, "runDaily");
+var index_default = {
+  async fetch(req, env, exec) {
+    const url = new URL(req.url);
+    const base = baseUrl(env, url);
+    if (env.ASSETS && /^\/(css|js|fonts)\/|^\/(favicon\.svg|og-default\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
+    if (env.PUBLIC_BASE_URL && url.origin !== base && !["localhost", "127.0.0.1"].includes(url.hostname) && req.method === "GET" && !url.pathname.startsWith("/admin")) {
+      return Response.redirect(base + url.pathname + url.search, 301);
+    }
+    try {
+      if (url.pathname === "/robots.txt") return robots(base);
+      if (url.pathname === "/api/hit" && req.method === "POST") return hit(req, env, url);
+      if (url.pathname.startsWith("/media/")) return serveMedia(env, url.pathname.slice(7));
+      if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(req, env, url, base);
+      const site = await loadSite(env);
+      const today = lisbonParts().day;
+      if (site.settings.last_daily_run !== today) exec.waitUntil(runDaily(env, base, today));
+      const ctx = { env, req, url, site, base };
+      try {
+        const r = await publicRoutes(ctx);
+        if (r) return r;
+        return page(notFound(ctx), { status: 404 });
+      } catch (e) {
+        if (e instanceof HttpError) return page(errorPage(ctx, e.status === 429 ? "Demasiados pedidos" : "N\xE3o foi poss\xEDvel concluir o pedido", e.message), { status: e.status });
+        throw e;
+      }
+    } catch (e) {
+      if (e instanceof HttpError) {
+        return new Response(
+          `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/admin.css"><main class="login-box"><h1>${e.status}</h1><p>${e.message.replace(/</g, "&lt;")}</p><p><a href="javascript:history.back()">Voltar</a> \xB7 <a href="/admin">Painel</a></p></main>`,
+          { status: e.status, headers: { "Content-Type": "text/html; charset=utf-8", ...SECURITY_HEADERS, "X-Robots-Tag": "noindex" } }
+        );
+      }
+      console.error(e);
+      return new Response("Ocorreu um erro inesperado. Tente novamente dentro de momentos.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+  },
+  async scheduled(_c, env, exec) {
+    exec.waitUntil(runDaily(env, (env.PUBLIC_BASE_URL || "").replace(/\/$/, ""), lisbonParts().day));
+  }
+};
+export {
+  index_default as default
+};
+//# sourceMappingURL=index.js.map

@@ -1,0 +1,18 @@
+{
+  // FitGroupStudio — Cloudflare Pages (plano gratuito). O código está em pages/_worker.js (gerado por: npm run build).
+  // Alternativa Workers: wrangler.workers.jsonc.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fitgroupstudio",
+  "pages_build_output_dir": "./pages",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "fitgroupstudio-db",
+      "database_id": "7ec8ff39-0bf1-4130-a158-28350525bf2d",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "vars": { "PUBLIC_BASE_URL": "https://fitgroupstudio.pages.dev" }
+}

@@ -1,0 +1,78 @@
+# Site FitGroupStudio — guia de publicação (0 €)
+
+Site público, CRM e painel de administração em Cloudflare Workers + D1 (planos gratuitos). Arquitetura, limites e decisões: `docs/ARQUITETURA.md`.
+
+> **Regra:** não ative o plano Workers Paid nem adicione um cartão. Nada aqui o exige.
+
+## Publicação atual: Cloudflare Pages (gratuito)
+- Base de dados `fitgroupstudio-db` criada na conta Cloudflare do estúdio (Europa Ocidental), com o esquema e os dados iniciais.
+- Projeto Pages **fitgroupstudio**, ligado a este repositório: https://fitgroupstudio.pages.dev
+- O Pages lê o `wrangler.jsonc`: publica a pasta `pages/` (ficheiros estáticos + `pages/_worker.js`) e liga a base de dados D1 automaticamente.
+- **Depois de alterar o código em `src/`**, corra `npm run build` para regenerar `pages/_worker.js`, faça commit e push. O Pages publica sozinho.
+- Segredos (Pages → Settings → Variables and Secrets, tipo *Secret*, ambiente Production): `ADMIN_BOOTSTRAP_EMAIL`, `HASH_SALT`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. URI de retorno do Google: `https://fitgroupstudio.pages.dev/admin/auth/callback`.
+- As tarefas diárias (RGPD e automatizações) correm na primeira visita de cada dia, porque o Pages não tem tarefas agendadas.
+- Alternativa com Workers: `wrangler.workers.jsonc` (`npm run deploy:workers`), com tarefa agendada nativa. As secções seguintes descrevem esse caminho.
+
+## 1. Pré-requisitos (gratuitos)
+- Node.js 20 ou superior.
+- Conta Cloudflare gratuita: https://dash.cloudflare.com/sign-up
+- Conta Google para o login do painel.
+
+## 2. Instalar e criar a base de dados
+```bash
+npm install
+npx wrangler login
+npx wrangler d1 create fitgroupstudio-db
+```
+Copie o `database_id` devolvido para o `wrangler.jsonc` (substitua os zeros). Depois:
+```bash
+npx wrangler d1 migrations apply fitgroupstudio-db --remote
+```
+
+## 3. Login Google do painel (gratuito, sem faturação)
+1. Em https://console.cloud.google.com crie um projeto (não associe conta de faturação).
+2. *APIs e serviços → Ecrã de consentimento OAuth:* tipo Externo, nome "Painel FGS"; âmbitos `openid`, `email`, `profile`.
+3. *Credenciais → Criar ID de cliente OAuth → Aplicação Web.* URI de redirecionamento: `https://fitgroupstudio.<a-sua-conta>.workers.dev/admin/auth/callback`
+4. Guarde os segredos:
+```bash
+npx wrangler secret put GOOGLE_CLIENT_ID
+npx wrangler secret put GOOGLE_CLIENT_SECRET
+npx wrangler secret put ADMIN_BOOTSTRAP_EMAIL   # o seu email Google: fica administrador no 1.º login
+npx wrangler secret put HASH_SALT               # um texto aleatório longo
+```
+
+## 4. Publicar
+```bash
+npx wrangler deploy
+```
+O site fica em `https://fitgroupstudio.<a-sua-conta>.workers.dev`. Entre em `/admin`, depois em **Configurações**: confirme o WhatsApp, o link do Regybox e o da app Nutrition. Em **Utilizadores**, adicione a equipa.
+
+## 5. Opcionais (gratuitos)
+- **Aviso no Telegram de novos pedidos:** crie um bot com o @BotFather e depois corra `npx wrangler secret put TELEGRAM_BOT_TOKEN` e `TELEGRAM_CHAT_ID`.
+- **Anti-spam Turnstile:** no painel Cloudflare, abra Turnstile → Add widget e depois corra `TURNSTILE_SITE_KEY` e `TURNSTILE_SECRET` como segredos.
+- **Google Search Console:** propriedade por prefixo de URL → método "etiqueta HTML". Cole o código em Configurações e depois submeta `/sitemap.xml`.
+
+## 6. Desenvolvimento local
+```bash
+printf 'DEV_LOGIN=1\nADMIN_BOOTSTRAP_EMAIL=admin@fgs.test\nHASH_SALT=dev\n' > .dev.vars
+npx wrangler d1 migrations apply fitgroupstudio-db --local
+npm run dev
+```
+Em http://localhost:8787/admin/login entre com `admin@fgs.test` (o login de desenvolvimento só funciona em localhost).
+
+## 7. Cópias de segurança
+O D1 guarda 7 dias de histórico (Time Travel). Para uma cópia mensal:
+```bash
+npx wrangler d1 export fitgroupstudio-db --remote --output backup-AAAA-MM.sql
+```
+
+## Estrutura
+```
+src/index.ts          rotas, sitemap, robots, contador de visitas, cron RGPD
+src/site/             páginas públicas e formulários
+src/admin/            painel: CRM, funil, conteúdos, configurações, RGPD
+src/lib/              HTML seguro, autenticação, base de dados, anti-spam
+migrations/           esquema e dados iniciais (gerados de scripts/gen_seed.py)
+public/               CSS, JS, fontes, ícones (servidos gratuitamente)
+docs/ARQUITETURA.md   decisões, ferramentas, limites, plano
+```
