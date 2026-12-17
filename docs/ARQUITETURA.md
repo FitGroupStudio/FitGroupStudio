@@ -8,7 +8,7 @@ Versão 1 · 17 de dezembro de 2026 · Orçamento: **0 € de implementação e 
 
 | Decisão | Escolha | Porquê |
 |---|---|---|
-| Alojamento | **Cloudflare Workers (plano Free)**, subdomínio gratuito `*.workers.dev` | Uso comercial permitido; ficheiros estáticos gratuitos e ilimitados; ao atingir limites o serviço recusa pedidos — **não cobra** |
+| Alojamento | **Cloudflare Pages (plano Free)** em modo avançado (`_worker.js`), subdomínio gratuito `fitgroupstudio.pages.dev`; código compatível com Workers | Uso comercial permitido; ficheiros estáticos gratuitos e ilimitados; ao atingir limites o serviço recusa pedidos — **não cobra** |
 | Base de dados | **Cloudflare D1 (Free)** | SQLite gerida, sem pausa por inatividade, recuperação a 7 dias, limites que bloqueiam em vez de faturar |
 | Código | TypeScript, sem framework, renderização no servidor | Respostas leves dentro do limite de 10 ms de CPU por pedido; o site funciona sem JavaScript |
 | Login do painel | **Google OpenID Connect** (gratuito) + sessão em D1 | Sem palavras-passe guardadas; usa a verificação em dois passos da conta Google |
@@ -37,7 +37,7 @@ Versão 1 · 17 de dezembro de 2026 · Orçamento: **0 € de implementação e 
 |---|---|---|---|---|---|---|
 | Cloudflare Workers | Alojamento do site e do painel | Workers Free | 100 000 pedidos dinâmicos/dia; ficheiros estáticos ilimitados; 10 ms CPU/pedido; 20 000 ficheiros estáticos | Acima do limite: erro 1027 até à meia-noite UTC (sem cobrança) | 0 € | Só se for ativado o Workers Paid (5 US$/mês) — **não ativar** |
 | Cloudflare D1 | Base de dados e imagens | Workers Free | 5 M linhas lidas/dia; 100 000 linhas escritas/dia; 500 MB por base; 5 GB por conta; 7 dias de recuperação | Acima do limite: consultas falham até ao dia seguinte (sem cobrança) | 0 € | Idem |
-| Cloudflare Cron Triggers | Limpeza RGPD diária | Workers Free | 5 por conta (usa 1) | — | 0 € | Nenhum |
+| Tarefas diárias | Limpeza RGPD e automatizações | Código próprio | Correm na 1.ª visita de cada dia (o Pages não tem cron) | — | 0 € | Nenhum |
 | Subdomínio `workers.dev` | Endereço público | Gratuito | — | Endereço do tipo `fitgroupstudio.<conta>.workers.dev` | 0 € | Domínio próprio, quando quiser (opcional) |
 | Google OAuth (Google Cloud) | Login do painel | Gratuito | Sem limite relevante para login | Não exige conta de faturação | 0 € | Nenhum |
 | Telegram Bot API | Aviso de novos pedidos (opcional) | Gratuito | — | A mensagem não contém dados pessoais | 0 € | Nenhum |
@@ -175,9 +175,13 @@ Testado: o colaborador recebe "403" nas áreas reservadas; pedidos sem token CSR
 | Fase | Conteúdo | Estado |
 |---|---|---|
 | MVP | Site completo e responsivo, modalidades com filtros, planos, formulários, base de dados, CRM, painel, WhatsApp, gestão de conteúdos, SEO técnico, RGPD | **Concluído e testado localmente** |
-| Publicação | Conta Cloudflare gratuita, Google OAuth, publicação no `workers.dev`, validação dos itens do §9 | A fazer pelo FGS (ver README) |
+| Publicação | Base de dados criada e preenchida; projeto Pages `fitgroupstudio.pages.dev` ligado ao GitHub; falta configurar o login Google do painel | Site público publicado |
 | Prioridade alta | Funil avançado ✓, horários ✓, instrutores ✓, campanhas ✓, relatórios de conversão ✓, analytics sem cookies ✓; **pendente:** integração Regybox (após autorização) | Quase concluída |
-| Futura | Automações, WhatsApp Business, reservas no site, área de sócios, integração Nutrition | Não iniciada (não bloqueia o MVP) |
+| Futura — automatizações comerciais | Tarefas automáticas: contactar novo lead em 24 h; confirmar presença na véspera da aula; seguimento no dia seguinte à aula; remarcar se faltou; recontactar leads parados há 5 dias; fechar proposta em negociação. Resumo diário opcional no Telegram, sem dados pessoais | **Concluído** |
+| Futura — integrações de marketing | Mensagens de WhatsApp prontas por fase no CRM (Click to Chat); ligações de campanha com UTM prontas a copiar | **Concluído** |
+| Futura — WhatsApp Business API | A API oficial cobra por conversa: incompatível com os 0 €. Mantém-se o Click to Chat | Não aplicável a 0 € |
+| Futura — reservas no site, sincronização Regybox, área de sócios | Dependem de uma integração Regybox autorizada (os dados dos sócios e as vagas estão no Regybox). Sem ela, seria preciso simular reservas, o que o briefing proíbe | Bloqueado: falta autorização da Regybox |
+| Futura — integração Nutrition | Falta a informação técnica da app (existe o repositório privado `FitGroupStudio/nutri-o`, ainda por analisar) | Por analisar |
 
 ## 11. Domínio oficial (futuro)
 

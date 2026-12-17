@@ -4,6 +4,15 @@ Site público, CRM e painel de administração em Cloudflare Workers + D1 (plano
 
 > **Regra:** não ative o plano Workers Paid nem adicione um cartão. Nada aqui o exige.
 
+## Publicação atual: Cloudflare Pages (gratuito)
+- Base de dados `fitgroupstudio-db` criada na conta Cloudflare do estúdio (Europa Ocidental), com o esquema e os dados iniciais.
+- Projeto Pages **fitgroupstudio**, ligado a este repositório: https://fitgroupstudio.pages.dev
+- O Pages lê o `wrangler.jsonc`: publica a pasta `pages/` (ficheiros estáticos + `pages/_worker.js`) e liga a base de dados D1 automaticamente.
+- **Depois de alterar o código em `src/`**, corra `npm run build` para regenerar `pages/_worker.js`, faça commit e push. O Pages publica sozinho.
+- Segredos (Pages → Settings → Variables and Secrets, tipo *Secret*, ambiente Production): `ADMIN_BOOTSTRAP_EMAIL`, `HASH_SALT`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`. URI de retorno do Google: `https://fitgroupstudio.pages.dev/admin/auth/callback`.
+- As tarefas diárias (RGPD e automatizações) correm na primeira visita de cada dia, porque o Pages não tem tarefas agendadas.
+- Alternativa com Workers: `wrangler.workers.jsonc` (`npm run deploy:workers`), com tarefa agendada nativa. As secções seguintes descrevem esse caminho.
+
 ## 1. Pré-requisitos (gratuitos)
 - Node.js 20 ou superior.
 - Conta Cloudflare gratuita: https://dash.cloudflare.com/sign-up
@@ -47,7 +56,7 @@ O site fica em `https://fitgroupstudio.<a-sua-conta>.workers.dev`. Entre em `/ad
 ```bash
 printf 'DEV_LOGIN=1\nADMIN_BOOTSTRAP_EMAIL=admin@fgs.test\nHASH_SALT=dev\n' > .dev.vars
 npx wrangler d1 migrations apply fitgroupstudio-db --local
-npx wrangler dev
+npm run dev
 ```
 Em http://localhost:8787/admin/login entre com `admin@fgs.test` (o login de desenvolvimento só funciona em localhost).
 
