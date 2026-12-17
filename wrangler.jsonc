@@ -1,16 +1,11 @@
 {
-  // FitGroupStudio — Cloudflare Workers (plano gratuito). Sem faturação: ao atingir limites, o serviço recusa pedidos, não cobra.
+  // FitGroupStudio — Cloudflare Pages (plano gratuito). O código está em pages/_worker.js (gerado por: npm run build).
+  // Alternativa Workers: wrangler.workers.jsonc.
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "fitgroupstudio",
-  "main": "src/index.ts",
+  "pages_build_output_dir": "./pages",
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
-  "workers_dev": true,
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "not_found_handling": "none"
-  },
   "d1_databases": [
     {
       "binding": "DB",
@@ -19,16 +14,5 @@
       "migrations_dir": "migrations"
     }
   ],
-  // Limpeza diária RGPD (retenção) e de sessões expiradas — 03:17 UTC
-  "triggers": { "crons": ["17 3 * * *"] },
-  "observability": { "enabled": true },
-  "vars": {
-    "PUBLIC_BASE_URL": ""
-  }
-  // Segredos (npx wrangler secret put NOME):
-  //   GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET  — login do painel (Google OAuth, gratuito)
-  //   ADMIN_BOOTSTRAP_EMAIL                   — email Google do primeiro administrador
-  //   HASH_SALT                               — texto aleatório longo (pseudonimização de IP no anti-spam)
-  //   TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID    — opcional: aviso de novos pedidos (sem dados pessoais)
-  //   TURNSTILE_SITE_KEY, TURNSTILE_SECRET    — opcional: anti-spam Cloudflare Turnstile
+  "vars": { "PUBLIC_BASE_URL": "https://fitgroupstudio.pages.dev" }
 }

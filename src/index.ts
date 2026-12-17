@@ -73,12 +73,20 @@ async function publicRoutes(ctx: Ctx): Promise<Response | null> {
   return null;
 }
 
+async function runDaily(env: Env, base: string, today: string) {
+  const r = await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('last_daily_run', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1 WHERE value <> ?1").bind(today).run();
+  if (!r.meta.changes) return; // outra visita já arrancou a tarefa de hoje
+  await Promise.all([retentionJob(env), dailyAutomation(env, base)]);
+}
+
 export default {
   async fetch(req: Request, env: Env, exec: ExecutionContext): Promise<Response> {
     const url = new URL(req.url);
     const base = baseUrl(env, url);
+    // Cloudflare Pages (modo avançado): ficheiros estáticos servidos pelo binding ASSETS
+    if (env.ASSETS && /^\/(css|js|fonts)\/|^\/(favicon\.svg|og-default\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
     // Canonicalização: redirecionar para PUBLIC_BASE_URL quando definido (ex.: futuro domínio oficial)
-    if (env.PUBLIC_BASE_URL && url.origin !== base && !url.hostname.startsWith("localhost") && req.method === "GET" && !url.pathname.startsWith("/admin")) {
+    if (env.PUBLIC_BASE_URL && url.origin !== base && !["localhost", "127.0.0.1"].includes(url.hostname) && req.method === "GET" && !url.pathname.startsWith("/admin")) {
       return Response.redirect(base + url.pathname + url.search, 301);
     }
     try {
@@ -87,6 +95,9 @@ export default {
       if (url.pathname.startsWith("/media/")) return serveMedia(env, url.pathname.slice(7));
       if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(req, env, url, base);
       const site = await loadSite(env);
+      // Tarefas diárias (RGPD + automatizações): no Pages não há cron, por isso correm na 1.ª visita de cada dia
+      const today = lisbonParts().day;
+      if (site.settings.last_daily_run !== today) exec.waitUntil(runDaily(env, base, today));
       const ctx: Ctx = { env, req, url, site, base };
       try {
         const r = await publicRoutes(ctx);
@@ -106,6 +117,6 @@ export default {
     }
   },
   async scheduled(_c: ScheduledController, env: Env, exec: ExecutionContext) {
-    exec.waitUntil(Promise.all([retentionJob(env), dailyAutomation(env, (env.PUBLIC_BASE_URL || "").replace(/\/$/, ""))]));
+    exec.waitUntil(runDaily(env, (env.PUBLIC_BASE_URL || "").replace(/\/$/, ""), lisbonParts().day));
   },
 } satisfies ExportedHandler<Env>;
