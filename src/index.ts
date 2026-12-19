@@ -84,7 +84,7 @@ export default {
     const url = new URL(req.url);
     const base = baseUrl(env, url);
     // Cloudflare Pages (modo avançado): ficheiros estáticos servidos pelo binding ASSETS
-    if (env.ASSETS && /^\/(css|js|fonts)\/|^\/(favicon\.svg|og-default\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
+    if (env.ASSETS && /^\/(css|js|fonts|img)\/|^\/(favicon\.svg|favicon\.ico|favicon\.png|apple-touch-icon\.png|icon-512\.png|og-default\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
     // Canonicalização: redirecionar para PUBLIC_BASE_URL quando definido (ex.: futuro domínio oficial)
     if (env.PUBLIC_BASE_URL && url.origin !== base && !["localhost", "127.0.0.1"].includes(url.hostname) && req.method === "GET" && !url.pathname.startsWith("/admin")) {
       return Response.redirect(base + url.pathname + url.search, 301);
@@ -92,7 +92,7 @@ export default {
     try {
       if (url.pathname === "/robots.txt") return robots(base);
       if (url.pathname === "/api/hit" && req.method === "POST") return hit(req, env, url);
-      if (url.pathname.startsWith("/media/")) return serveMedia(env, url.pathname.slice(7));
+      if (url.pathname.startsWith("/media/")) return serveMedia(env, url.pathname.slice(7), req);
       if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(req, env, url, base);
       const site = await loadSite(env);
       // Tarefas diárias (RGPD + automatizações): no Pages não há cron, por isso correm na 1.ª visita de cada dia

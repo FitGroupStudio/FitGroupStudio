@@ -86,6 +86,7 @@ export async function home(ctx: Ctx) {
       <p class="kicker">Porquê o FGS</p>
       <h2 class="h-xl">${B(ctx, "value_title")}</h2>
       <p class="lead">${B(ctx, "value_text")}</p>
+      ${lines(B(ctx, "home_photos"))[0] ? html`<figure class="photo-feature">${photo(lines(B(ctx, "home_photos"))[0], "A comunidade FitGroupStudio no estúdio")}</figure>` : ""}
     </div>
     <ol class="diffs">
       ${diffs.map(([t, d], i) => html`<li><span class="num">${String(i + 1).padStart(2, "0")}</span><div><h3>${t}</h3><p>${d || ""}</p></div></li>`)}

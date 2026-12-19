@@ -1,7 +1,7 @@
 /* Painel FGS — simples, legível, rápido. */
 @font-face { font-family: "Archivo"; src: url("/fonts/archivo.woff2") format("woff2"); font-weight: 100 900; font-stretch: 62% 125%; font-display: swap; }
 @font-face { font-family: "Manrope"; src: url("/fonts/manrope.woff2") format("woff2"); font-weight: 200 800; font-display: swap; }
-:root { --ink: #14110f; --bg: #f3f1ec; --card: #fff; --line: #e2ddd3; --muted: #6b625a; --accent: #ff5a1f; --blue: #2457c5; --ok: #1f7a4d; --warn: #b54708; --err: #b42318; }
+:root { --ink: #0b0b0b; --bg: #f3f1ec; --card: #fff; --line: #e2ddd3; --muted: #6b625a; --accent: #faca19; --blue: #2457c5; --ok: #1f7a4d; --warn: #b54708; --err: #b42318; }
 * { box-sizing: border-box; }
 body { margin: 0; font: 15px/1.5 "Manrope", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
 a { color: var(--blue); }
