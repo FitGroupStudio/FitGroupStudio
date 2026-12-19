@@ -5,7 +5,7 @@ import { AUTO, inHours, taskStmt } from "../lib/automation";
 import { html, raw } from "../lib/html";
 import {
   CHANNELS, EXPERIENCE, fmtDate, FORMS, GOALS, HttpError, INTERACTION, intOrNull, isEmail, isoToLisbonLocal, lisbonLocalToIso, lisbonParts, normalizePhone,
-  nowIso, PREFERRED_TIME, readForm, redirect, STATUS, STATUS_ORDER, str,
+  nowIso, PREFERRED_DAY, PREFERRED_TIME, readForm, redirect, STATUS, STATUS_ORDER, str,
 } from "../lib/util";
 import { ACtx, adminPage, csrf, pager } from "./layout";
 
@@ -185,7 +185,7 @@ export async function leadDetail(ctx: ACtx, id: string) {
   <dl class="facts">
     <dt>Telemóvel</dt><dd>${l.phone || "—"}</dd><dt>Email</dt><dd>${l.email || "—"}</dd>
     <dt>Objetivo</dt><dd>${GOALS[l.goal] || "—"}</dd><dt>Experiência</dt><dd>${EXPERIENCE[l.experience] || "—"}</dd>
-    <dt>Modalidade</dt><dd>${l.tname || "—"}</dd><dt>Horário preferido</dt><dd>${PREFERRED_TIME[l.preferred_time] || "—"}</dd>
+    <dt>Modalidade</dt><dd>${l.tname || "—"}</dd><dt>Período preferido</dt><dd>${PREFERRED_TIME[l.preferred_time] || "—"}</dd><dt>Dia preferido</dt><dd>${PREFERRED_DAY[l.preferred_day] || "—"}</dd>
     ${l.pname ? html`<dt>Plano de interesse</dt><dd>${l.pname}</dd>` : ""}${l.sname ? html`<dt>Serviço</dt><dd>${l.sname}</dd>` : ""}
     <dt>Página de origem</dt><dd>${l.source_page || "—"}${l.landing_page && l.landing_page !== l.source_page ? html` <span class="small">(entrada: ${l.landing_page})</span>` : ""}</dd>
     <dt>Campanha</dt><dd>${l.campname || l.utm_campaign || "—"}${l.utm_source ? html` <span class="small">${l.utm_source}/${l.utm_medium || ""}</span>` : ""}</dd>
@@ -444,7 +444,7 @@ export async function leadsCsv(ctx: ACtx) {
     LEFT JOIN admin_users u ON u.id = l.owner_id WHERE ${where} ORDER BY l.created_at DESC LIMIT 5000`, ...binds);
   const cols: [string, (r: any) => unknown][] = [
     ["id", (r) => r.id], ["nome", (r) => r.name], ["telemovel", (r) => r.phone], ["email", (r) => r.email], ["estado", (r) => STATUS[r.status]],
-    ["objetivo", (r) => GOALS[r.goal] || ""], ["experiencia", (r) => EXPERIENCE[r.experience] || ""], ["modalidade", (r) => r.tname], ["horario_preferido", (r) => PREFERRED_TIME[r.preferred_time] || ""],
+    ["objetivo", (r) => GOALS[r.goal] || ""], ["experiencia", (r) => EXPERIENCE[r.experience] || ""], ["modalidade", (r) => r.tname], ["horario_preferido", (r) => PREFERRED_TIME[r.preferred_time] || ""], ["dia_preferido", (r) => PREFERRED_DAY[r.preferred_day] || ""],
     ["formulario", (r) => FORMS[r.form]], ["origem", (r) => CHANNELS[r.channel] || r.channel], ["pagina_origem", (r) => r.source_page], ["campanha", (r) => r.utm_campaign],
     ["plano_interesse", (r) => r.pname], ["responsavel", (r) => r.owner], ["proximo_contacto", (r) => fmtDate(r.next_contact_at, true)], ["entrada", (r) => fmtDate(r.created_at, true)],
     ["convertido_em", (r) => fmtDate(r.converted_at)], ["plano_convertido", (r) => r.cpname], ["consentimento_marketing", (r) => (r.marketing_consent ? "sim" : "não")],

@@ -5,7 +5,7 @@ import { retentionJob, serveMedia } from "./admin/other";
 import { dailyAutomation } from "./lib/automation";
 import { baseUrl } from "./lib/auth";
 import { loadSite, run } from "./lib/db";
-import { detectChannel, Env, HttpError, lisbonParts, page, SECURITY_HEADERS } from "./lib/util";
+import { detectChannel, Env, HttpError, lisbonParts, page, redirect, SECURITY_HEADERS } from "./lib/util";
 import { contactPage, interestForm, submitContact, submitInterest, submitTrial, thanks, trialForm } from "./site/forms";
 import { Ctx } from "./site/layout";
 import * as P from "./site/pages";
@@ -68,7 +68,10 @@ async function publicRoutes(ctx: Ctx): Promise<Response | null> {
     case "/termos": return page(P.legal(ctx, "legal_terms", "Termos de utilização", path), cache);
     case "/sitemap.xml": return sitemap(ctx);
   }
+  const OLD_SLUGS: Record<string, string> = { "booty-abs": "gluteo-abs", "core-arms": "abs-bracos", "full-booty": "gluteo", "upper-crush": "bracos" };
   const mm = path.match(/^\/aulas-de-grupo\/([a-z0-9-]{1,60})$/);
+  if (mm && OLD_SLUGS[mm[1]]) return redirect(`/aulas-de-grupo/${OLD_SLUGS[mm[1]]}`, 301);
+  if (path === "/nutricao") return redirect("/acompanhamento-alimentar", 301);
   if (mm) { const r = await P.classDetail(ctx, mm[1]); return r ? page(r, cache) : null; }
   return null;
 }
@@ -76,7 +79,9 @@ async function publicRoutes(ctx: Ctx): Promise<Response | null> {
 async function runDaily(env: Env, base: string, today: string) {
   const r = await env.DB.prepare("INSERT INTO settings (key, value) VALUES ('last_daily_run', ?1) ON CONFLICT(key) DO UPDATE SET value = ?1 WHERE value <> ?1").bind(today).run();
   if (!r.meta.changes) return; // outra visita já arrancou a tarefa de hoje
-  await Promise.all([retentionJob(env), dailyAutomation(env, base)]);
+  // Preços agendados: quando chega a data, o próximo preço passa a ser o preço atual (o site já o mostra assim desde as 00:00)
+  const promote = env.DB.prepare("UPDATE membership_plans SET price_cents = next_price_cents, next_price_cents = NULL, next_price_from = NULL WHERE next_price_cents IS NOT NULL AND next_price_from IS NOT NULL AND next_price_from <= ?").bind(today).run();
+  await Promise.all([retentionJob(env), dailyAutomation(env, base), promote]);
 }
 
 export default {

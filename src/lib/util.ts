@@ -165,9 +165,9 @@ export const EXPERIENCE: Record<string, string> = {
   regular: "Treino regularmente",
 };
 export const PREFERRED_TIME: Record<string, string> = {
-  manha: "Manhã (07:00–11:30)",
-  almoco: "Hora de almoço / tarde (12:45–17:00)",
-  final_dia: "Final do dia (17:45–20:30)",
+  manha: "Manhã (07:30–11:30)",
+  almoco: "Almoço (12:45–17:00)",
+  final_dia: "Tarde (17:45–20:30)",
   fim_semana: "Fim de semana (manhã)",
   indiferente: "Indiferente",
 };
@@ -209,6 +209,17 @@ export const INTERACTION: Record<string, string> = {
   email: "Email",
   presencial: "Contacto presencial",
   nota: "Observação",
+};
+// Categorias das modalidades (cores definidas no site.css: .cat-<chave>)
+export const CATEGORIES: Record<string, string> = {
+  cardio: "Cardio e resistência",
+  forca: "Força e tonificação",
+  gluteos: "Glúteos",
+  funcional: "Funcional e performance",
+  mobilidade: "Mobilidade e equilíbrio",
+};
+export const PREFERRED_DAY: Record<string, string> = {
+  "1": "Segunda-feira", "2": "Terça-feira", "3": "Quarta-feira", "4": "Quinta-feira", "5": "Sexta-feira", "6": "Sábado", "7": "Domingo", qualquer: "Qualquer dia",
 };
 export const WEEKDAYS = ["", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"];
 export const PERIODS: Record<string, string> = { mensal: "mês", trimestral: "trimestre", semestral: "semestre", anual: "ano", unico: "pagamento único" };

@@ -1,6 +1,7 @@
 import type { SiteData } from "../lib/db";
 import { esc, html, raw, Raw } from "../lib/html";
 import type { Env } from "../lib/util";
+import { priceCampaign } from "../lib/pricing";
 
 export interface Ctx { env: Env; req: Request; url: URL; site: SiteData; base: string; }
 
@@ -17,14 +18,39 @@ export interface PageOpts {
 }
 
 const NAV: [string, string][] = [
-  ["/aulas-de-grupo", "Aulas de grupo"],
-  ["/treino-personalizado", "Treino personalizado"],
-  ["/acompanhamento-alimentar", "Alimentação"],
+  ["/", "Início"],
+  ["/aulas-de-grupo", "Aulas de Grupo"],
+  ["/treino-personalizado", "Treino Personalizado"],
+  ["/acompanhamento-alimentar", "Nutrição"],
   ["/horarios", "Horários"],
   ["/planos", "Planos"],
-  ["/sobre-nos", "Sobre nós"],
+  ["/sobre-nos", "Sobre Nós"],
   ["/contactos", "Contactos"],
 ];
+
+// Ícones de traço (mesma espessura e grelha de 24 px em todo o site)
+const ICONS: Record<string, string> = {
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.7.8 2.8 2.5 3 5.2"/>',
+  calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  check: '<path d="M4.5 12.5l4.5 4.5L19.5 7"/>',
+  pulse: '<path d="M3 12h4l2.5-6 5 12 2.5-6H21"/>',
+  chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  unlock: '<rect x="4" y="10.5" width="16" height="10" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 7.6-1.7"/>',
+  pin: '<path d="M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  car: '<path d="M5 16.5V12l2-5h10l2 5v4.5M3.5 16.5h17M7 19.5v-3M17 19.5v-3"/><circle cx="8" cy="13.5" r=".6"/><circle cx="16" cy="13.5" r=".6"/>',
+  phone: '<path d="M6.5 3.5h3l1.5 4.5-2 1.5a11 11 0 0 0 5.5 5.5l1.5-2 4.5 1.5v3a2 2 0 0 1-2 2A16.5 16.5 0 0 1 4.5 5.5a2 2 0 0 1 2-2Z"/>',
+  mail: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/>',
+  leaf: '<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15"/><path d="M5 19l7-7"/>',
+  target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"/>',
+};
+export const icon = (name: string, cls = "ic") =>
+  raw(`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`);
+const WA_PATH = '<path fill="currentColor" d="M16 3.2A12.7 12.7 0 0 0 5.1 22.3L3.3 28.8l6.7-1.8A12.8 12.8 0 1 0 16 3.2Zm0 23.3a10.5 10.5 0 0 1-5.4-1.5l-.4-.2-4 1 1.1-3.9-.3-.4A10.6 10.6 0 1 1 16 26.5Zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.6 8.6 0 0 1-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8.9 3.9.8a3.2 3.2 0 0 0 2.1-1.5 2.6 2.6 0 0 0 .2-1.5c-.1-.1-.3-.2-.6-.3Z"/>';
+export const waIcon = (cls = "ic") => raw(`<svg class="${cls}" viewBox="0 0 32 32" aria-hidden="true">${WA_PATH}</svg>`);
 
 export const waLink = (number: string, msg: string) => `https://wa.me/${(number || "").replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`;
 export const mediaUrl = (id: string | null | undefined) => (id ? `/media/${id}?v=2` : "");
@@ -76,7 +102,11 @@ export function layout(ctx: Ctx, o: PageOpts) {
   const camp = ctx.site.activeCampaign;
   const brand = /^#[0-9a-f]{6}$/i.test(s.brand_color || "") ? s.brand_color : "#faca19";
   const ld = [gymJsonLd(ctx), ...(o.jsonLd || [])];
-  const current = (href: string) => (o.path === href || o.path.startsWith(href + "/") ? raw(' aria-current="page"') : "");
+  const current = (href: string) => (o.path === href || (href !== "/" && o.path.startsWith(href + "/")) ? raw(' aria-current="page"') : "");
+  const pc = priceCampaign(ctx.site.plans, s);
+  const promo = pc
+    ? html`<div class="promo-bar"><p><span class="dot" aria-hidden="true"></span>Os preços mudam a ${pc.changeLabel}. Inscreve-te até ${pc.lastDayLabel} e garante o valor atual. <a href="/planos#comparacao">Ver planos</a></p></div>`
+    : camp ? html`<div class="promo-bar"><p><span class="dot" aria-hidden="true"></span>${camp.banner_text} <a href="/planos?utm_campaign=${encodeURIComponent(camp.code)}">Saber mais</a></p></div>` : "";
 
   return html`<!doctype html>
 <html lang="pt-PT">
@@ -98,14 +128,14 @@ ${s.google_site_verification ? html`<meta name="google-site-verification" conten
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0b0b0b">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=3">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/site.css?v=4">
 <style>:root{--accent:${raw(brand)}}</style>
 <script type="application/ld+json">${raw(JSON.stringify(ld).replace(/</g, "\\u003c"))}</script>
 </head>
-<body class="${o.bodyClass || ""}">
+<body class="${o.bodyClass || ""}${pc ? " has-promo" : ""}">
 <a class="skip" href="#conteudo">Saltar para o conteúdo</a>
-${camp ? html`<div class="campaign-bar"><p>${camp.banner_text} <a href="/planos?utm_campaign=${encodeURIComponent(camp.code)}">Saber mais</a></p></div>` : ""}
+${promo}
 <header class="site-header">
   <div class="wrap header-row">
     <a href="/" class="brand" aria-label="${s.studio_name} — página inicial">${logo(ctx)}</a>
@@ -114,11 +144,12 @@ ${camp ? html`<div class="campaign-bar"><p>${camp.banner_text} <a href="/planos?
         <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>
         <ul>
           ${NAV.map(([href, label]) => html`<li><a href="${href}"${current(href)}>${label}</a></li>`)}
-          <li class="nav-cta-mobile"><a class="btn btn-accent" href="/aula-experimental">Marcar aula experimental</a></li>
+          <li class="nav-cta-mobile"><a class="btn btn-accent btn-block" href="/aula-experimental">Marcar aula experimental</a></li>
+          <li class="nav-cta-mobile"><a class="btn btn-ghost btn-block" href="${wa}" rel="noopener" target="_blank">${waIcon()} Falar no WhatsApp</a></li>
         </ul>
       </details>
     </nav>
-    <a class="btn btn-accent header-cta" href="/aula-experimental">Aula experimental</a>
+    <a class="btn btn-accent header-cta" href="/aula-experimental"><span class="long">Marcar aula experimental</span><span class="short">Aula experimental</span></a>
   </div>
 </header>
 <main id="conteudo">
@@ -126,9 +157,9 @@ ${o.body}
 </main>
 <footer class="site-footer">
   <div class="wrap footer-grid">
-    <div>
+    <div class="footer-col-brand">
       <p class="footer-brand">${logo(ctx)}</p>
-      <p>${s.tagline}</p>
+      <p class="footer-tag">Mais do que treinar. É evoluir.</p>
       <p class="footer-social">
         ${s.instagram ? html`<a href="${s.instagram}" rel="noopener" target="_blank">Instagram</a>` : ""}
         ${s.facebook ? html`<a href="${s.facebook}" rel="noopener" target="_blank">Facebook</a>` : ""}
@@ -136,26 +167,27 @@ ${o.body}
       </p>
     </div>
     <div>
+      <h2 class="footer-h">Explorar</h2>
+      <ul class="footer-links">${NAV.slice(1).map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`)}<li><a href="/perguntas-frequentes">Perguntas frequentes</a></li></ul>
+    </div>
+    <div>
       <h2 class="footer-h">Onde estamos</h2>
       <address>${s.address_line}<br>${s.postal_code} ${s.city}</address>
       <p><a href="/contactos#mapa">Ver no mapa</a></p>
-    </div>
-    <div>
       <h2 class="footer-h">Contactos</h2>
       <p>${s.mobile ? html`<a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a><br>` : ""}
       ${s.phone ? html`<a href="tel:+351${s.phone.replace(/\D/g, "")}">${s.phone}</a><br>` : ""}
       ${s.email ? html`<a href="mailto:${s.email}">${s.email}</a>` : ""}</p>
-      <p><a href="${wa}" rel="noopener" target="_blank">Falar no WhatsApp</a></p>
     </div>
     <div>
       <h2 class="footer-h">Horário</h2>
       ${openingHours(ctx)}
+      <a class="btn btn-accent" href="/aula-experimental">Marcar aula experimental</a>
     </div>
   </div>
   <div class="wrap footer-legal">
-    <p>© ${new Date().getFullYear()} ${s.studio_name}</p>
+    <p>© ${new Date().getFullYear()} ${s.studio_name} · Rio Maior</p>
     <ul>
-      <li><a href="/perguntas-frequentes">Perguntas frequentes</a></li>
       <li><a href="/privacidade">Privacidade</a></li>
       <li><a href="/cookies">Cookies</a></li>
       <li><a href="/tratamento-de-dados">Tratamento de dados</a></li>
@@ -164,11 +196,8 @@ ${o.body}
     </ul>
   </div>
 </footer>
-<a class="wa-float" href="${wa}" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">
-  <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3.2A12.7 12.7 0 0 0 5.1 22.3L3.3 28.8l6.7-1.8A12.8 12.8 0 1 0 16 3.2Zm0 23.3a10.5 10.5 0 0 1-5.4-1.5l-.4-.2-4 1 1.1-3.9-.3-.4A10.6 10.6 0 1 1 16 26.5Zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.6 8.6 0 0 1-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8.9 3.9.8a3.2 3.2 0 0 0 2.1-1.5 2.6 2.6 0 0 0 .2-1.5c-.1-.1-.3-.2-.6-.3Z"/></svg>
-  <span>WhatsApp</span>
-</a>
-<script src="/js/site.js?v=2" defer></script>
+<a class="wa-float" href="${wa}" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">${waIcon()}</a>
+<script src="/js/site.js?v=4" defer></script>
 </body>
 </html>`;
 }
@@ -200,8 +229,8 @@ export function turnstile(ctx: Ctx) {
 export const intensityBar = (n: number) =>
   html`<span class="intensity" role="img" aria-label="Intensidade ${n} de 5">${[1, 2, 3, 4, 5].map((i) => html`<i class="${i <= n ? "on" : ""}"></i>`)}</span>`;
 
-export function pageHead(kicker: string, title: string, lead?: string) {
-  return html`<section class="page-head"><div class="wrap"><p class="kicker">${kicker}</p><h1>${title}</h1>${lead ? html`<p class="lead">${lead}</p>` : ""}</div></section>`;
+export function pageHead(kicker: string, title: string, lead?: string, photoId?: string | null) {
+  return html`<section class="page-head${photoId ? " has-img" : ""}">${photoId ? html`<img class="page-head-img" src="${mediaUrl(photoId)}" alt="" fetchpriority="high">` : ""}<div class="wrap"><p class="kicker">${kicker}</p><h1>${title}</h1>${lead ? html`<p class="lead">${lead}</p>` : ""}</div></section>`;
 }
 
 export const escAttr = esc;

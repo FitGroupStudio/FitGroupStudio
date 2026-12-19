@@ -4,7 +4,7 @@ import { AUTO, inHours, taskStmt } from "../lib/automation";
 import { guardPublicForm, notifyAdmin } from "../lib/guard";
 import { html, raw, Raw } from "../lib/html";
 import {
-  detectChannel, EXPERIENCE, Form, GOALS, HttpError, isEmail, normalizePhone, page, PREFERRED_TIME, readForm, redirect, str,
+  detectChannel, EXPERIENCE, Form, GOALS, HttpError, isEmail, normalizePhone, page, PREFERRED_DAY, PREFERRED_TIME, readForm, redirect, str,
 } from "../lib/util";
 import { attributionFields, Ctx, layout, pageHead, turnstile, waLink } from "./layout";
 
@@ -42,26 +42,27 @@ export async function trialForm(ctx: Ctx, f: Form | null = null, e: Errors = {},
   const pre = f?.get("modalidade") ?? ctx.url.searchParams.get("modalidade") ?? "";
   const v = (k: string) => f?.get(k) || "";
   const s = ctx.site.settings;
-  const body = html`${pageHead("Aula experimental", "Experimenta antes de decidir", "Diz-nos o teu objetivo e o horário que te dá jeito. A nossa equipa contacta-te para marcar a aula.")}
+  const body = html`${pageHead("Aula experimental", "O primeiro passo é mais simples do que pensas.", "Diz-nos o teu objetivo e quando te dá jeito treinar. A nossa equipa confirma contigo a disponibilidade e combina a aula.")}
 <section class="section section-tight"><div class="wrap form-layout">
   <form class="form card" method="post" action="/aula-experimental" novalidate>
     ${Object.keys(e).length ? html`<div class="form-alert" role="alert"><strong>${e._form || "Falta corrigir alguns campos."}</strong>${e._form ? "" : " Revê os campos assinalados."}</div>` : ""}
     ${contactFields(f, e)}
     <div class="field-row">
-      <div class="field"><label for="goal">Objetivo principal *</label><select id="goal" name="goal" required${inv(e, "goal")}><option value="">Escolher…</option>${Object.entries(GOALS).map(([k, l]) => html`<option value="${k}"${sel(v("goal"), k)}>${l}</option>`)}</select>${err(e, "goal")}</div>
-      <div class="field"><label for="experience">Experiência de treino *</label><select id="experience" name="experience" required${inv(e, "experience")}><option value="">Escolher…</option>${Object.entries(EXPERIENCE).map(([k, l]) => html`<option value="${k}"${sel(v("experience"), k)}>${l}</option>`)}</select>${err(e, "experience")}</div>
+      <div class="field"><label for="modalidade">Modalidade pretendida *</label><select id="modalidade" name="modalidade" required${inv(e, "modalidade")}><option value="">Escolher…</option><option value="nao-sei"${sel(pre, "nao-sei")}>Ainda não sei — quero uma sugestão</option>${types.map((t: any) => html`<option value="${t.slug}"${sel(pre, t.slug)}>${t.name}</option>`)}</select>${err(e, "modalidade")}</div>
+      <div class="field"><label for="goal">Objetivo *</label><select id="goal" name="goal" required${inv(e, "goal")}><option value="">Escolher…</option>${Object.entries(GOALS).map(([k, l]) => html`<option value="${k}"${sel(v("goal"), k)}>${l}</option>`)}</select>${err(e, "goal")}</div>
     </div>
     <div class="field-row">
-      <div class="field"><label for="modalidade">Modalidade pretendida *</label><select id="modalidade" name="modalidade" required${inv(e, "modalidade")}><option value="">Escolher…</option><option value="nao-sei"${sel(pre, "nao-sei")}>Ainda não sei — quero uma sugestão</option>${types.map((t: any) => html`<option value="${t.slug}"${sel(pre, t.slug)}>${t.name}</option>`)}</select>${err(e, "modalidade")}</div>
-      <div class="field"><label for="preferred_time">Horário preferido *</label><select id="preferred_time" name="preferred_time" required${inv(e, "preferred_time")}><option value="">Escolher…</option>${Object.entries(PREFERRED_TIME).map(([k, l]) => html`<option value="${k}"${sel(v("preferred_time"), k)}>${l}</option>`)}</select>${err(e, "preferred_time")}</div>
+      <div class="field"><label for="preferred_day">Dia preferencial *</label><select id="preferred_day" name="preferred_day" required${inv(e, "preferred_day")}><option value="">Escolher…</option>${Object.entries(PREFERRED_DAY).map(([k, l]) => html`<option value="${k}"${sel(v("preferred_day"), k)}>${l}</option>`)}</select>${err(e, "preferred_day")}</div>
+      <div class="field"><label for="preferred_time">Período preferencial *</label><select id="preferred_time" name="preferred_time" required${inv(e, "preferred_time")}><option value="">Escolher…</option>${Object.entries(PREFERRED_TIME).map(([k, l]) => html`<option value="${k}"${sel(v("preferred_time"), k)}>${l}</option>`)}</select>${err(e, "preferred_time")}</div>
     </div>
+    <div class="field"><label for="experience">Experiência de treino <span class="opt">(opcional)</span></label><select id="experience" name="experience"><option value="">Prefiro não dizer</option>${Object.entries(EXPERIENCE).map(([k, l]) => html`<option value="${k}"${sel(v("experience"), k)}>${l}</option>`)}</select></div>
     <div class="field"><label for="message">Observações <span class="opt">(opcional)</span></label><textarea id="message" name="message" rows="3" maxlength="1000" placeholder="Ex.: prefiro ser contactado depois das 18h">${v("message")}</textarea>
       <p class="hint">Não incluas informação de saúde. Se for relevante, fala connosco pessoalmente.</p></div>
     ${consentBlock(ctx, f, e)}
     ${attributionFields(ctx.url, f?.get("source_page") || "/aula-experimental")}
     ${turnstile(ctx)}
     <button class="btn btn-accent btn-lg btn-block" type="submit">Pedir aula experimental</button>
-    <p class="small">Este pedido não é uma reserva confirmada. Vamos contactar-te para combinar o dia e a hora.</p>
+    <p class="small">Este pedido ainda não é uma marcação confirmada: a nossa equipa vai confirmar contigo a disponibilidade, o dia e a hora.</p>
   </form>
   <aside class="form-aside">
     <h2 class="h-md">Como funciona</h2>
@@ -121,17 +122,17 @@ async function upsertLead(ctx: Ctx, data: Record<string, any>, attr: Attribution
     id = existing.id;
     stmts.push(env.DB.prepare(
       `UPDATE leads SET email = COALESCE(?, email), goal = COALESCE(?, goal), experience = COALESCE(?, experience), class_type_id = COALESCE(?, class_type_id),
-       preferred_time = COALESCE(?, preferred_time), plan_id = COALESCE(?, plan_id), service_id = COALESCE(?, service_id),
+       preferred_time = COALESCE(?, preferred_time), preferred_day = COALESCE(?, preferred_day), plan_id = COALESCE(?, plan_id), service_id = COALESCE(?, service_id),
        marketing_consent = MAX(marketing_consent, ?), updated_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?`)
-      .bind(data.email, data.goal ?? null, data.experience ?? null, data.class_type_id ?? null, data.preferred_time ?? null, data.plan_id ?? null, data.service_id ?? null, f.get("consent_marketing") === "1" ? 1 : 0, id));
+      .bind(data.email, data.goal ?? null, data.experience ?? null, data.class_type_id ?? null, data.preferred_time ?? null, data.preferred_day ?? null, data.plan_id ?? null, data.service_id ?? null, f.get("consent_marketing") === "1" ? 1 : 0, id));
     stmts.push(env.DB.prepare("INSERT INTO lead_interactions (lead_id, type, notes) VALUES (?, 'nota', ?)").bind(id, `Novo pedido pelo site — ${note}${data.message ? `: ${data.message}` : ""}`));
   } else {
     id = crypto.randomUUID();
     stmts.push(env.DB.prepare(
-      `INSERT INTO leads (id, name, phone, email, goal, experience, class_type_id, preferred_time, message, form, plan_id, service_id, channel, landing_page, source_page,
+      `INSERT INTO leads (id, name, phone, email, goal, experience, class_type_id, preferred_time, preferred_day, message, form, plan_id, service_id, channel, landing_page, source_page,
         referrer_host, utm_source, utm_medium, utm_campaign, campaign_id, marketing_consent)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
-      .bind(id, data.name, data.phone, data.email, data.goal ?? null, data.experience ?? null, data.class_type_id ?? null, data.preferred_time ?? null, data.message ?? null,
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(id, data.name, data.phone, data.email, data.goal ?? null, data.experience ?? null, data.class_type_id ?? null, data.preferred_time ?? null, data.preferred_day ?? null, data.message ?? null,
         data.form, data.plan_id ?? null, data.service_id ?? null, attr.channel, attr.landing_page, attr.source_page, attr.referrer_host, attr.utm_source, attr.utm_medium,
         attr.utm_campaign, attr.campaign_id, f.get("consent_marketing") === "1" ? 1 : 0));
     stmts.push(env.DB.prepare("INSERT INTO lead_status_history (lead_id, from_status, to_status) VALUES (?, NULL, 'novo')").bind(id));
@@ -149,8 +150,10 @@ export async function submitTrial(ctx: Ctx) {
   const c = validateContact(f, e);
   const goal = str(f, "goal", 30), experience = str(f, "experience", 30), pt = str(f, "preferred_time", 30), mod = str(f, "modalidade", 60);
   if (!GOALS[goal]) e.goal = "Escolhe o teu objetivo.";
-  if (!EXPERIENCE[experience]) e.experience = "Escolhe a tua experiência de treino.";
-  if (!PREFERRED_TIME[pt]) e.preferred_time = "Escolhe o horário preferido.";
+  if (experience && !EXPERIENCE[experience]) e.experience = "Escolhe uma opção da lista.";
+  if (!PREFERRED_TIME[pt]) e.preferred_time = "Escolhe o período preferencial.";
+  const day = str(f, "preferred_day", 10);
+  if (!PREFERRED_DAY[day]) e.preferred_day = "Escolhe o dia preferencial.";
   let classType: any = null;
   if (mod && mod !== "nao-sei") {
     classType = await first<any>(ctx.env, "SELECT id, name FROM class_types WHERE slug = ? AND active = 1 AND archived = 0", mod);
@@ -160,8 +163,12 @@ export async function submitTrial(ctx: Ctx) {
 
   const attr = await attribution(ctx, f);
   const message = str(f, "message", 1000) || null;
-  const { id, stmts } = await upsertLead(ctx, { ...c, goal, experience, preferred_time: pt, class_type_id: classType?.id ?? null, message, form: "aula_experimental" }, attr, f, "aula experimental");
-  stmts.push(ctx.env.DB.prepare("INSERT INTO booking_requests (lead_id, class_type_id, preferred_time) VALUES (?, ?, ?)").bind(id, classType?.id ?? null, pt));
+  const dayNote = `dia preferencial: ${PREFERRED_DAY[day]}`;
+  const { id, stmts, reused } = await upsertLead(ctx, { ...c, goal, experience: experience || null, preferred_time: pt, preferred_day: day, class_type_id: classType?.id ?? null, message: message ? `${message} (${dayNote})` : null, form: "aula_experimental" }, attr, f, `aula experimental, ${dayNote}`);
+  // Proteção contra submissões duplicadas: o mesmo contacto não cria dois pedidos iguais em 30 minutos
+  const dup = reused ? await first<any>(ctx.env, "SELECT id FROM booking_requests WHERE lead_id = ? AND status = 'pedido' AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 minutes') LIMIT 1", id) : null;
+  if (dup) return redirect("/obrigado?pedido=aula");
+  stmts.push(ctx.env.DB.prepare("INSERT INTO booking_requests (lead_id, class_type_id, preferred_time, preferred_day) VALUES (?, ?, ?, ?)").bind(id, classType?.id ?? null, pt, day));
   await ctx.env.DB.batch(stmts);
   await notifyAdmin(ctx.env, ctx.base, "Novo pedido de aula experimental no site.");
   return redirect("/obrigado?pedido=aula");
@@ -291,7 +298,8 @@ export function thanks(ctx: Ctx) {
   const [t, m, wa] = msgs[kind] || msgs.contacto;
   const body = html`<section class="thanks"><div class="wrap narrow">
   <p class="kicker">Obrigado</p><h1 class="display">${t}</h1><p class="lead">${m}</p>
-  <div class="cta-row"><a class="btn btn-accent btn-lg" href="${waLink(s.whatsapp, wa)}" rel="noopener" target="_blank">Falar já no WhatsApp</a><a class="btn btn-ghost-dark btn-lg" href="/horarios">Ver horários</a></div>
+  ${kind === "aula" ? html`<ol class="steps"><li><strong>Recebemos o teu pedido</strong><span>Já está registado do nosso lado.</span></li><li><strong>Confirmamos a disponibilidade</strong><span>Contactamos-te para combinar o dia e a hora da aula.</span></li><li><strong>Vens experimentar</strong><span>Roupa confortável, água e toalha. O resto é connosco.</span></li></ol>` : ""}
+  <div class="cta-row"><a class="btn btn-wa btn-lg" href="${waLink(s.whatsapp, wa)}" rel="noopener" target="_blank">Falar já no WhatsApp</a><a class="btn btn-ghost-dark btn-lg" href="/horarios">Ver horários</a></div>
 </div></section>`;
   return page(layout(ctx, { title: t, path: "/obrigado", body, noindex: true, waMsg: wa }));
 }

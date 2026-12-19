@@ -194,3 +194,11 @@ Não é preciso reconstruir nada: adicionar o domínio na Cloudflare, ligá-lo a
 - Não foi associado nenhum cartão nem ativada faturação automática.
 - Todos os serviços usados param ao atingir o limite gratuito, em vez de cobrar.
 - Não há inteligência artificial em nenhuma funcionalidade do site.
+
+## Redesign 2027 (dezembro de 2026)
+
+- **Preços dos planos — fonte única.** Cada plano tem `price_cents` (preço atual) e, opcionalmente, `next_price_cents` + `next_price_from` (data, hora de Lisboa). Todo o site (cartões, comparação, barra promocional, contador, campanha de janeiro) é calculado em `src/lib/pricing.ts` a partir destes campos. A partir das 00:00 de `next_price_from` o site mostra só o novo preço e a campanha desaparece; a tarefa diária passa o próximo preço para `price_cents`. Para desligar a campanha sem mexer nos preços: definição `price_campaign = 0`.
+- **Treino personalizado:** sem preços em nenhuma área do site; cada serviço tem a sua mensagem de WhatsApp (`services.whatsapp_message`).
+- **Horário oficial de janeiro de 2027:** 75 aulas por semana; modalidades com categoria (`class_types.category`: cardio, forca, gluteos, funcional, mobilidade) para cores e filtros. Ride e Yoga ficaram arquivadas (não estão no horário). Ligações antigas (`booty-abs`, `core-arms`, `full-booty`, `upper-crush`) redirecionam para os novos nomes.
+- **Aula experimental:** novo campo «dia preferencial» (`leads.preferred_day`, `booking_requests.preferred_day`); o mesmo contacto não cria dois pedidos em 30 minutos.
+- **Custos:** continua tudo nos planos gratuitos da Cloudflare (0 €).

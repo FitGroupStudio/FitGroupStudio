@@ -2,10 +2,11 @@
 (function () {
   "use strict";
   var doc = document;
+  doc.documentElement.classList.add("js");
 
   // 1. Menu: aberto em ecrãs largos, recolhível em telemóvel
   var nav = doc.querySelector(".nav-toggle");
-  var mq = window.matchMedia("(min-width: 1080px)");
+  var mq = window.matchMedia("(min-width: 1240px)");
   function syncNav() { if (nav) nav.open = mq.matches; }
   syncNav();
   if (mq.addEventListener) mq.addEventListener("change", syncNav);
@@ -38,28 +39,56 @@
     try { navigator.sendBeacon("/api/hit", new Blob([JSON.stringify({ r: doc.referrer || "", u: params.get("utm_source") || "" })], { type: "application/json" })); } catch (e) {}
   }
 
-  // 4. Filtros de modalidades sem recarregar a página
+  // 4. Catálogo de modalidades: filtros por objetivo, categoria e intensidade (sem recarregar)
   var filter = doc.querySelector("[data-filter]");
   if (filter) {
     var grid = doc.querySelector("[data-grid]");
     var count = doc.querySelector("[data-count]");
-    filter.addEventListener("change", function () {
-      var g = (filter.querySelector("input:checked") || {}).value || "";
-      var n = 0;
+    var empty = doc.querySelector("[data-empty]");
+    var val = function (n) { var i = filter.querySelector('input[name="' + n + '"]:checked'); return i ? i.value : ""; };
+    var band = { baixa: [1, 2], media: [3], alta: [4, 5] };
+    var apply = function () {
+      var g = val("objetivo"), c = val("categoria"), it = val("intensidade"), n = 0;
       grid.querySelectorAll("[data-wrap]").forEach(function (w) {
-        var goals = (w.querySelector("[data-goals]").getAttribute("data-goals") || "").split(" ");
-        var show = !g || goals.indexOf(g) >= 0;
+        var card = w.querySelector(".class-card");
+        var goals = (card.getAttribute("data-goals") || "").split(" ");
+        var lvl = Number(card.getAttribute("data-int") || 0);
+        var show = (!g || goals.indexOf(g) >= 0) && (!c || card.getAttribute("data-cat") === c) && (!it || (band[it] || []).indexOf(lvl) >= 0);
         w.hidden = !show;
         if (show) n++;
       });
       if (count) count.textContent = n;
+      if (empty) empty.hidden = n > 0;
       var u = new URL(location.href);
-      if (g) u.searchParams.set("objetivo", g); else u.searchParams.delete("objetivo");
+      [["objetivo", g], ["categoria", c], ["intensidade", it]].forEach(function (p) { if (p[1]) u.searchParams.set(p[0], p[1]); else u.searchParams.delete(p[0]); });
       history.replaceState(null, "", u.pathname + u.search);
+    };
+    filter.addEventListener("change", apply);
+    var reset = doc.querySelector("[data-reset]");
+    if (reset) reset.addEventListener("click", function () { filter.querySelectorAll('input[value=""]').forEach(function (i) { i.checked = true; }); apply(); });
+    var iq = new URLSearchParams(location.search).get("intensidade");
+    if (iq) { var r = filter.querySelector('input[name="intensidade"][value="' + iq + '"]'); if (r) { r.checked = true; apply(); } }
+  }
+
+  // 5. Página inicial: escolher o objetivo mostra até 8 modalidades correspondentes
+  var hf = doc.querySelector("[data-home-filter]");
+  var hg = doc.querySelector("[data-home-grid]");
+  if (hf && hg) {
+    hf.addEventListener("click", function (e) {
+      var b = e.target.closest("[data-cat-filter]");
+      if (!b) return;
+      hf.querySelectorAll(".chip-btn").forEach(function (x) { x.classList.toggle("is-on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+      var c = b.getAttribute("data-cat-filter"), n = 0;
+      hg.querySelectorAll(".cell").forEach(function (cell) {
+        var ok = !c || cell.querySelector(".class-card").getAttribute("data-cat") === c;
+        var show = ok && n < 8;
+        if (show) n++;
+        cell.classList.toggle("is-extra", !show);
+      });
     });
   }
 
-  // 5. Mapa da Google só depois de clicar (privacidade)
+  // 6. Mapa da Google só depois de clicar (privacidade)
   doc.querySelectorAll("[data-map-load]").forEach(function (b) {
     b.addEventListener("click", function () {
       var box = b.closest("[data-map]");
@@ -73,17 +102,84 @@
     });
   });
 
-  // 6. Horários: destacar o dia de hoje
-  var week = doc.querySelector(".week");
-  if (week) {
-    var d = new Date().getDay(); d = d === 0 ? 7 : d;
-    var today = doc.getElementById("dia-" + d);
-    if (today) today.classList.add("is-today");
-    var tab = doc.querySelector('.day-tabs [data-day="' + d + '"]');
-    if (tab) tab.classList.add("is-today");
+  // 7. Horários: separadores por dia (começa no dia de hoje, hora de Lisboa vinda do servidor)
+  doc.querySelectorAll("[data-tabs]").forEach(function (t) {
+    var holder = t.closest("[data-today]");
+    var today = holder ? holder.getAttribute("data-today") : "1";
+    var tabs = t.querySelectorAll("[role=tab]");
+    var select = function (d, focus) {
+      tabs.forEach(function (b) { var on = b.getAttribute("data-day") === d; b.setAttribute("aria-selected", on ? "true" : "false"); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+      t.querySelectorAll("[data-panel]").forEach(function (p) { p.classList.toggle("is-on", p.getAttribute("data-panel") === d); });
+    };
+    tabs.forEach(function (b, i) {
+      if (b.getAttribute("data-day") === today) b.classList.add("is-today");
+      b.addEventListener("click", function () { select(b.getAttribute("data-day")); });
+      b.addEventListener("keydown", function (e) {
+        var k = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
+        if (!k) return;
+        e.preventDefault();
+        select(tabs[(i + k + tabs.length) % tabs.length].getAttribute("data-day"), true);
+      });
+    });
+    select(today);
+  });
+  var sched = doc.querySelector("[data-schedule]");
+  if (sched) {
+    var td = sched.getAttribute("data-today");
+    var th = sched.querySelector('[data-day-col="' + td + '"]');
+    if (th) {
+      th.classList.add("is-today");
+      var col = Array.prototype.indexOf.call(th.parentNode.children, th);
+      sched.querySelectorAll(".sched-grid tbody tr:not(.period)").forEach(function (tr) { var c = tr.children[col]; if (c) c.classList.add("is-today"); });
+    }
+    // Filtros do horário: destacam as aulas escolhidas sem esconder o resto
+    var catSel = "", slugSel = "";
+    var paint = function () {
+      sched.querySelectorAll(".cls").forEach(function (a) {
+        var ok = (!catSel || a.getAttribute("data-cat") === catSel) && (!slugSel || a.getAttribute("data-slug") === slugSel);
+        var host = a.closest("li") || a;
+        host.classList.toggle("is-dim", !ok);
+      });
+    };
+    sched.querySelectorAll("[data-cat-filter]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        catSel = b.getAttribute("data-cat-filter");
+        sched.querySelectorAll("[data-cat-filter]").forEach(function (x) { x.classList.toggle("is-on", x === b); x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        paint();
+      });
+    });
+    var ss = sched.querySelector("[data-slug-filter]");
+    if (ss) ss.addEventListener("change", function () { slugSel = ss.value; paint(); });
   }
 
-  // 7. Evitar submissões duplicadas
+  // 8. Contagem decrescente real até ao fim dos preços atuais (data definida pelo servidor)
+  doc.querySelectorAll("[data-countdown]").forEach(function (box) {
+    var end = Date.parse(box.getAttribute("data-countdown"));
+    if (!end) return;
+    var parts = {}; box.querySelectorAll("[data-cd]").forEach(function (b) { parts[b.getAttribute("data-cd")] = b; });
+    var pad = function (n) { return n < 10 ? "0" + n : String(n); };
+    var tick = function () {
+      var left = Math.max(0, end - Date.now());
+      if (!left) { var sec = box.closest("section"); if (sec && sec.classList.contains("campaign")) sec.hidden = true; else box.hidden = true; clearInterval(timer); return; }
+      var s = Math.floor(left / 1000);
+      parts.d.textContent = Math.floor(s / 86400);
+      parts.h.textContent = pad(Math.floor(s / 3600) % 24);
+      parts.m.textContent = pad(Math.floor(s / 60) % 60);
+      parts.s.textContent = pad(s % 60);
+    };
+    var timer = setInterval(tick, 1000);
+    tick();
+  });
+
+  // 9. Animações subtis à entrada das secções
+  if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { rootMargin: "0px 0px -8% 0px" });
+    doc.querySelectorAll(".section-head, .why-list li, .class-card, .plan-card, .pt-item, .mosaic figure, .compare, .service").forEach(function (el) {
+      if (el.getBoundingClientRect().top > window.innerHeight) { el.classList.add("reveal"); io.observe(el); }
+    });
+  }
+
+  // 10. Evitar submissões duplicadas
   doc.querySelectorAll("form[method=post]").forEach(function (f) {
     f.addEventListener("submit", function () {
       var b = f.querySelector("button[type=submit]");

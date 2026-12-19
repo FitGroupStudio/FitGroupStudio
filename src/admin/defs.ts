@@ -1,6 +1,6 @@
 import { all, first } from "../lib/db";
 import { html } from "../lib/html";
-import { euro, FILTER_GOALS, PERIODS, WEEKDAYS } from "../lib/util";
+import { euro, FILTER_GOALS, PERIODS, CATEGORIES, WEEKDAYS } from "../lib/util";
 import type { CrudDef } from "./crud";
 import { money, yesNo } from "./crud";
 import type { ACtx } from "./layout";
@@ -23,6 +23,7 @@ export const DEFS: Record<string, CrudDef> = {
       { name: "description", label: "Descrição", type: "textarea" },
       { name: "objectives", label: "Objetivos (um por linha)", type: "textarea" },
       { name: "benefits", label: "Benefícios (um por linha)", type: "textarea" },
+      { name: "category", label: "Categoria (cor no horário)", type: "select", options: Object.entries(CATEGORIES) as [string, string][] },
       { name: "goals", label: "Filtros por objetivo", type: "tags", options: goalOpts },
       { name: "intensity", label: "Intensidade (1 a 5)", type: "number", min: 1, max: 5, required: true },
       { name: "duration_min", label: "Duração habitual (minutos)", type: "number", min: 5, max: 180, required: true },
@@ -71,7 +72,9 @@ export const DEFS: Record<string, CrudDef> = {
       { name: "name", label: "Nome", type: "text", required: true },
       { name: "slug", label: "Endereço (slug)", type: "slug" },
       { name: "tagline", label: "Frase curta", type: "text" },
-      { name: "price_cents", label: "Preço", type: "money", required: true },
+      { name: "price_cents", label: "Preço atual", type: "money", required: true },
+      { name: "next_price_cents", label: "Próximo preço (opcional)", type: "money", help: "Preço que entra em vigor na data abaixo. Até lá o site mostra os dois preços e a campanha de mudança de preço." },
+      { name: "next_price_from", label: "Data em que o próximo preço entra em vigor", type: "date", help: "A partir das 00:00 (hora de Lisboa) deste dia o próximo preço passa a ser o atual, automaticamente." },
       { name: "period", label: "Periodicidade", type: "select", required: true, options: Object.entries(PERIODS).map(([k, v]) => [k, v] as [string, string]) },
       { name: "hours_included", label: "Horários incluídos", type: "text" },
       { name: "classes_included", label: "Modalidades incluídas", type: "text" },
@@ -94,9 +97,9 @@ export const DEFS: Record<string, CrudDef> = {
       { name: "description", label: "Descrição", type: "textarea" },
       { name: "features", label: "O que inclui (um por linha)", type: "textarea" },
       { name: "benefits", label: "Benefícios (um por linha)", type: "textarea" },
-      { name: "conditions", label: "Condições comerciais (tabela de preços: uma linha por duração, ex.: 30 min|80|140|200 = 1x, 2x e 3x por semana; outras linhas são notas)", type: "textarea", rows: 6 },
-      { name: "price_from_cents", label: "Preço \"desde\" (vazio = sob consulta)", type: "money" },
-      { name: "price_note", label: "Nota do preço", type: "text", help: "Ex.: /mês · 1 sessão de 30 min por semana" },
+      { name: "headline", label: "Título da apresentação", type: "text", max: 120 },
+      { name: "conditions", label: "Funcionamento (sem preços)", type: "textarea", rows: 3, help: "O site não mostra preços de treino personalizado." },
+      { name: "whatsapp_message", label: "Mensagem de WhatsApp deste serviço", type: "textarea", rows: 3 },
       { name: "photo_id", label: "Fotografia", type: "image" },
       { name: "active", label: "Ativo", type: "checkbox" },
       { name: "sort", label: "Ordem", type: "number" },
