@@ -27,7 +27,7 @@ const NAV: [string, string][] = [
 ];
 
 export const waLink = (number: string, msg: string) => `https://wa.me/${(number || "").replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`;
-export const mediaUrl = (id: string | null | undefined) => (id ? `/media/${id}` : "");
+export const mediaUrl = (id: string | null | undefined) => (id ? `/media/${id}?v=2` : "");
 
 export function gymJsonLd(ctx: Ctx) {
   const s = ctx.site.settings;

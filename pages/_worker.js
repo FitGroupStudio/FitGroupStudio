@@ -2455,7 +2455,7 @@ var NAV2 = [
   ["/contactos", "Contactos"]
 ];
 var waLink = /* @__PURE__ */ __name((number, msg) => `https://wa.me/${(number || "").replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`, "waLink");
-var mediaUrl = /* @__PURE__ */ __name((id) => id ? `/media/${id}` : "", "mediaUrl");
+var mediaUrl = /* @__PURE__ */ __name((id) => id ? `/media/${id}?v=2` : "", "mediaUrl");
 function gymJsonLd(ctx) {
   const s = ctx.site.settings;
   let hours = [];
