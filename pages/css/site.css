@@ -342,3 +342,15 @@ address { font-style: normal; }
 .service-side .rounded { aspect-ratio: 4/3; object-fit: cover; width: 100%; }
 .class-head .rounded { aspect-ratio: 4/3; object-fit: cover; width: 100%; border: 3px solid var(--ink); box-shadow: 10px 10px 0 var(--accent); }
 .footer-brand .logo-img { height: 56px; }
+
+/* Tabela de preços do treino personalizado */
+.price-table-wrap { margin-top: 28px; overflow-x: auto; }
+.price-table { width: 100%; border-collapse: collapse; font-size: 1rem; min-width: 420px; }
+.price-table caption { text-align: left; font-weight: 700; padding-bottom: 10px; }
+.price-table th, .price-table td { padding: 12px 14px; border-bottom: 1px solid var(--paper-2); text-align: right; }
+.price-table thead th { background: var(--ink); color: var(--accent); font-size: .82rem; letter-spacing: .04em; text-transform: uppercase; }
+.price-table thead th:first-child { border-radius: 10px 0 0 0; text-align: left; }
+.price-table thead th:last-child { border-radius: 0 10px 0 0; }
+.price-table tbody th { text-align: left; font-weight: 700; }
+.price-table td { font-variant-numeric: tabular-nums; font-weight: 600; }
+.price-table tbody tr:nth-child(odd) { background: var(--paper); }

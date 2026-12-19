@@ -94,7 +94,7 @@ export const DEFS: Record<string, CrudDef> = {
       { name: "description", label: "Descrição", type: "textarea" },
       { name: "features", label: "O que inclui (um por linha)", type: "textarea" },
       { name: "benefits", label: "Benefícios (um por linha)", type: "textarea" },
-      { name: "conditions", label: "Condições comerciais", type: "textarea", rows: 3 },
+      { name: "conditions", label: "Condições comerciais (tabela de preços: uma linha por duração, ex.: 30 min|80|140|200 = 1x, 2x e 3x por semana; outras linhas são notas)", type: "textarea", rows: 6 },
       { name: "price_from_cents", label: "Preço \"desde\" (vazio = sob consulta)", type: "money" },
       { name: "price_note", label: "Nota do preço", type: "text", help: "Ex.: /mês · 1 sessão de 30 min por semana" },
       { name: "photo_id", label: "Fotografia", type: "image" },

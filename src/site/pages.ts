@@ -271,6 +271,20 @@ ${finalCta(ctx, "/horarios")}`;
 }
 
 // ---------------- Treino personalizado ----------------
+// Condições: linhas "30 min|80|140|200" formam a tabela de preços (1x, 2x, 3x por semana); as restantes são notas.
+const condRows = (c: string | null) => lines(c).filter((l) => l.includes("|")).map((l) => l.split("|").map((x) => x.trim()));
+const condNotes = (c: string | null) => lines(c).filter((l) => !l.includes("|"));
+const fmtEuro = (v: string) => (/^\d+([.,]\d+)?$/.test(v) ? euro(Math.round(parseFloat(v.replace(",", ".")) * 100)) : v);
+function priceTable(sv: any) {
+  const rows = condRows(sv.conditions);
+  if (!rows.length) return "";
+  const cols = Math.max(...rows.map((r) => r.length)) - 1;
+  return html`<div class="price-table-wrap"><table class="price-table">
+    <caption>Preços ${sv.name} · por pessoa, por mês</caption>
+    <thead><tr><th scope="col">Duração</th>${Array.from({ length: cols }, (_, i) => html`<th scope="col">${i + 1}x por semana</th>`)}</tr></thead>
+    <tbody>${rows.map((r) => html`<tr><th scope="row">${r[0]}</th>${r.slice(1).map((v) => html`<td>${fmtEuro(v)}</td>`)}</tr>`)}</tbody>
+  </table></div>`;
+}
 export async function personal(ctx: Ctx) {
   const services = await all(ctx.env, "SELECT * FROM services WHERE active = 1 ORDER BY sort");
   const body = html`${pageHead("Treino personalizado", "Treino feito à tua medida", B(ctx, "pt_intro"))}
@@ -285,11 +299,12 @@ export async function personal(ctx: Ctx) {
         <div><h3 class="h-sm">O que inclui</h3><ul class="checks">${lines(sv.features).map((x) => html`<li>${x}</li>`)}</ul></div>
         <div><h3 class="h-sm">Benefícios</h3><ul class="checks">${lines(sv.benefits).map((x) => html`<li>${x}</li>`)}</ul></div>
       </div>
+      ${priceTable(sv)}
     </div>
     <aside class="service-side">
       ${sv.photo_id ? photo(sv.photo_id, sv.name, "rounded") : ""}
       ${sv.price_from_cents ? html`<p class="price"><span class="small">Desde</span> <strong>${euro(sv.price_from_cents)}</strong><span>${sv.price_note || ""}</span></p>` : ""}
-      ${sv.conditions ? html`<p class="small">${sv.conditions}</p>` : ""}
+      ${condNotes(sv.conditions).length ? html`<p class="small">${condNotes(sv.conditions).join(" ")}</p>` : ""}
       <a class="btn btn-accent" href="/interesse?servico=${sv.slug}">Tenho interesse</a>
       <a class="btn btn-ghost-dark" href="${waLink(ctx.site.settings.whatsapp, `Olá! Gostava de saber mais sobre ${sv.name}.`)}" rel="noopener" target="_blank">Perguntar no WhatsApp</a>
     </aside>
