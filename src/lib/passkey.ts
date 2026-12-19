@@ -1,8 +1,6 @@
 // Login do painel com chaves de acesso (WebAuthn / passkeys). Gratuito, sem palavras-passe guardadas
 // e sem segredos de terceiros: o servidor guarda apenas chaves públicas.
-import {
-  generateAuthenticationOptions, generateRegistrationOptions, verifyAuthenticationResponse, verifyRegistrationResponse,
-} from "@simplewebauthn/server";
+import { b64u, randomChallenge, verifyAuthentication, verifyRegistration } from "./webauthn";
 import { audit, first, run } from "./db";
 import { createSession } from "./auth";
 import { Env, HttpError, json, nowIso, randomToken, sha256 } from "./util";
@@ -61,14 +59,16 @@ export async function registerOptions(req: Request, env: Env, url: URL) {
   const inv = await inviteInfo(env, String(body.token || ""));
   if (!validInvite(inv)) throw new HttpError(400, "Este convite já foi usado ou expirou. Peça um novo a um administrador.");
   const existing = await env.DB.prepare("SELECT id, transports FROM admin_passkeys WHERE user_id = ?").bind(inv.user_id).all<any>();
-  const opts = await generateRegistrationOptions({
-    rpName: RP_NAME, rpID: rp(url).rpID,
-    userName: inv.email, userDisplayName: inv.name || inv.email,
-    userID: new TextEncoder().encode(`fgs-user-${inv.user_id}`),
-    attestationType: "none",
-    authenticatorSelection: { residentKey: "required", userVerification: "preferred" },
-    excludeCredentials: (existing.results || []).map((c) => ({ id: c.id, transports: c.transports ? JSON.parse(c.transports) : undefined })),
-  });
+  const opts = {
+    rp: { name: RP_NAME, id: rp(url).rpID },
+    user: { id: b64u.enc(new TextEncoder().encode(`fgs-user-${inv.user_id}`)), name: inv.email, displayName: inv.name || inv.email },
+    challenge: randomChallenge(),
+    pubKeyCredParams: [{ type: "public-key", alg: -7 }, { type: "public-key", alg: -257 }],
+    timeout: 120000,
+    attestation: "none",
+    excludeCredentials: (existing.results || []).map((c) => ({ id: c.id, type: "public-key", transports: c.transports ? JSON.parse(c.transports) : undefined })),
+    authenticatorSelection: { residentKey: "required", requireResidentKey: true, userVerification: "preferred" },
+  };
   const cid = await saveChallenge(env, opts.challenge, "registo", inv.token_hash);
   return json({ cid, options: opts });
 }
@@ -80,16 +80,13 @@ export async function registerVerify(req: Request, env: Env, url: URL) {
   const ch = await takeChallenge(env, body.cid, "registo");
   if (ch.ref !== inv.token_hash) throw new HttpError(400, "Pedido inválido.");
   const { rpID, origin } = rp(url);
-  let v;
-  try {
-    v = await verifyRegistrationResponse({ response: body.response, expectedChallenge: ch.challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: false });
-  } catch { throw new HttpError(400, "Não foi possível validar a chave de acesso. Tente novamente."); }
-  if (!v.verified || !v.registrationInfo) throw new HttpError(400, "A chave de acesso não foi aceite.");
-  const cred = v.registrationInfo.credential;
+  let cred;
+  try { cred = await verifyRegistration(body.response, ch.challenge, origin, rpID); }
+  catch { throw new HttpError(400, "Não foi possível validar a chave de acesso. Tente novamente."); }
   const label = String(body.label || "").slice(0, 60) || null;
   await env.DB.batch([
     env.DB.prepare("INSERT INTO admin_passkeys (id, user_id, public_key, counter, transports, label) VALUES (?, ?, ?, ?, ?, ?)")
-      .bind(cred.id, inv.user_id, cred.publicKey.buffer.slice(cred.publicKey.byteOffset, cred.publicKey.byteOffset + cred.publicKey.byteLength), cred.counter, JSON.stringify(cred.transports || []), label),
+      .bind(cred.id, inv.user_id, cred.publicKey.buffer.slice(cred.publicKey.byteOffset, cred.publicKey.byteOffset + cred.publicKey.byteLength), cred.counter, JSON.stringify(Array.isArray(body.response?.response?.transports) ? body.response.response.transports.slice(0, 6) : []), label),
     env.DB.prepare("UPDATE admin_invites SET used_at = ? WHERE token_hash = ?").bind(nowIso(), inv.token_hash),
   ]);
   await audit(env, inv.user_id, "registar_chave_acesso", "admin_passkeys", cred.id.slice(0, 12));
@@ -100,7 +97,7 @@ export async function registerVerify(req: Request, env: Env, url: URL) {
 // ---------- Entrada ----------
 export async function loginOptions(req: Request, env: Env, url: URL) {
   await readJson(req, url);
-  const opts = await generateAuthenticationOptions({ rpID: rp(url).rpID, userVerification: "preferred" });
+  const opts = { challenge: randomChallenge(), timeout: 120000, rpId: rp(url).rpID, userVerification: "preferred", allowCredentials: [] };
   const cid = await saveChallenge(env, opts.challenge, "login", null);
   return json({ cid, options: opts });
 }
@@ -116,14 +113,9 @@ export async function loginVerify(req: Request, env: Env, url: URL) {
   }
   const { rpID, origin } = rp(url);
   let v;
-  try {
-    v = await verifyAuthenticationResponse({
-      response: body.response, expectedChallenge: ch.challenge, expectedOrigin: origin, expectedRPID: rpID, requireUserVerification: false,
-      credential: { id: pk.id, publicKey: new Uint8Array(pk.public_key as ArrayBuffer), counter: pk.counter, transports: pk.transports ? JSON.parse(pk.transports) : undefined },
-    });
-  } catch { throw new HttpError(401, "Não foi possível validar a chave de acesso."); }
-  if (!v.verified) throw new HttpError(401, "Chave de acesso inválida.");
-  await run(env, "UPDATE admin_passkeys SET counter = ?, last_used_at = ? WHERE id = ?", v.authenticationInfo.newCounter, nowIso(), pk.id);
+  try { v = await verifyAuthentication(body.response, ch.challenge, origin, rpID, new Uint8Array(pk.public_key as ArrayBuffer), pk.counter); }
+  catch { throw new HttpError(401, "Não foi possível validar a chave de acesso."); }
+  await run(env, "UPDATE admin_passkeys SET counter = ?, last_used_at = ? WHERE id = ?", v.newCounter, nowIso(), pk.id);
   await audit(env, pk.user_id, "login", "admin_users", pk.user_id, "chave de acesso");
   const cookie = await createSession(env, url, pk.user_id);
   return new Response(JSON.stringify({ ok: true, redirect: "/admin" }), { headers: { "Content-Type": "application/json", "Set-Cookie": cookie } });

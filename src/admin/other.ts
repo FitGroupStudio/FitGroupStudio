@@ -61,7 +61,7 @@ export async function contactAction(ctx: ACtx, id: number) {
 const BLOCKS: { group: string; items: [string, string, "text" | "textarea" | "images"][] }[] = [
   { group: "Página inicial", items: [["hero_kicker", "Sobretítulo", "text"], ["hero_title", "Título principal", "text"], ["hero_subtitle", "Subtítulo", "textarea"],
     ["value_title", "Proposta de valor — título", "text"], ["value_text", "Proposta de valor — texto", "textarea"],
-    ["differentiators", "Diferenciação (um por linha: Título|Descrição)", "textarea"], ["groups_intro", "Introdução às aulas de grupo", "textarea"], ["pt_intro", "Introdução ao treino personalizado", "textarea"]] },
+    ["differentiators", "Diferenciação (um por linha: Título|Descrição)", "textarea"], ["home_photos", "Fotografia da secção \"Porquê o FGS\" (usa a primeira)", "images"], ["groups_intro", "Introdução às aulas de grupo", "textarea"], ["pt_intro", "Introdução ao treino personalizado", "textarea"]] },
   { group: "Acompanhamento alimentar", items: [["nutrition_intro", "Introdução", "textarea"], ["nutrition_body", "O que é", "textarea"], ["nutrition_features", "Funcionalidades disponíveis (uma por linha; só as que existem de facto)", "textarea"],
     ["nutrition_access", "Processo de acesso", "textarea"], ["nutrition_exclusive", "Condição de exclusividade", "text"], ["nutrition_screens", "Capturas de ecrã reais da aplicação", "images"]] },
   { group: "Sobre nós", items: [["about_history", "História", "textarea"], ["about_mission", "Missão", "textarea"], ["about_vision", "Visão", "textarea"], ["about_values", "Valores", "textarea"],
@@ -323,10 +323,16 @@ export async function mediaUpload(ctx: ACtx) {
   return json({ id });
 }
 
-export async function serveMedia(env: ACtx["env"], id: string) {
+export async function serveMedia(env: ACtx["env"], id: string, req?: Request) {
   if (!/^[a-f0-9]{64}$/.test(id)) return new Response("Not found", { status: 404 });
-  const r = await env.DB.prepare("SELECT mime, bytes FROM media WHERE id = ?").bind(id).first<any>();
+  const r = await env.DB.prepare("SELECT mime, bytes, size FROM media WHERE id = ?").bind(id).first<any>();
   if (!r) return new Response("Not found", { status: 404 });
+  // Imagens publicadas com o site (pasta /img): o registo em D1 é só uma referência (size = 0)
+  if (r.size === 0 && env.ASSETS && req) {
+    const a = await env.ASSETS.fetch(new Request(new URL(`/img/${id}.webp`, req.url)));
+    if (!a.ok) return new Response("Not found", { status: 404 });
+    return new Response(a.body, { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
+  }
   return new Response(new Uint8Array(r.bytes as ArrayBuffer), {
     headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" },
   });

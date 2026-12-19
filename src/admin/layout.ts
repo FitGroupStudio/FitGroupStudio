@@ -32,7 +32,7 @@ export function adminPage(ctx: ACtx, title: string, body: Raw, opts: { status?: 
   const isCurrent = (h: string) => (h === "/admin" ? path === "/admin" : path === h || path.startsWith(h + "/"));
   const out = html`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} · Painel FGS</title><meta name="robots" content="noindex, nofollow"><link rel="icon" href="/favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="/css/admin.css?v=1"></head>
+<link rel="stylesheet" href="/css/admin.css?v=2"></head>
 <body data-csrf="${u.csrf}">
 <div class="shell">
 <aside class="side">
@@ -59,7 +59,7 @@ export const csrf = (ctx: ACtx) => html`<input type="hidden" name="_csrf" value=
 
 export function loginPage(msg: string | null, devLogin: boolean, googleReady: boolean) {
   return page(html`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Entrar · Painel FGS</title><meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="/css/admin.css?v=1"></head>
+<title>Entrar · Painel FGS</title><meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="/css/admin.css?v=2"></head>
 <body class="login"><main class="login-box">
 <p class="side-brand">FGS <span>Painel</span></p>
 <h1>Área reservada</h1>
@@ -82,7 +82,7 @@ export function pager(url: URL, page: number, hasMore: boolean) {
 export function invitePage(info: any, token: string) {
   const ok = info && !info.used_at && info.active && info.expires_at > new Date().toISOString();
   return page(html`<!doctype html><html lang="pt-PT"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Convite · Painel FGS</title><meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="/css/admin.css?v=1"></head>
+<title>Convite · Painel FGS</title><meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="/css/admin.css?v=2"></head>
 <body class="login"><main class="login-box">
 <p class="side-brand">FGS <span>Painel</span></p>
 ${ok ? html`<h1>Criar a sua chave de acesso</h1>

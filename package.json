@@ -20,7 +20,6 @@
   },
   "private": true,
   "dependencies": {
-    "@simplewebauthn/browser": "^13.3.0",
-    "@simplewebauthn/server": "^13.3.3"
+    "@simplewebauthn/browser": "^13.3.0"
   }
 }

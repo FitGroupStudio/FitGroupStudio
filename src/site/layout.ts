@@ -62,7 +62,7 @@ export function gymJsonLd(ctx: Ctx) {
 
 function logo(ctx: Ctx) {
   const s = ctx.site.settings;
-  if (s.logo_id) return html`<img src="${mediaUrl(s.logo_id)}" alt="${s.studio_name}" class="logo-img" width="140" height="40">`;
+  if (s.logo_id) return html`<img src="${mediaUrl(s.logo_id)}" alt="${s.studio_name} — FGS Fit Group Studio" class="logo-img" width="121" height="46">`;
   return html`<span class="wordmark"><b>Fit</b>Group<i>Studio</i></span>`;
 }
 
@@ -74,7 +74,7 @@ export function layout(ctx: Ctx, o: PageOpts) {
   const og = o.ogImage || (s.og_image_id ? `${ctx.base}/media/${s.og_image_id}` : `${ctx.base}/og-default.png`);
   const wa = waLink(s.whatsapp, o.waMsg || s.whatsapp_default_msg);
   const camp = ctx.site.activeCampaign;
-  const brand = /^#[0-9a-f]{6}$/i.test(s.brand_color || "") ? s.brand_color : "#ff5a1f";
+  const brand = /^#[0-9a-f]{6}$/i.test(s.brand_color || "") ? s.brand_color : "#faca19";
   const ld = [gymJsonLd(ctx), ...(o.jsonLd || [])];
   const current = (href: string) => (o.path === href || o.path.startsWith(href + "/") ? raw(' aria-current="page"') : "");
 
@@ -96,10 +96,10 @@ ${s.google_site_verification ? html`<meta name="google-site-verification" conten
 <meta property="og:url" content="${canonical}">
 <meta property="og:image" content="${og}">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="theme-color" content="#14110f">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#0b0b0b">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=1">
+<link rel="stylesheet" href="/css/site.css?v=2">
 <style>:root{--accent:${raw(brand)}}</style>
 <script type="application/ld+json">${raw(JSON.stringify(ld).replace(/</g, "\\u003c"))}</script>
 </head>
@@ -168,7 +168,7 @@ ${o.body}
   <svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 3.2A12.7 12.7 0 0 0 5.1 22.3L3.3 28.8l6.7-1.8A12.8 12.8 0 1 0 16 3.2Zm0 23.3a10.5 10.5 0 0 1-5.4-1.5l-.4-.2-4 1 1.1-3.9-.3-.4A10.6 10.6 0 1 1 16 26.5Zm5.8-7.9c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1a8.6 8.6 0 0 1-4.3-3.8c-.3-.6.3-.5.9-1.7.1-.2 0-.4 0-.5l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6a1.2 1.2 0 0 0-.9.4 3.6 3.6 0 0 0-1.1 2.7 6.3 6.3 0 0 0 1.3 3.3 14.4 14.4 0 0 0 5.5 4.9c2 .9 2.8.9 3.9.8a3.2 3.2 0 0 0 2.1-1.5 2.6 2.6 0 0 0 .2-1.5c-.1-.1-.3-.2-.6-.3Z"/></svg>
   <span>WhatsApp</span>
 </a>
-<script src="/js/site.js?v=1" defer></script>
+<script src="/js/site.js?v=2" defer></script>
 </body>
 </html>`;
 }
