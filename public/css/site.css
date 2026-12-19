@@ -538,3 +538,47 @@ button[disabled] { opacity: .7; cursor: progress; }
 .plan-card.is-highlight .checks li::before { border-color: var(--accent); }
 @media (max-width: 999px) { .legend { display: none; } }
 .service-side .btn { white-space: normal; text-align: center; line-height: 1.25; padding: 12px 18px; min-height: 52px; }
+
+/* ---------- FitGroupStudio Nutrition ---------- */
+.nut-section { background: var(--char); color: var(--white); position: relative; overflow: hidden; isolation: isolate; }
+.nut-section::before { content: ""; position: absolute; width: 640px; height: 640px; right: -220px; top: -260px; border-radius: 50%; border: 1px solid var(--line-d); z-index: -1; box-shadow: 0 0 0 90px rgba(255,255,255,.012), 0 0 0 180px rgba(255,255,255,.01); }
+.nut-section .lead, .nut-hero .lead { color: #d8d8d8; }
+.nut-grid, .nut-hero-grid { display: grid; gap: 48px; align-items: center; }
+@media (min-width: 960px) { .nut-grid, .nut-hero-grid { grid-template-columns: 1.1fr 1fr; gap: 80px; } }
+.nut-access { margin-top: 30px; display: grid; gap: 12px; justify-items: start; }
+.nut-access .btn { box-shadow: 0 14px 30px -14px rgba(250,202,25,.55); }
+.nut-excl { display: flex; align-items: center; gap: 8px; margin: 0; font-size: .86rem; color: var(--muted-d); font-weight: 600; }
+.nut-excl .ic { color: var(--accent); }
+.nut-more { margin: 22px 0 0; }
+.on-dark-link { color: var(--white); }
+.nut-eq { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; padding: 28px; border: 1px solid var(--line-d); border-radius: var(--r-lg); background: rgba(255,255,255,.03); }
+.nut-eq .t { font-family: var(--display); font-stretch: 75%; font-weight: 900; text-transform: uppercase; font-size: clamp(1.5rem, 3vw, 2.3rem); line-height: 1; color: var(--white); }
+.nut-eq .op { font-family: var(--display); font-weight: 400; font-size: clamp(1.4rem, 2.6vw, 2rem); color: var(--muted-d); }
+.nut-eq .op.eq, .nut-eq .res { color: var(--accent); }
+.nut-eq .res { flex-basis: auto; }
+.nut-feats { list-style: none; padding: 0; margin: 24px 0 0; display: grid; gap: 0; }
+@media (min-width: 560px) { .nut-feats { grid-template-columns: 1fr 1fr; column-gap: 28px; } }
+.nut-feats li { display: flex; gap: 12px; align-items: flex-start; padding: 14px 0; border-bottom: 1px solid var(--line-d); font-weight: 600; color: #e6e6e6; }
+.nut-feats .ic { color: var(--accent); margin-top: 3px; }
+.nut-hero { background: var(--black); color: var(--white); padding: clamp(80px, 11vw, 150px) 0 clamp(56px, 8vw, 100px); position: relative; overflow: hidden; isolation: isolate; }
+.nut-hero::after { content: ""; position: absolute; inset: auto -15% -55% 40%; height: 130%; background: radial-gradient(closest-side, rgba(250,202,25,.14), transparent); z-index: -1; }
+.nut-hero .display { font-size: clamp(2.5rem, 6.4vw, 5.2rem); max-width: 13ch; margin-bottom: 22px; }
+.nut-concept { display: grid; gap: 28px; }
+@media (min-width: 900px) { .nut-concept { grid-template-columns: 1fr 1.25fr; gap: 72px; } }
+.nut-copy p { font-size: 1.1rem; color: var(--muted); }
+.nut-copy p:first-child { color: var(--char); font-weight: 600; font-size: 1.2rem; }
+.feat-grid { list-style: none; padding: 0; margin: 0; display: grid; gap: 0; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); border-top: 1px solid var(--line); }
+.feat-grid li { padding: 30px 28px 30px 0; border-bottom: 1px solid var(--line); }
+.feat-grid .ic { color: var(--char); background: var(--accent); border-radius: 14px; padding: 9px; width: 46px; height: 46px; margin-bottom: 16px; }
+.feat-grid h3 { font-size: 1.25rem; margin-bottom: 6px; }
+.feat-grid p { margin: 0; color: var(--muted); }
+.nut-how { display: grid; gap: 44px; align-items: start; }
+@media (min-width: 900px) { .nut-how { grid-template-columns: 1fr 1fr; gap: 80px; } }
+.steps-dark li::before { color: var(--black); }
+.steps-dark span { color: var(--muted-d); }
+.nut-band { display: grid; gap: 20px; align-items: center; padding: clamp(26px, 4vw, 44px); border-radius: var(--r-lg); background: var(--char); color: var(--white); }
+.nut-band p:last-child { color: #d0d0d0; margin: 0; max-width: 60ch; }
+@media (min-width: 860px) { .nut-band { grid-template-columns: 1fr auto; gap: 40px; } }
+.nav-member a:not(.btn) { color: var(--accent) !important; font-size: 1rem !important; }
+@media (min-width: 1240px) { .nav-member { display: none; } }
+@media (max-width: 560px) { .nut-access, .nut-access .btn { width: 100%; } }

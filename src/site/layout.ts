@@ -21,7 +21,7 @@ const NAV: [string, string][] = [
   ["/", "Início"],
   ["/aulas-de-grupo", "Aulas de Grupo"],
   ["/treino-personalizado", "Treino Personalizado"],
-  ["/acompanhamento-alimentar", "Nutrição"],
+  ["/nutricao", "Nutrição"],
   ["/horarios", "Horários"],
   ["/planos", "Planos"],
   ["/sobre-nos", "Sobre Nós"],
@@ -145,6 +145,7 @@ ${promo}
         <ul>
           ${NAV.map(([href, label]) => html`<li><a href="${href}"${current(href)}>${label}</a></li>`)}
           <li class="nav-cta-mobile"><a class="btn btn-accent btn-block" href="/aula-experimental">Marcar aula experimental</a></li>
+          ${s.nutrition_app_url ? html`<li class="nav-member"><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">Plataforma Nutrition · sócios ↗</a></li>` : ""}
           <li class="nav-cta-mobile"><a class="btn btn-ghost btn-block" href="${wa}" rel="noopener" target="_blank">${waIcon()} Falar no WhatsApp</a></li>
         </ul>
       </details>
@@ -168,7 +169,7 @@ ${o.body}
     </div>
     <div>
       <h2 class="footer-h">Explorar</h2>
-      <ul class="footer-links">${NAV.slice(1).map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`)}<li><a href="/perguntas-frequentes">Perguntas frequentes</a></li></ul>
+      <ul class="footer-links">${NAV.slice(1).map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`)}<li><a href="/perguntas-frequentes">Perguntas frequentes</a></li>${s.nutrition_app_url ? html`<li><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">Plataforma Nutrition (sócios) ↗</a></li>` : ""}</ul>
     </div>
     <div>
       <h2 class="footer-h">Onde estamos</h2>

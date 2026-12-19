@@ -12,7 +12,7 @@ import * as P from "./site/pages";
 
 async function sitemap(ctx: Ctx) {
   const types = await ctx.env.DB.prepare("SELECT slug FROM class_types WHERE active = 1 AND archived = 0").all<any>();
-  const paths = ["/", "/aulas-de-grupo", "/horarios", "/treino-personalizado", "/acompanhamento-alimentar", "/planos", "/sobre-nos", "/contactos", "/perguntas-frequentes", "/aula-experimental",
+  const paths = ["/", "/aulas-de-grupo", "/horarios", "/treino-personalizado", "/nutricao", "/planos", "/sobre-nos", "/contactos", "/perguntas-frequentes", "/aula-experimental",
     "/privacidade", "/cookies", "/tratamento-de-dados", "/termos", ...(types.results || []).map((t) => `/aulas-de-grupo/${t.slug}`)];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${ctx.base}${p}</loc></url>`).join("\n")}\n</urlset>`;
   return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
@@ -53,7 +53,8 @@ async function publicRoutes(ctx: Ctx): Promise<Response | null> {
     case "/aulas-de-grupo": return page(await P.classes(ctx), cache);
     case "/horarios": return page(await P.schedule(ctx), cache);
     case "/treino-personalizado": return page(await P.personal(ctx), cache);
-    case "/acompanhamento-alimentar": return page(await P.nutrition(ctx), cache);
+    case "/nutricao": return page(await P.nutrition(ctx), cache);
+    case "/acompanhamento-alimentar": return redirect("/nutricao", 301);
     case "/planos": return page(await P.plans(ctx), cache);
     case "/sobre-nos": return page(await P.about(ctx), cache);
     case "/perguntas-frequentes": return page(await P.faq(ctx), cache);
@@ -71,7 +72,6 @@ async function publicRoutes(ctx: Ctx): Promise<Response | null> {
   const OLD_SLUGS: Record<string, string> = { "booty-abs": "gluteo-abs", "core-arms": "abs-bracos", "full-booty": "gluteo", "upper-crush": "bracos" };
   const mm = path.match(/^\/aulas-de-grupo\/([a-z0-9-]{1,60})$/);
   if (mm && OLD_SLUGS[mm[1]]) return redirect(`/aulas-de-grupo/${OLD_SLUGS[mm[1]]}`, 301);
-  if (path === "/nutricao") return redirect("/acompanhamento-alimentar", 301);
   if (mm) { const r = await P.classDetail(ctx, mm[1]); return r ? page(r, cache) : null; }
   return null;
 }
@@ -89,7 +89,7 @@ export default {
     const url = new URL(req.url);
     const local = ["localhost", "127.0.0.1"].includes(url.hostname);
     // Cloudflare Pages (modo avançado): ficheiros estáticos servidos pelo binding ASSETS
-    if (env.ASSETS && /^\/(css|js|fonts|img)\/|^\/(favicon\.svg|favicon\.ico|favicon\.png|apple-touch-icon\.png|icon-512\.png|og-default\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
+    if (env.ASSETS && /^\/(css|js|fonts|img)\/|^\/(favicon\.svg|favicon\.ico|favicon\.png|apple-touch-icon\.png|icon-512\.png|og-default\.png|og-nutricao\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
     // HTTP → HTTPS e www → domínio principal (301), sem regras adicionais na Cloudflare
     if (!local && (req.method === "GET" || req.method === "HEAD")) {
       if (url.protocol === "http:" || url.hostname.startsWith("www.")) {

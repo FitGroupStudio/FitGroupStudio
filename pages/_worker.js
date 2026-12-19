@@ -1999,10 +1999,13 @@ var BLOCKS = [
     ["pt_intro", "Introdu\xE7\xE3o ao treino personalizado", "textarea"]
   ] },
   { group: "Acompanhamento alimentar", items: [
-    ["nutrition_intro", "Introdu\xE7\xE3o", "textarea"],
+    ["nutrition_title", "T\xEDtulo", "text"],
+    ["nutrition_intro", "Subt\xEDtulo", "textarea"],
+    ["nutrition_why", "Porque importa a alimenta\xE7\xE3o", "textarea"],
+    ["nutrition_disclaimer", "Aviso (n\xE3o substitui nutricionista)", "textarea"],
     ["nutrition_body", "O que \xE9", "textarea"],
-    ["nutrition_features", "Funcionalidades dispon\xEDveis (uma por linha; s\xF3 as que existem de facto)", "textarea"],
-    ["nutrition_access", "Processo de acesso", "textarea"],
+    ["nutrition_features", "Funcionalidades (uma por linha: T\xEDtulo|Descri\xE7\xE3o)", "textarea"],
+    ["nutrition_access", "Como aceder (um passo por linha: T\xEDtulo|Descri\xE7\xE3o)", "textarea"],
     ["nutrition_exclusive", "Condi\xE7\xE3o de exclusividade", "text"],
     ["nutrition_screens", "Capturas de ecr\xE3 reais da aplica\xE7\xE3o", "images"]
   ] },
@@ -2501,7 +2504,7 @@ var NAV2 = [
   ["/", "In\xEDcio"],
   ["/aulas-de-grupo", "Aulas de Grupo"],
   ["/treino-personalizado", "Treino Personalizado"],
-  ["/acompanhamento-alimentar", "Nutri\xE7\xE3o"],
+  ["/nutricao", "Nutri\xE7\xE3o"],
   ["/horarios", "Hor\xE1rios"],
   ["/planos", "Planos"],
   ["/sobre-nos", "Sobre N\xF3s"],
@@ -2583,7 +2586,7 @@ function layout(ctx, o) {
   const current = /* @__PURE__ */ __name((href) => o.path === href || href !== "/" && o.path.startsWith(href + "/") ? raw(' aria-current="page"') : "", "current");
   const pc = priceCampaign(ctx.site.plans, s);
   const promo = pc ? html`<div class="promo-bar"><p><span class="dot" aria-hidden="true"></span>Os preços mudam a ${pc.changeLabel}. Inscreve-te até ${pc.lastDayLabel} e garante o valor atual. <a href="/planos#comparacao">Ver planos</a></p></div>` : camp ? html`<div class="promo-bar"><p><span class="dot" aria-hidden="true"></span>${camp.banner_text} <a href="/planos?utm_campaign=${encodeURIComponent(camp.code)}">Saber mais</a></p></div>` : "";
-  return html(_a2 || (_a2 = __template(['<!doctype html>\n<html lang="pt-PT">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>', '</title>\n<meta name="description" content="', '">\n<link rel="canonical" href="', '">\n', "\n", '\n<meta property="og:type" content="website">\n<meta property="og:locale" content="pt_PT">\n<meta property="og:site_name" content="', '">\n<meta property="og:title" content="', '">\n<meta property="og:description" content="', '">\n<meta property="og:url" content="', '">\n<meta property="og:image" content="', '">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="theme-color" content="#0b0b0b">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">\n<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="stylesheet" href="/css/site.css?v=4">\n<style>:root{--accent:', '}</style>\n<script type="application/ld+json">', '<\/script>\n</head>\n<body class="', "", '">\n<a class="skip" href="#conteudo">Saltar para o conte\xFAdo</a>\n', '\n<header class="site-header">\n  <div class="wrap header-row">\n    <a href="/" class="brand" aria-label="', ' \u2014 p\xE1gina inicial">', '</a>\n    <nav class="main-nav" aria-label="Principal">\n      <details class="nav-toggle">\n        <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>\n        <ul>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-accent btn-block" href="/aula-experimental">Marcar aula experimental</a></li>\n          <li class="nav-cta-mobile"><a class="btn btn-ghost btn-block" href="', '" rel="noopener" target="_blank">', ' Falar no WhatsApp</a></li>\n        </ul>\n      </details>\n    </nav>\n    <a class="btn btn-accent header-cta" href="/aula-experimental"><span class="long">Marcar aula experimental</span><span class="short">Aula experimental</span></a>\n  </div>\n</header>\n<main id="conteudo">\n', '\n</main>\n<footer class="site-footer">\n  <div class="wrap footer-grid">\n    <div class="footer-col-brand">\n      <p class="footer-brand">', '</p>\n      <p class="footer-tag">Mais do que treinar. \xC9 evoluir.</p>\n      <p class="footer-social">\n        ', "\n        ", "\n        ", '\n      </p>\n    </div>\n    <div>\n      <h2 class="footer-h">Explorar</h2>\n      <ul class="footer-links">', '<li><a href="/perguntas-frequentes">Perguntas frequentes</a></li></ul>\n    </div>\n    <div>\n      <h2 class="footer-h">Onde estamos</h2>\n      <address>', "<br>", " ", '</address>\n      <p><a href="/contactos#mapa">Ver no mapa</a></p>\n      <h2 class="footer-h">Contactos</h2>\n      <p>', "\n      ", "\n      ", '</p>\n    </div>\n    <div>\n      <h2 class="footer-h">Hor\xE1rio</h2>\n      ', '\n      <a class="btn btn-accent" href="/aula-experimental">Marcar aula experimental</a>\n    </div>\n  </div>\n  <div class="wrap footer-legal">\n    <p>\xA9 ', " ", ' \xB7 Rio Maior</p>\n    <ul>\n      <li><a href="/privacidade">Privacidade</a></li>\n      <li><a href="/cookies">Cookies</a></li>\n      <li><a href="/tratamento-de-dados">Tratamento de dados</a></li>\n      <li><a href="/termos">Termos</a></li>\n      <li><a href="https://www.livroreclamacoes.pt" rel="noopener" target="_blank">Livro de Reclama\xE7\xF5es</a></li>\n    </ul>\n  </div>\n</footer>\n<a class="wa-float" href="', '" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">', '</a>\n<script src="/js/site.js?v=4" defer><\/script>\n</body>\n</html>'])), title, desc, canonical, o.noindex ? raw('<meta name="robots" content="noindex">') : "", s.google_site_verification ? html`<meta name="google-site-verification" content="${s.google_site_verification}">` : "", s.studio_name, title, desc, canonical, og, raw(brand), raw(JSON.stringify(ld).replace(/</g, "\\u003c")), o.bodyClass || "", pc ? " has-promo" : "", promo, s.studio_name, logo(ctx), NAV2.map(([href, label]) => html`<li><a href="${href}"${current(href)}>${label}</a></li>`), wa2, waIcon(), o.body, logo(ctx), s.instagram ? html`<a href="${s.instagram}" rel="noopener" target="_blank">Instagram</a>` : "", s.facebook ? html`<a href="${s.facebook}" rel="noopener" target="_blank">Facebook</a>` : "", s.youtube ? html`<a href="${s.youtube}" rel="noopener" target="_blank">YouTube</a>` : "", NAV2.slice(1).map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`), s.address_line, s.postal_code, s.city, s.mobile ? html`<a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a><br>` : "", s.phone ? html`<a href="tel:+351${s.phone.replace(/\D/g, "")}">${s.phone}</a><br>` : "", s.email ? html`<a href="mailto:${s.email}">${s.email}</a>` : "", openingHours(ctx), (/* @__PURE__ */ new Date()).getFullYear(), s.studio_name, wa2, waIcon());
+  return html(_a2 || (_a2 = __template(['<!doctype html>\n<html lang="pt-PT">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>', '</title>\n<meta name="description" content="', '">\n<link rel="canonical" href="', '">\n', "\n", '\n<meta property="og:type" content="website">\n<meta property="og:locale" content="pt_PT">\n<meta property="og:site_name" content="', '">\n<meta property="og:title" content="', '">\n<meta property="og:description" content="', '">\n<meta property="og:url" content="', '">\n<meta property="og:image" content="', '">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="theme-color" content="#0b0b0b">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">\n<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="stylesheet" href="/css/site.css?v=4">\n<style>:root{--accent:', '}</style>\n<script type="application/ld+json">', '<\/script>\n</head>\n<body class="', "", '">\n<a class="skip" href="#conteudo">Saltar para o conte\xFAdo</a>\n', '\n<header class="site-header">\n  <div class="wrap header-row">\n    <a href="/" class="brand" aria-label="', ' \u2014 p\xE1gina inicial">', '</a>\n    <nav class="main-nav" aria-label="Principal">\n      <details class="nav-toggle">\n        <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>\n        <ul>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-accent btn-block" href="/aula-experimental">Marcar aula experimental</a></li>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-ghost btn-block" href="', '" rel="noopener" target="_blank">', ' Falar no WhatsApp</a></li>\n        </ul>\n      </details>\n    </nav>\n    <a class="btn btn-accent header-cta" href="/aula-experimental"><span class="long">Marcar aula experimental</span><span class="short">Aula experimental</span></a>\n  </div>\n</header>\n<main id="conteudo">\n', '\n</main>\n<footer class="site-footer">\n  <div class="wrap footer-grid">\n    <div class="footer-col-brand">\n      <p class="footer-brand">', '</p>\n      <p class="footer-tag">Mais do que treinar. \xC9 evoluir.</p>\n      <p class="footer-social">\n        ', "\n        ", "\n        ", '\n      </p>\n    </div>\n    <div>\n      <h2 class="footer-h">Explorar</h2>\n      <ul class="footer-links">', '<li><a href="/perguntas-frequentes">Perguntas frequentes</a></li>', '</ul>\n    </div>\n    <div>\n      <h2 class="footer-h">Onde estamos</h2>\n      <address>', "<br>", " ", '</address>\n      <p><a href="/contactos#mapa">Ver no mapa</a></p>\n      <h2 class="footer-h">Contactos</h2>\n      <p>', "\n      ", "\n      ", '</p>\n    </div>\n    <div>\n      <h2 class="footer-h">Hor\xE1rio</h2>\n      ', '\n      <a class="btn btn-accent" href="/aula-experimental">Marcar aula experimental</a>\n    </div>\n  </div>\n  <div class="wrap footer-legal">\n    <p>\xA9 ', " ", ' \xB7 Rio Maior</p>\n    <ul>\n      <li><a href="/privacidade">Privacidade</a></li>\n      <li><a href="/cookies">Cookies</a></li>\n      <li><a href="/tratamento-de-dados">Tratamento de dados</a></li>\n      <li><a href="/termos">Termos</a></li>\n      <li><a href="https://www.livroreclamacoes.pt" rel="noopener" target="_blank">Livro de Reclama\xE7\xF5es</a></li>\n    </ul>\n  </div>\n</footer>\n<a class="wa-float" href="', '" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">', '</a>\n<script src="/js/site.js?v=4" defer><\/script>\n</body>\n</html>'])), title, desc, canonical, o.noindex ? raw('<meta name="robots" content="noindex">') : "", s.google_site_verification ? html`<meta name="google-site-verification" content="${s.google_site_verification}">` : "", s.studio_name, title, desc, canonical, og, raw(brand), raw(JSON.stringify(ld).replace(/</g, "\\u003c")), o.bodyClass || "", pc ? " has-promo" : "", promo, s.studio_name, logo(ctx), NAV2.map(([href, label]) => html`<li><a href="${href}"${current(href)}>${label}</a></li>`), s.nutrition_app_url ? html`<li class="nav-member"><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">Plataforma Nutrition · sócios ↗</a></li>` : "", wa2, waIcon(), o.body, logo(ctx), s.instagram ? html`<a href="${s.instagram}" rel="noopener" target="_blank">Instagram</a>` : "", s.facebook ? html`<a href="${s.facebook}" rel="noopener" target="_blank">Facebook</a>` : "", s.youtube ? html`<a href="${s.youtube}" rel="noopener" target="_blank">YouTube</a>` : "", NAV2.slice(1).map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`), s.nutrition_app_url ? html`<li><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">Plataforma Nutrition (sócios) ↗</a></li>` : "", s.address_line, s.postal_code, s.city, s.mobile ? html`<a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a><br>` : "", s.phone ? html`<a href="tel:+351${s.phone.replace(/\D/g, "")}">${s.phone}</a><br>` : "", s.email ? html`<a href="mailto:${s.email}">${s.email}</a>` : "", openingHours(ctx), (/* @__PURE__ */ new Date()).getFullYear(), s.studio_name, wa2, waIcon());
 }
 __name(layout, "layout");
 function openingHours(ctx) {
@@ -3235,17 +3238,7 @@ ${pc ? campaignSection(plans2, pc, "/") : ""}
   </div>
 </section>
 
-<section class="section section-char" aria-labelledby="nut-t">
-  <div class="wrap nut">
-    <div>
-      <p class="kicker kicker-accent">FitGroupStudio Nutrition</p>
-      <h2 class="h-xl" id="nut-t">O teu progresso também se constrói fora do estúdio.</h2>
-      <p class="intro">${B(ctx, "nutrition_intro")}</p>
-      <a class="btn btn-accent btn-lg" href="/acompanhamento-alimentar">Conhecer FitGroupStudio Nutrition</a>
-    </div>
-    <ul class="nut-list">${lines(B(ctx, "nutrition_features")).map((f, i) => html`<li><span class="n">${String(i + 1).padStart(2, "0")}</span>${f}</li>`)}</ul>
-  </div>
-</section>
+${nutritionSection(ctx, "home")}
 
 <section class="section" aria-labelledby="com-t">
   <div class="wrap">
@@ -3421,33 +3414,133 @@ ${finalCta(ctx, "/treino-personalizado", "Ol\xE1! Gostava de saber mais sobre o 
   return layout(ctx, { title: "Treino personalizado", description: "PT Individual, PT Duo e Small Group Training em Rio Maior: avalia\xE7\xE3o f\xEDsica, planeamento de treino e acompanhamento pr\xF3ximo.", path: "/treino-personalizado", body, waMsg: "Ol\xE1! Gostava de saber mais sobre o treino personalizado do FitGroupStudio." });
 }
 __name(personal, "personal");
-async function nutrition(ctx) {
-  const shots = lines(B(ctx, "nutrition_screens"));
-  const feats = lines(B(ctx, "nutrition_features"));
-  const appUrl = ctx.site.settings.nutrition_app_url;
-  const msg = "Ol\xE1! Gostava de saber mais sobre a FitGroupStudio Nutrition.";
-  const body = html`${pageHead("Nutri\xE7\xE3o", "O teu progresso tamb\xE9m se constr\xF3i fora do est\xFAdio.", B(ctx, "nutrition_intro"))}
-<section class="section section-tight"><div class="wrap nut-page">
-  <div>
-    <h2 class="h-lg">FitGroupStudio Nutrition</h2>
-    ${md(B(ctx, "nutrition_body"))}
-    <h2 class="h-lg">Como aceder</h2>
-    ${md(B(ctx, "nutrition_access"))}
-    ${B(ctx, "nutrition_exclusive") ? html`<p class="badge-note">${B(ctx, "nutrition_exclusive")}</p>` : ""}
-    <div class="cta-row">
-      <a class="btn btn-wa" href="${wa(ctx, msg)}"${ext}>${waIcon()} Falar sobre nutrição</a>
-      <a class="btn btn-ghost-dark" href="/interesse?servico=acompanhamento-alimentar">Pedir contacto</a>
-      ${appUrl ? html`<a class="btn btn-dark" href="${appUrl}"${ext}>Abrir a aplicação</a>` : ""}
+var nutUrl = /* @__PURE__ */ __name((ctx) => ctx.site.settings.nutrition_app_url || "", "nutUrl");
+function nutFeatures(ctx) {
+  return lines(B(ctx, "nutrition_features")).map((l) => {
+    const [t, d] = l.split("|");
+    return { t: t.trim(), d: (d || "").trim() };
+  });
+}
+__name(nutFeatures, "nutFeatures");
+function nutAccess(ctx, cls = "") {
+  const url = nutUrl(ctx);
+  if (!url) return "";
+  return html`<div class="nut-access ${cls}">
+    <a class="btn btn-accent btn-lg" href="${url}"${ext}>Aceder à minha plataforma ${icon("arrow")}</a>
+    <p class="nut-excl">${icon("unlock")} Serviço exclusivo para sócios FitGroupStudio.</p>
+  </div>`;
+}
+__name(nutAccess, "nutAccess");
+var NUT_EQ = ["Treino", "Alimenta\xE7\xE3o", "Acompanhamento"];
+function nutEquation() {
+  return html`<div class="nut-eq" aria-label="Treino mais alimentação mais acompanhamento é igual a evolução">
+    ${NUT_EQ.map((w, i) => html`<span class="t">${w}</span>${i < NUT_EQ.length - 1 ? html`<span class="op" aria-hidden="true">+</span>` : ""}`)}
+    <span class="op eq" aria-hidden="true">=</span><span class="t res">Evolução</span>
+  </div>`;
+}
+__name(nutEquation, "nutEquation");
+function nutritionSection(ctx, from) {
+  const feats = nutFeatures(ctx);
+  return html`<section class="section nut-section" aria-labelledby="nut-t">
+  <div class="wrap">
+    <div class="nut-grid">
+      <div>
+        <p class="kicker kicker-accent">FitGroupStudio Nutrition</p>
+        <h2 class="display-sm" id="nut-t">${B(ctx, "nutrition_title") || "A tua evolu\xE7\xE3o n\xE3o termina no treino."}</h2>
+        <p class="lead">${B(ctx, "nutrition_intro")}</p>
+        ${nutAccess(ctx)}
+        <p class="nut-more"><a class="link-arrow on-dark-link" href="/nutricao">Conhecer a FitGroupStudio Nutrition ${icon("arrow")}</a></p>
+      </div>
+      <div class="nut-side">
+        ${nutEquation()}
+        <ul class="nut-feats">${feats.slice(0, from === "home" ? 6 : 99).map((f) => html`<li>${icon("check")}<span>${f.t}</span></li>`)}</ul>
+      </div>
     </div>
-    <p class="small">O acompanhamento nutricional apoia os teus objetivos, mas os resultados dependem de cada pessoa.</p>
   </div>
-  <div>
-    ${feats.length ? html`<ul class="nut-list nut-list-light">${feats.map((f, i) => html`<li><span class="n">${String(i + 1).padStart(2, "0")}</span>${f}</li>`)}</ul>` : ""}
-    ${shots.length ? html`<div class="phone-shots">${shots.map((id) => photo(id, "Captura de ecr\xE3 da aplica\xE7\xE3o FitGroupStudio Nutrition", "shot"))}</div>` : ""}
+</section>`;
+}
+__name(nutritionSection, "nutritionSection");
+async function nutrition(ctx) {
+  const feats = nutFeatures(ctx);
+  const msg = "Ol\xE1! Gostava de saber mais sobre a FitGroupStudio Nutrition.";
+  const FEAT_ICONS = ["target", "chart", "calendar", "pulse", "grid", "clock", "heart", "leaf"];
+  const body = html`
+<section class="nut-hero">
+  <div class="wrap nut-hero-grid">
+    <div>
+      <p class="kicker kicker-accent">Nutrição · FitGroupStudio Nutrition</p>
+      <h1 class="display">${B(ctx, "nutrition_title") || "A tua evolu\xE7\xE3o n\xE3o termina no treino."}</h1>
+      <p class="lead">${B(ctx, "nutrition_intro")}</p>
+      ${nutAccess(ctx)}
+    </div>
+    <div class="nut-hero-side">${nutEquation()}</div>
   </div>
-</div></section>
-${finalCta(ctx, "/acompanhamento-alimentar", msg)}`;
-  return layout(ctx, { title: "Nutri\xE7\xE3o \u2014 FitGroupStudio Nutrition", description: "FitGroupStudio Nutrition: acompanhamento nutricional personalizado, integrado com o teu treino no FitGroupStudio, em Rio Maior.", path: "/acompanhamento-alimentar", body, waMsg: msg });
+</section>
+
+<section class="section" aria-labelledby="conceito-t">
+  <div class="wrap nut-concept">
+    <div><p class="kicker">O conceito</p><h2 class="h-xl" id="conceito-t">Treino e alimentação a trabalhar em conjunto.</h2></div>
+    <div class="nut-copy">${md(B(ctx, "nutrition_body"))}</div>
+  </div>
+</section>
+
+<section class="section section-paper" aria-labelledby="importancia-t">
+  <div class="wrap nut-concept">
+    <div><p class="kicker">Porque importa</p><h2 class="h-xl" id="importancia-t">A alimentação faz parte da tua evolução.</h2></div>
+    <div class="nut-copy">${md(B(ctx, "nutrition_why"))}</div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="func-t">
+  <div class="wrap">
+    ${sectionHead("A plataforma", "O que encontras na FitGroupStudio Nutrition.", "Funcionalidades dispon\xEDveis hoje na plataforma dos s\xF3cios.")}
+    <ul class="feat-grid">${feats.map((f, i) => html`<li>${icon(FEAT_ICONS[i] || "check", "ic ic-lg")}<h3>${f.t}</h3>${f.d ? html`<p>${f.d}</p>` : ""}</li>`)}</ul>
+  </div>
+</section>
+
+<section class="section section-dark" aria-labelledby="como-t">
+  <div class="wrap nut-how">
+    <div>
+      <p class="kicker kicker-accent">Exclusivo para sócios</p>
+      <h2 class="h-xl" id="como-t">Incluído na tua inscrição.</h2>
+      <p class="intro">${B(ctx, "nutrition_exclusive")}</p>
+      ${nutAccess(ctx)}
+    </div>
+    <ol class="steps steps-dark">${lines(B(ctx, "nutrition_access")).map((l) => {
+    const [t, d] = l.split("|");
+    return html`<li><strong>${t}</strong>${d ? html`<span>${d}</span>` : ""}</li>`;
+  })}</ol>
+  </div>
+</section>
+
+<section class="section section-tight" aria-label="Informação importante">
+  <div class="wrap narrow">
+    <p class="badge-note">${B(ctx, "nutrition_disclaimer")}</p>
+    <div class="cta-row">
+      <a class="btn btn-wa" href="${wa(ctx, msg)}"${ext}>${waIcon()} Ainda não és sócio? Fala connosco</a>
+      <a class="btn btn-ghost-dark" href="/planos">Ver planos</a>
+    </div>
+  </div>
+</section>
+${finalCta(ctx, "/nutricao", msg)}`;
+  return layout(ctx, {
+    title: "Nutri\xE7\xE3o e plano alimentar personalizado",
+    description: "FitGroupStudio Nutrition: plano alimentar personalizado e acompanhamento alimentar digital, integrado com o teu treino. Exclusivo para s\xF3cios do FitGroupStudio em Rio Maior.",
+    path: "/nutricao",
+    body,
+    waMsg: msg,
+    ogImage: `${ctx.base}/og-nutricao.png`,
+    jsonLd: [{
+      "@context": "https://schema.org",
+      "@type": "Service",
+      name: "FitGroupStudio Nutrition",
+      serviceType: "Acompanhamento alimentar",
+      provider: { "@id": `${ctx.base}/#estudio` },
+      areaServed: { "@type": "City", name: "Rio Maior" },
+      url: `${ctx.base}/nutricao`,
+      description: "Plataforma digital de acompanhamento alimentar, exclusiva para s\xF3cios do FitGroupStudio."
+    }]
+  });
 }
 __name(nutrition, "nutrition");
 async function plans(ctx) {
@@ -3467,6 +3560,10 @@ ${pc ? html`<section class="section section-tight campaign-inline"><div class="w
 <section class="section section-tight"><div class="wrap">
   <div class="plan-grid">${plans2.map((p) => planCard(p, ctx))}</div>
 </div></section>
+${nutUrl(ctx) ? html`<section class="section section-tight"><div class="wrap"><div class="nut-band">
+  <div><p class="kicker kicker-accent">Incluído na tua inscrição</p><h2 class="h-lg">FitGroupStudio Nutrition</h2><p>Todos os sócios com a inscrição ativa têm acesso à plataforma de acompanhamento alimentar: plano alimentar personalizado, diário e evolução.</p></div>
+  <div class="nut-band-cta"><a class="btn btn-light" href="/nutricao">Conhecer a plataforma ${icon("arrow")}</a></div>
+</div></div></section>` : ""}
 <section class="section section-paper"><div class="wrap grid-2">
   <div><h2 class="h-lg">Condições de todos os planos</h2><ul class="checks"><li>Sem fidelização</li><li>Avaliação física inicial incluída</li><li>Reavaliações incluídas</li><li>Acesso às aulas de acordo com o plano contratado</li></ul></div>
   <div><h2 class="h-lg">Períodos de cada plano</h2><dl class="plan-periods">${plans2.map((p) => html`<dt>${p.name}</dt><dd>${p.hours_included}</dd>`)}</dl></div>
@@ -3538,7 +3635,7 @@ async function sitemap(ctx) {
     "/aulas-de-grupo",
     "/horarios",
     "/treino-personalizado",
-    "/acompanhamento-alimentar",
+    "/nutricao",
     "/planos",
     "/sobre-nos",
     "/contactos",
@@ -3608,8 +3705,10 @@ async function publicRoutes(ctx) {
       return page(await schedule(ctx), cache);
     case "/treino-personalizado":
       return page(await personal(ctx), cache);
-    case "/acompanhamento-alimentar":
+    case "/nutricao":
       return page(await nutrition(ctx), cache);
+    case "/acompanhamento-alimentar":
+      return redirect("/nutricao", 301);
     case "/planos":
       return page(await plans(ctx), cache);
     case "/sobre-nos":
@@ -3640,7 +3739,6 @@ async function publicRoutes(ctx) {
   const OLD_SLUGS = { "booty-abs": "gluteo-abs", "core-arms": "abs-bracos", "full-booty": "gluteo", "upper-crush": "bracos" };
   const mm = path.match(/^\/aulas-de-grupo\/([a-z0-9-]{1,60})$/);
   if (mm && OLD_SLUGS[mm[1]]) return redirect(`/aulas-de-grupo/${OLD_SLUGS[mm[1]]}`, 301);
-  if (path === "/nutricao") return redirect("/acompanhamento-alimentar", 301);
   if (mm) {
     const r = await classDetail(ctx, mm[1]);
     return r ? page(r, cache) : null;
@@ -3659,7 +3757,7 @@ var index_default = {
   async fetch(req, env, exec) {
     const url = new URL(req.url);
     const local = ["localhost", "127.0.0.1"].includes(url.hostname);
-    if (env.ASSETS && /^\/(css|js|fonts|img)\/|^\/(favicon\.svg|favicon\.ico|favicon\.png|apple-touch-icon\.png|icon-512\.png|og-default\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
+    if (env.ASSETS && /^\/(css|js|fonts|img)\/|^\/(favicon\.svg|favicon\.ico|favicon\.png|apple-touch-icon\.png|icon-512\.png|og-default\.png|og-nutricao\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
     if (!local && (req.method === "GET" || req.method === "HEAD")) {
       if (url.protocol === "http:" || url.hostname.startsWith("www.")) {
         return Response.redirect(`https://${url.hostname.replace(/^www\./, "")}${url.pathname}${url.search}`, 301);

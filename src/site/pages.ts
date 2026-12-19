@@ -254,17 +254,7 @@ ${pc ? campaignSection(plans, pc, "/") : ""}
   </div>
 </section>
 
-<section class="section section-char" aria-labelledby="nut-t">
-  <div class="wrap nut">
-    <div>
-      <p class="kicker kicker-accent">FitGroupStudio Nutrition</p>
-      <h2 class="h-xl" id="nut-t">O teu progresso também se constrói fora do estúdio.</h2>
-      <p class="intro">${B(ctx, "nutrition_intro")}</p>
-      <a class="btn btn-accent btn-lg" href="/acompanhamento-alimentar">Conhecer FitGroupStudio Nutrition</a>
-    </div>
-    <ul class="nut-list">${lines(B(ctx, "nutrition_features")).map((f, i) => html`<li><span class="n">${String(i + 1).padStart(2, "0")}</span>${f}</li>`)}</ul>
-  </div>
-</section>
+${nutritionSection(ctx, "home")}
 
 <section class="section" aria-labelledby="com-t">
   <div class="wrap">
@@ -439,34 +429,115 @@ ${finalCta(ctx, "/treino-personalizado", "Olá! Gostava de saber mais sobre o tr
   return layout(ctx, { title: "Treino personalizado", description: "PT Individual, PT Duo e Small Group Training em Rio Maior: avaliação física, planeamento de treino e acompanhamento próximo.", path: "/treino-personalizado", body, waMsg: "Olá! Gostava de saber mais sobre o treino personalizado do FitGroupStudio." });
 }
 
-// ---------------- Nutrição ----------------
-export async function nutrition(ctx: Ctx) {
-  const shots = lines(B(ctx, "nutrition_screens"));
-  const feats = lines(B(ctx, "nutrition_features"));
-  const appUrl = ctx.site.settings.nutrition_app_url;
-  const msg = "Olá! Gostava de saber mais sobre a FitGroupStudio Nutrition.";
-  const body = html`${pageHead("Nutrição", "O teu progresso também se constrói fora do estúdio.", B(ctx, "nutrition_intro"))}
-<section class="section section-tight"><div class="wrap nut-page">
-  <div>
-    <h2 class="h-lg">FitGroupStudio Nutrition</h2>
-    ${md(B(ctx, "nutrition_body"))}
-    <h2 class="h-lg">Como aceder</h2>
-    ${md(B(ctx, "nutrition_access"))}
-    ${B(ctx, "nutrition_exclusive") ? html`<p class="badge-note">${B(ctx, "nutrition_exclusive")}</p>` : ""}
-    <div class="cta-row">
-      <a class="btn btn-wa" href="${wa(ctx, msg)}"${ext}>${waIcon()} Falar sobre nutrição</a>
-      <a class="btn btn-ghost-dark" href="/interesse?servico=acompanhamento-alimentar">Pedir contacto</a>
-      ${appUrl ? html`<a class="btn btn-dark" href="${appUrl}"${ext}>Abrir a aplicação</a>` : ""}
+// ---------------- Nutrição (FitGroupStudio Nutrition) ----------------
+// Funcionalidades confirmadas na própria plataforma (página de privacidade da app, versão 1.2 de 17/12/2026).
+const nutUrl = (ctx: Ctx) => ctx.site.settings.nutrition_app_url || "";
+function nutFeatures(ctx: Ctx) {
+  return lines(B(ctx, "nutrition_features")).map((l) => { const [t, d] = l.split("|"); return { t: t.trim(), d: (d || "").trim() }; });
+}
+function nutAccess(ctx: Ctx, cls = "") {
+  const url = nutUrl(ctx);
+  if (!url) return "";
+  return html`<div class="nut-access ${cls}">
+    <a class="btn btn-accent btn-lg" href="${url}"${ext}>Aceder à minha plataforma ${icon("arrow")}</a>
+    <p class="nut-excl">${icon("unlock")} Serviço exclusivo para sócios FitGroupStudio.</p>
+  </div>`;
+}
+const NUT_EQ = ["Treino", "Alimentação", "Acompanhamento"];
+function nutEquation() {
+  return html`<div class="nut-eq" aria-label="Treino mais alimentação mais acompanhamento é igual a evolução">
+    ${NUT_EQ.map((w, i) => html`<span class="t">${w}</span>${i < NUT_EQ.length - 1 ? html`<span class="op" aria-hidden="true">+</span>` : ""}`)}
+    <span class="op eq" aria-hidden="true">=</span><span class="t res">Evolução</span>
+  </div>`;
+}
+function nutritionSection(ctx: Ctx, from: string) {
+  const feats = nutFeatures(ctx);
+  return html`<section class="section nut-section" aria-labelledby="nut-t">
+  <div class="wrap">
+    <div class="nut-grid">
+      <div>
+        <p class="kicker kicker-accent">FitGroupStudio Nutrition</p>
+        <h2 class="display-sm" id="nut-t">${B(ctx, "nutrition_title") || "A tua evolução não termina no treino."}</h2>
+        <p class="lead">${B(ctx, "nutrition_intro")}</p>
+        ${nutAccess(ctx)}
+        <p class="nut-more"><a class="link-arrow on-dark-link" href="/nutricao">Conhecer a FitGroupStudio Nutrition ${icon("arrow")}</a></p>
+      </div>
+      <div class="nut-side">
+        ${nutEquation()}
+        <ul class="nut-feats">${feats.slice(0, from === "home" ? 6 : 99).map((f) => html`<li>${icon("check")}<span>${f.t}</span></li>`)}</ul>
+      </div>
     </div>
-    <p class="small">O acompanhamento nutricional apoia os teus objetivos, mas os resultados dependem de cada pessoa.</p>
   </div>
-  <div>
-    ${feats.length ? html`<ul class="nut-list nut-list-light">${feats.map((f, i) => html`<li><span class="n">${String(i + 1).padStart(2, "0")}</span>${f}</li>`)}</ul>` : ""}
-    ${shots.length ? html`<div class="phone-shots">${shots.map((id) => photo(id, "Captura de ecrã da aplicação FitGroupStudio Nutrition", "shot"))}</div>` : ""}
+</section>`;
+}
+
+export async function nutrition(ctx: Ctx) {
+  const feats = nutFeatures(ctx);
+  const msg = "Olá! Gostava de saber mais sobre a FitGroupStudio Nutrition.";
+  const FEAT_ICONS = ["target", "chart", "calendar", "pulse", "grid", "clock", "heart", "leaf"];
+  const body = html`
+<section class="nut-hero">
+  <div class="wrap nut-hero-grid">
+    <div>
+      <p class="kicker kicker-accent">Nutrição · FitGroupStudio Nutrition</p>
+      <h1 class="display">${B(ctx, "nutrition_title") || "A tua evolução não termina no treino."}</h1>
+      <p class="lead">${B(ctx, "nutrition_intro")}</p>
+      ${nutAccess(ctx)}
+    </div>
+    <div class="nut-hero-side">${nutEquation()}</div>
   </div>
-</div></section>
-${finalCta(ctx, "/acompanhamento-alimentar", msg)}`;
-  return layout(ctx, { title: "Nutrição — FitGroupStudio Nutrition", description: "FitGroupStudio Nutrition: acompanhamento nutricional personalizado, integrado com o teu treino no FitGroupStudio, em Rio Maior.", path: "/acompanhamento-alimentar", body, waMsg: msg });
+</section>
+
+<section class="section" aria-labelledby="conceito-t">
+  <div class="wrap nut-concept">
+    <div><p class="kicker">O conceito</p><h2 class="h-xl" id="conceito-t">Treino e alimentação a trabalhar em conjunto.</h2></div>
+    <div class="nut-copy">${md(B(ctx, "nutrition_body"))}</div>
+  </div>
+</section>
+
+<section class="section section-paper" aria-labelledby="importancia-t">
+  <div class="wrap nut-concept">
+    <div><p class="kicker">Porque importa</p><h2 class="h-xl" id="importancia-t">A alimentação faz parte da tua evolução.</h2></div>
+    <div class="nut-copy">${md(B(ctx, "nutrition_why"))}</div>
+  </div>
+</section>
+
+<section class="section" aria-labelledby="func-t">
+  <div class="wrap">
+    ${sectionHead("A plataforma", "O que encontras na FitGroupStudio Nutrition.", "Funcionalidades disponíveis hoje na plataforma dos sócios.")}
+    <ul class="feat-grid">${feats.map((f, i) => html`<li>${icon(FEAT_ICONS[i] || "check", "ic ic-lg")}<h3>${f.t}</h3>${f.d ? html`<p>${f.d}</p>` : ""}</li>`)}</ul>
+  </div>
+</section>
+
+<section class="section section-dark" aria-labelledby="como-t">
+  <div class="wrap nut-how">
+    <div>
+      <p class="kicker kicker-accent">Exclusivo para sócios</p>
+      <h2 class="h-xl" id="como-t">Incluído na tua inscrição.</h2>
+      <p class="intro">${B(ctx, "nutrition_exclusive")}</p>
+      ${nutAccess(ctx)}
+    </div>
+    <ol class="steps steps-dark">${lines(B(ctx, "nutrition_access")).map((l) => { const [t, d] = l.split("|"); return html`<li><strong>${t}</strong>${d ? html`<span>${d}</span>` : ""}</li>`; })}</ol>
+  </div>
+</section>
+
+<section class="section section-tight" aria-label="Informação importante">
+  <div class="wrap narrow">
+    <p class="badge-note">${B(ctx, "nutrition_disclaimer")}</p>
+    <div class="cta-row">
+      <a class="btn btn-wa" href="${wa(ctx, msg)}"${ext}>${waIcon()} Ainda não és sócio? Fala connosco</a>
+      <a class="btn btn-ghost-dark" href="/planos">Ver planos</a>
+    </div>
+  </div>
+</section>
+${finalCta(ctx, "/nutricao", msg)}`;
+  return layout(ctx, {
+    title: "Nutrição e plano alimentar personalizado",
+    description: "FitGroupStudio Nutrition: plano alimentar personalizado e acompanhamento alimentar digital, integrado com o teu treino. Exclusivo para sócios do FitGroupStudio em Rio Maior.",
+    path: "/nutricao", body, waMsg: msg, ogImage: `${ctx.base}/og-nutricao.png`,
+    jsonLd: [{ "@context": "https://schema.org", "@type": "Service", name: "FitGroupStudio Nutrition", serviceType: "Acompanhamento alimentar", provider: { "@id": `${ctx.base}/#estudio` }, areaServed: { "@type": "City", name: "Rio Maior" }, url: `${ctx.base}/nutricao`,
+      description: "Plataforma digital de acompanhamento alimentar, exclusiva para sócios do FitGroupStudio." }],
+  });
 }
 
 // ---------------- Planos ----------------
@@ -487,6 +558,10 @@ ${pc ? html`<section class="section section-tight campaign-inline"><div class="w
 <section class="section section-tight"><div class="wrap">
   <div class="plan-grid">${plans.map((p) => planCard(p, ctx))}</div>
 </div></section>
+${nutUrl(ctx) ? html`<section class="section section-tight"><div class="wrap"><div class="nut-band">
+  <div><p class="kicker kicker-accent">Incluído na tua inscrição</p><h2 class="h-lg">FitGroupStudio Nutrition</h2><p>Todos os sócios com a inscrição ativa têm acesso à plataforma de acompanhamento alimentar: plano alimentar personalizado, diário e evolução.</p></div>
+  <div class="nut-band-cta"><a class="btn btn-light" href="/nutricao">Conhecer a plataforma ${icon("arrow")}</a></div>
+</div></div></section>` : ""}
 <section class="section section-paper"><div class="wrap grid-2">
   <div><h2 class="h-lg">Condições de todos os planos</h2><ul class="checks"><li>Sem fidelização</li><li>Avaliação física inicial incluída</li><li>Reavaliações incluídas</li><li>Acesso às aulas de acordo com o plano contratado</li></ul></div>
   <div><h2 class="h-lg">Períodos de cada plano</h2><dl class="plan-periods">${plans.map((p: any) => html`<dt>${p.name}</dt><dd>${p.hours_included}</dd>`)}</dl></div>
