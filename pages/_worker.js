@@ -3658,17 +3658,24 @@ __name(runDaily, "runDaily");
 var index_default = {
   async fetch(req, env, exec) {
     const url = new URL(req.url);
-    const base = baseUrl(env, url);
+    const local = ["localhost", "127.0.0.1"].includes(url.hostname);
     if (env.ASSETS && /^\/(css|js|fonts|img)\/|^\/(favicon\.svg|favicon\.ico|favicon\.png|apple-touch-icon\.png|icon-512\.png|og-default\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
-    if (env.PUBLIC_BASE_URL && url.origin !== base && !["localhost", "127.0.0.1"].includes(url.hostname) && req.method === "GET" && !url.pathname.startsWith("/admin")) {
-      return Response.redirect(base + url.pathname + url.search, 301);
+    if (!local && (req.method === "GET" || req.method === "HEAD")) {
+      if (url.protocol === "http:" || url.hostname.startsWith("www.")) {
+        return Response.redirect(`https://${url.hostname.replace(/^www\./, "")}${url.pathname}${url.search}`, 301);
+      }
     }
     try {
-      if (url.pathname === "/robots.txt") return robots(base);
       if (url.pathname === "/api/hit" && req.method === "POST") return hit(req, env, url);
       if (url.pathname.startsWith("/media/")) return serveMedia(env, url.pathname.slice(7), req);
-      if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(req, env, url, base);
+      if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(req, env, url, baseUrl(env, url));
       const site = await loadSite(env);
+      const official = /^https:\/\/[a-z0-9.-]+$/i.test(site.settings.site_url || "") ? site.settings.site_url : "";
+      const base = (official || env.PUBLIC_BASE_URL || url.origin).replace(/\/$/, "");
+      if (site.settings.redirect_to_official === "1" && official && url.origin !== official && !local && req.method === "GET") {
+        return Response.redirect(official + url.pathname + url.search, 301);
+      }
+      if (url.pathname === "/robots.txt") return robots(base);
       const today = lisbonParts().day;
       if (site.settings.last_daily_run !== today) exec.waitUntil(runDaily(env, base, today));
       const ctx = { env, req, url, site, base };

@@ -195,10 +195,9 @@ Não é preciso reconstruir nada: adicionar o domínio na Cloudflare, ligá-lo a
 - Todos os serviços usados param ao atingir o limite gratuito, em vez de cobrar.
 - Não há inteligência artificial em nenhuma funcionalidade do site.
 
-## Redesign 2027 (dezembro de 2026)
+## Domínio próprio (fitgroupstudio.pt)
 
-- **Preços dos planos — fonte única.** Cada plano tem `price_cents` (preço atual) e, opcionalmente, `next_price_cents` + `next_price_from` (data, hora de Lisboa). Todo o site (cartões, comparação, barra promocional, contador, campanha de janeiro) é calculado em `src/lib/pricing.ts` a partir destes campos. A partir das 00:00 de `next_price_from` o site mostra só o novo preço e a campanha desaparece; a tarefa diária passa o próximo preço para `price_cents`. Para desligar a campanha sem mexer nos preços: definição `price_campaign = 0`.
-- **Treino personalizado:** sem preços em nenhuma área do site; cada serviço tem a sua mensagem de WhatsApp (`services.whatsapp_message`).
-- **Horário oficial de janeiro de 2027:** 75 aulas por semana; modalidades com categoria (`class_types.category`: cardio, forca, gluteos, funcional, mobilidade) para cores e filtros. Ride e Yoga ficaram arquivadas (não estão no horário). Ligações antigas (`booty-abs`, `core-arms`, `full-booty`, `upper-crush`) redirecionam para os novos nomes.
-- **Aula experimental:** novo campo «dia preferencial» (`leads.preferred_day`, `booking_requests.preferred_day`); o mesmo contacto não cria dois pedidos em 30 minutos.
-- **Custos:** continua tudo nos planos gratuitos da Cloudflare (0 €).
+- O domínio oficial vem da definição `site_url` na base de dados (ex.: `https://fitgroupstudio.pt`). Enquanto não estiver definida usa-se `PUBLIC_BASE_URL` (pages.dev). Mudar o domínio oficial não precisa de novo deploy.
+- `www.` e `http://` redirecionam sempre (301) para `https://` sem `www`, no próprio site — sem regras pagas nem adicionais na Cloudflare.
+- fitgroupstudio.pages.dev continua a funcionar; as etiquetas canónicas, o sitemap e o Open Graph apontam para o domínio oficial. Para redirecionar também o pages.dev para o domínio oficial: definição `redirect_to_official = 1` (o painel /admin nunca é redirecionado).
+- As chaves de acesso (passkeys) do painel estão ligadas ao endereço onde foram criadas: depois da mudança, criar uma chave nova no domínio oficial.
