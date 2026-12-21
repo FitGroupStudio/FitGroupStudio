@@ -120,7 +120,9 @@ export default {
       // Os outros endereços (ex.: fitgroupstudio.pages.dev) continuam a funcionar e apontam o canónico para o oficial.
       const official = /^https:\/\/[a-z0-9.-]+$/i.test(site.settings.site_url || "") ? site.settings.site_url : "";
       const base = (official || env.PUBLIC_BASE_URL || url.origin).replace(/\/$/, "");
-      if (site.settings.redirect_to_official === "1" && official && url.origin !== official && !local && req.method === "GET") {
+      // Só o endereço principal do Pages (fitgroupstudio.pages.dev) é redirecionado; as pré-visualizações (xxx.fitgroupstudio.pages.dev) continuam acessíveis para testes.
+      const mainPagesHost = url.hostname.endsWith(".pages.dev") && url.hostname.split(".").length === 3;
+      if (site.settings.redirect_to_official === "1" && official && url.origin !== official && mainPagesHost && !local && req.method === "GET") {
         return Response.redirect(official + url.pathname + url.search, 301);
       }
       if (url.pathname === "/robots.txt") return robots(base);
