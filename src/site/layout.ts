@@ -129,7 +129,7 @@ ${s.google_site_verification ? html`<meta name="google-site-verification" conten
 <meta name="theme-color" content="#0b0b0b">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=5">
+<link rel="stylesheet" href="/css/site.css?v=6">
 <style>:root{--accent:${raw(brand)}}</style>
 <script type="application/ld+json">${raw(JSON.stringify(ld).replace(/</g, "\\u003c"))}</script>
 </head>
