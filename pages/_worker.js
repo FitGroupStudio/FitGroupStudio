@@ -1383,6 +1383,7 @@ async function funnelPage(ctx) {
     ["click_whatsapp", "Cliques no WhatsApp"],
     ["click_phone", "Cliques para telefonar"],
     ["click_email", "Cliques no email"],
+    ["play_video", "V\xEDdeos das aulas vistos"],
     ["click_membership", "Cliques em planos / ades\xE3o"],
     ["click_schedule", "Cliques nos hor\xE1rios"],
     ["click_personal_training", "Cliques no treino personalizado"],
@@ -2333,9 +2334,17 @@ async function serveMedia(env, id, req) {
       a = await env.ASSETS.fetch(new Request(new URL(`/img/${id}-640.webp`, req.url)));
       if (!a.ok) a = null;
     }
+    let type = "image/webp";
+    if (!a && /image\/avif/.test(req.headers.get("Accept") || "")) {
+      const v = await env.ASSETS.fetch(new Request(new URL(`/img/${id}.avif`, req.url)));
+      if (v.ok && (v.headers.get("Content-Type") || "").includes("avif")) {
+        a = v;
+        type = "image/avif";
+      }
+    }
     if (!a) a = await env.ASSETS.fetch(new Request(new URL(`/img/${id}.webp`, req.url)));
     if (!a.ok) return new Response("Not found", { status: 404 });
-    return new Response(a.body, { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
+    return new Response(a.body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=31536000, immutable", "Vary": "Accept", "X-Content-Type-Options": "nosniff" } });
   }
   return new Response(new Uint8Array(r.bytes), {
     headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" }
@@ -2505,6 +2514,44 @@ ${base}/admin/leads?status=novo`, disable_web_page_preview: true })
 }
 __name(notifyAdmin, "notifyAdmin");
 
+// src/site/media.ts
+var CLASS_VIDEOS = {
+  bike: { label: "Bike" },
+  "treino-funcional": { label: "Treino Funcional" },
+  hibrido: { label: "H\xEDbrido" },
+  step: { label: "Step" },
+  zumba: { label: "Zumba" },
+  trx: { label: "TRX" },
+  hiit: { label: "HIIT" },
+  gap: { label: "GAP" },
+  burn: { label: "Burn" },
+  "gluteo-abs": { label: "Gl\xFAteo & ABS" },
+  "abs-bracos": { label: "ABS & Bra\xE7os" }
+};
+var VIDEO_V = "2";
+var videoSrc = /* @__PURE__ */ __name((slug) => `/video/${slug}.mp4?v=${VIDEO_V}`, "videoSrc");
+var posterSrc = /* @__PURE__ */ __name((slug) => `/video/${slug}-poster.webp?v=${VIDEO_V}`, "posterSrc");
+var MONTAGE = { src: `/video/montagem.mp4?v=${VIDEO_V}`, poster: `/video/montagem-poster.webp?v=${VIDEO_V}` };
+function playButton(slug, cls = "play-btn") {
+  const v = CLASS_VIDEOS[slug];
+  if (!v) return "";
+  return html`<button type="button" class="${cls}" data-video="${videoSrc(slug)}" data-poster="${posterSrc(slug)}" data-title="Aula de ${v.label}" aria-label="Ver vídeo da aula de ${v.label}">${icon("play")}<span>Ver vídeo</span></button>`;
+}
+__name(playButton, "playButton");
+function videoStrip(slugs) {
+  return html`<ul class="video-strip" aria-label="Vídeos das aulas">${slugs.filter((s) => CLASS_VIDEOS[s]).map((s) => html`<li>
+    <button type="button" class="video-tile" data-video="${videoSrc(s)}" data-poster="${posterSrc(s)}" data-title="Aula de ${CLASS_VIDEOS[s].label}" aria-label="Ver vídeo da aula de ${CLASS_VIDEOS[s].label}">
+      <img src="${posterSrc(s)}" alt="" width="480" height="853" loading="lazy" decoding="async"><span class="vt-play">${icon("play")}</span><span class="vt-label">${CLASS_VIDEOS[s].label}</span>
+    </button></li>`)}</ul>`;
+}
+__name(videoStrip, "videoStrip");
+var videoDialog = /* @__PURE__ */ __name(() => html`<dialog class="video-dlg" id="video-dlg" aria-labelledby="video-dlg-t">
+  <div class="video-dlg-box"><div class="video-dlg-head"><h2 id="video-dlg-t" class="video-dlg-title">Vídeo</h2>
+  <button type="button" class="video-dlg-close" data-close aria-label="Fechar vídeo">${icon("x")}</button></div>
+  <video controls playsinline preload="none" width="720" height="1280"></video>
+  <p class="video-dlg-note">Excerto real de uma aula no estúdio. Sem som.</p></div>
+</dialog>`, "videoDialog");
+
 // src/lib/pricing.ts
 var MONTHS = ["janeiro", "fevereiro", "mar\xE7o", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 function longDate(day) {
@@ -2562,6 +2609,9 @@ var ICONS = {
   mail: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/>',
   leaf: '<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15"/><path d="M5 19l7-7"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
+  play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+  pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
   heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"/>'
 };
 var icon = /* @__PURE__ */ __name((name, cls = "ic") => raw(`<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[name] || ""}</svg>`), "icon");
@@ -2622,7 +2672,7 @@ function layout(ctx, o) {
   const current = /* @__PURE__ */ __name((href) => o.path === href || href !== "/" && o.path.startsWith(href + "/") ? raw(' aria-current="page"') : "", "current");
   const pc = priceCampaign(ctx.site.plans, s);
   const promo = pc ? html`<aside class="promo-bar" aria-label="Aviso sobre preços"><p><span class="dot" aria-hidden="true"></span>Os preços mudam a ${pc.changeLabel}. Inscreve-te até ${pc.lastDayLabel} e garante o valor atual. <a href="/planos#comparacao">Ver planos</a></p></aside>` : camp ? html`<aside class="promo-bar" aria-label="Campanha"><p><span class="dot" aria-hidden="true"></span>${camp.banner_text} <a href="/planos?utm_campaign=${encodeURIComponent(camp.code)}">Saber mais</a></p></aside>` : "";
-  return html(_a2 || (_a2 = __template(['<!doctype html>\n<html lang="pt-PT">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>', '</title>\n<meta name="description" content="', '">\n<link rel="canonical" href="', '">\n', "\n", '\n<meta property="og:type" content="website">\n<meta property="og:locale" content="pt_PT">\n<meta property="og:site_name" content="', '">\n<meta property="og:title" content="', '">\n<meta property="og:description" content="', '">\n<meta property="og:url" content="', '">\n<meta property="og:image" content="', '">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="theme-color" content="#0b0b0b">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">\n<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="stylesheet" href="/css/site.css?v=6">\n<style>:root{--accent:', '}</style>\n<script type="application/ld+json">', '<\/script>\n</head>\n<body class="', "", '">\n<a class="skip" href="#conteudo">Saltar para o conte\xFAdo</a>\n', '\n<header class="site-header">\n  <div class="wrap header-row">\n    <a href="/" class="brand" aria-label="', ' \u2014 p\xE1gina inicial">', '</a>\n    <nav class="main-nav" aria-label="Principal">\n      <details class="nav-toggle">\n        <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>\n        <ul>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-accent btn-block" href="/aula-experimental">Marcar aula experimental</a></li>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-ghost btn-block" href="', '" rel="noopener" target="_blank">', " Falar no WhatsApp</a></li>\n        </ul>\n      </details>\n    </nav>\n    ", '\n    <a class="btn btn-accent header-cta" href="/aula-experimental"><span class="long">Marcar aula experimental</span><span class="short">Aula experimental</span></a>\n  </div>\n</header>\n<main id="conteudo">\n', '\n</main>\n<footer class="site-footer">\n  <div class="wrap footer-grid">\n    <div class="footer-col-brand">\n      <p class="footer-brand">', '</p>\n      <p class="footer-tag">Treina acompanhado. Evolui ao teu ritmo.</p>\n      <p class="footer-about">Est\xFAdio de aulas de grupo, treino personalizado e acompanhamento nutricional no Pavilh\xE3o Multiusos de Rio Maior. N\xE3o \xE9 um gin\xE1sio tradicional: aqui ningu\xE9m treina sozinho.</p>\n      <p class="footer-social">\n        ', "\n        ", "\n        ", '\n      </p>\n    </div>\n    <div>\n      <h2 class="footer-h">Explorar</h2>\n      <ul class="footer-links">', '<li><a href="/perguntas-frequentes">Perguntas frequentes</a></li></ul>\n    </div>\n    <div>\n      <h2 class="footer-h">Contactos</h2>\n      <ul class="footer-links">\n        ', "\n        ", "\n        ", '\n        <li><a href="', '" rel="noopener" target="_blank">WhatsApp</a></li>\n      </ul>\n      <h2 class="footer-h">Onde estamos</h2>\n      <address>', "<br>", " ", '</address>\n      <p><a href="/contactos#mapa">Ver no mapa</a></p>\n    </div>\n    <div>\n      <h2 class="footer-h">Hor\xE1rio</h2>\n      ', '\n      <h2 class="footer-h">S\xF3cios</h2>\n      <ul class="footer-links">\n        ', "\n        <li>", '</li>\n      </ul>\n      <a class="btn btn-accent" href="/aula-experimental">Marcar aula experimental</a>\n    </div>\n  </div>\n  <div class="wrap footer-legal">\n    <p>\xA9 ', " ", ' \xB7 Rio Maior</p>\n    <ul>\n      <li><a href="/privacidade">Privacidade</a></li>\n      <li><a href="/cookies">Cookies</a></li>\n      <li><a href="/tratamento-de-dados">Tratamento de dados</a></li>\n      <li><a href="/termos">Termos</a></li>\n      <li><a href="https://www.livroreclamacoes.pt" rel="noopener" target="_blank">Livro de Reclama\xE7\xF5es</a></li>\n    </ul>\n  </div>\n</footer>\n<aside aria-label="Contacto r\xE1pido"><a class="wa-float" href="', '" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">', '</a></aside>\n<script src="/js/site.js?v=5" defer><\/script>\n</body>\n</html>'])), title, desc, canonical, o.noindex ? raw('<meta name="robots" content="noindex">') : "", s.google_site_verification ? html`<meta name="google-site-verification" content="${s.google_site_verification}">` : "", s.studio_name, title, desc, canonical, og, raw(brand), raw(JSON.stringify(ld).replace(/</g, "\\u003c")), o.bodyClass || "", pc ? " has-promo" : "", promo, s.studio_name, logo(ctx), NAV2.map(([href, label]) => html`<li><a href="${href}"${current(href)}>${label}</a></li>`), s.nutrition_app_url ? html`<li class="nav-member"><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">Plataforma Nutrition · sócios ↗</a></li>` : "", wa2, waIcon(), s.nutrition_app_url ? html`<a class="header-member" href="${s.nutrition_app_url}" rel="noopener" target="_blank">Área de sócios</a>` : "", o.body, logo(ctx), s.instagram ? html`<a href="${s.instagram}" rel="noopener" target="_blank">Instagram</a>` : "", s.facebook ? html`<a href="${s.facebook}" rel="noopener" target="_blank">Facebook</a>` : "", s.youtube ? html`<a href="${s.youtube}" rel="noopener" target="_blank">YouTube</a>` : "", NAV2.slice(1).map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`), s.mobile ? html`<li><a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a></li>` : "", s.phone ? html`<li><a href="tel:+351${s.phone.replace(/\D/g, "")}">${s.phone}</a></li>` : "", s.email ? html`<li><a href="mailto:${s.email}">${s.email}</a></li>` : "", wa2, s.address_line, s.postal_code, s.city, openingHours(ctx), s.nutrition_app_url ? html`<li><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">FitGroupStudio Nutrition ↗</a></li>` : "", s.regybox_url ? html`<a href="${s.regybox_url}" rel="noopener" target="_blank">Reservar aulas na Regybox ↗</a>` : html`<span>Reservas de aulas na app Regybox</span>`, (/* @__PURE__ */ new Date()).getFullYear(), s.studio_name, wa2, waIcon());
+  return html(_a2 || (_a2 = __template(['<!doctype html>\n<html lang="pt-PT">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>', '</title>\n<meta name="description" content="', '">\n<link rel="canonical" href="', '">\n', "\n", '\n<meta property="og:type" content="website">\n<meta property="og:locale" content="pt_PT">\n<meta property="og:site_name" content="', '">\n<meta property="og:title" content="', '">\n<meta property="og:description" content="', '">\n<meta property="og:url" content="', '">\n<meta property="og:image" content="', '">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="theme-color" content="#0b0b0b">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">\n<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="stylesheet" href="/css/site.css?v=7">\n<style>:root{--accent:', '}</style>\n<script type="application/ld+json">', '<\/script>\n</head>\n<body class="', "", '">\n<a class="skip" href="#conteudo">Saltar para o conte\xFAdo</a>\n', '\n<header class="site-header">\n  <div class="wrap header-row">\n    <a href="/" class="brand" aria-label="', ' \u2014 p\xE1gina inicial">', '</a>\n    <nav class="main-nav" aria-label="Principal">\n      <details class="nav-toggle">\n        <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>\n        <ul>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-accent btn-block" href="/aula-experimental">Marcar aula experimental</a></li>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-ghost btn-block" href="', '" rel="noopener" target="_blank">', " Falar no WhatsApp</a></li>\n        </ul>\n      </details>\n    </nav>\n    ", '\n    <a class="btn btn-accent header-cta" href="/aula-experimental"><span class="long">Marcar aula experimental</span><span class="short">Aula experimental</span></a>\n  </div>\n</header>\n<main id="conteudo">\n', '\n</main>\n<footer class="site-footer">\n  <div class="wrap footer-grid">\n    <div class="footer-col-brand">\n      <p class="footer-brand">', '</p>\n      <p class="footer-tag">Treina acompanhado. Evolui ao teu ritmo.</p>\n      <p class="footer-about">Est\xFAdio de aulas de grupo, treino personalizado e acompanhamento nutricional no Pavilh\xE3o Multiusos de Rio Maior. N\xE3o \xE9 um gin\xE1sio tradicional: aqui ningu\xE9m treina sozinho.</p>\n      <p class="footer-social">\n        ', "\n        ", "\n        ", '\n      </p>\n    </div>\n    <div>\n      <h2 class="footer-h">Explorar</h2>\n      <ul class="footer-links">', '<li><a href="/perguntas-frequentes">Perguntas frequentes</a></li></ul>\n    </div>\n    <div>\n      <h2 class="footer-h">Contactos</h2>\n      <ul class="footer-links">\n        ', "\n        ", "\n        ", '\n        <li><a href="', '" rel="noopener" target="_blank">WhatsApp</a></li>\n      </ul>\n      <h2 class="footer-h">Onde estamos</h2>\n      <address>', "<br>", " ", '</address>\n      <p><a href="/contactos#mapa">Ver no mapa</a></p>\n    </div>\n    <div>\n      <h2 class="footer-h">Hor\xE1rio</h2>\n      ', '\n      <h2 class="footer-h">S\xF3cios</h2>\n      <ul class="footer-links">\n        ', "\n        <li>", '</li>\n      </ul>\n      <a class="btn btn-accent" href="/aula-experimental">Marcar aula experimental</a>\n    </div>\n  </div>\n  <div class="wrap footer-legal">\n    <p>\xA9 ', " ", ' \xB7 Rio Maior</p>\n    <ul>\n      <li><a href="/privacidade">Privacidade</a></li>\n      <li><a href="/cookies">Cookies</a></li>\n      <li><a href="/tratamento-de-dados">Tratamento de dados</a></li>\n      <li><a href="/termos">Termos</a></li>\n      <li><a href="https://www.livroreclamacoes.pt" rel="noopener" target="_blank">Livro de Reclama\xE7\xF5es</a></li>\n    </ul>\n  </div>\n</footer>\n<aside aria-label="Contacto r\xE1pido"><a class="wa-float" href="', '" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">', "</a></aside>\n", '\n<script src="/js/site.js?v=6" defer><\/script>\n</body>\n</html>'])), title, desc, canonical, o.noindex ? raw('<meta name="robots" content="noindex">') : "", s.google_site_verification ? html`<meta name="google-site-verification" content="${s.google_site_verification}">` : "", s.studio_name, title, desc, canonical, og, raw(brand), raw(JSON.stringify(ld).replace(/</g, "\\u003c")), o.bodyClass || "", pc ? " has-promo" : "", promo, s.studio_name, logo(ctx), NAV2.map(([href, label]) => html`<li><a href="${href}"${current(href)}>${label}</a></li>`), s.nutrition_app_url ? html`<li class="nav-member"><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">Plataforma Nutrition · sócios ↗</a></li>` : "", wa2, waIcon(), s.nutrition_app_url ? html`<a class="header-member" href="${s.nutrition_app_url}" rel="noopener" target="_blank">Área de sócios</a>` : "", o.body, logo(ctx), s.instagram ? html`<a href="${s.instagram}" rel="noopener" target="_blank">Instagram</a>` : "", s.facebook ? html`<a href="${s.facebook}" rel="noopener" target="_blank">Facebook</a>` : "", s.youtube ? html`<a href="${s.youtube}" rel="noopener" target="_blank">YouTube</a>` : "", NAV2.slice(1).map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`), s.mobile ? html`<li><a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a></li>` : "", s.phone ? html`<li><a href="tel:+351${s.phone.replace(/\D/g, "")}">${s.phone}</a></li>` : "", s.email ? html`<li><a href="mailto:${s.email}">${s.email}</a></li>` : "", wa2, s.address_line, s.postal_code, s.city, openingHours(ctx), s.nutrition_app_url ? html`<li><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">FitGroupStudio Nutrition ↗</a></li>` : "", s.regybox_url ? html`<a href="${s.regybox_url}" rel="noopener" target="_blank">Reservar aulas na Regybox ↗</a>` : html`<span>Reservas de aulas na app Regybox</span>`, (/* @__PURE__ */ new Date()).getFullYear(), s.studio_name, wa2, waIcon(), videoDialog());
 }
 __name(layout, "layout");
 function openingHours(ctx) {
@@ -3052,7 +3102,7 @@ var arrowLink = /* @__PURE__ */ __name((href, label, cls = "link-arrow") => html
 function classCard(t, from) {
   const goals = (t.goals || "").split(",").filter(Boolean);
   return html`<article class="class-card" data-cat="${t.category || ""}" data-goals="${goals.join(" ")}" data-int="${t.intensity || ""}">
-  <div class="class-card-img">${t.photo_id ? photo(t.photo_id, `Aula de ${t.name} no FitGroupStudio`, "", "(min-width: 1100px) 300px, (min-width: 640px) 45vw, 100vw") : placeholder(t.name, t.category)}<span class="cat-tag cat-${t.category}">${catLabel(t.category)}</span></div>
+  <div class="class-card-img">${t.photo_id ? photo(t.photo_id, `Aula de ${t.name} no FitGroupStudio`, "", "(min-width: 1100px) 300px, (min-width: 640px) 45vw, 100vw") : placeholder(t.name, t.category)}<span class="cat-tag cat-${t.category}">${catLabel(t.category)}</span>${playButton(t.slug)}</div>
   <div class="class-card-body">
     <h3><a href="/aulas-de-grupo/${t.slug}">${t.name}</a></h3>
     <p>${t.summary}</p>
@@ -3231,6 +3281,11 @@ async function home(ctx) {
     </div>
     <p class="hero-trust">${lines(B(ctx, "hero_trust").replace(/ · /g, "\n")).map((t) => html`<span>${icon("check")}${t}</span>`)}</p>
   </div>
+  <figure class="hero-reel" aria-label="Excertos reais das aulas do FitGroupStudio">
+    <video class="reel-video" muted loop playsinline preload="none" poster="${MONTAGE.poster}" data-src="${MONTAGE.src}" width="720" height="900" aria-hidden="true"></video>
+    <figcaption>Aulas reais no estúdio: Bike, Treino Funcional, HIIT, Híbrido, Step, Zumba, TRX e GAP.</figcaption>
+    <button type="button" class="reel-toggle" aria-pressed="false" aria-label="Pausar vídeo">${icon("pause")}<span>Pausar</span></button>
+  </figure>
 </section>
 
 <section class="stats-band" aria-label="O FitGroupStudio em números">
@@ -3301,6 +3356,8 @@ ${nutritionSection(ctx, "home")}
   <div class="wrap">
     ${sectionHeadId("com-t", "Comunidade", "Uma comunidade que te ajuda a evoluir.", B(ctx, "community_intro"), s.instagram ? html`<a class="btn btn-ghost-dark" href="${s.instagram}"${ext}>Seguir no Instagram</a>` : "")}
     ${gallery.length ? html`<div class="mosaic">${(gallery.length > 5 ? gallery.slice(1, 6) : gallery).map((id, i) => html`<figure class="m${i}">${photo(id, "Momento de treino no FitGroupStudio")}</figure>`)}</div>` : ""}
+    <h3 class="strip-title">As aulas em vídeo <span>Excertos curtos, sem som</span></h3>
+    ${videoStrip(["bike", "step", "zumba", "treino-funcional", "hibrido", "trx"])}
     ${testimonials.length ? html`<div class="quotes">${testimonials.map((t) => html`<figure class="quote">${t.photo_id ? photo(t.photo_id, t.author, "quote-photo") : ""}<blockquote>“${t.quote}”</blockquote><figcaption><strong>${t.author}</strong>${t.detail ? html` · ${t.detail}` : ""}</figcaption></figure>`)}</div>` : ""}
   </div>
 </section>
@@ -3397,7 +3454,7 @@ async function classDetail(ctx, slug) {
     <p class="meta big">${t.intensity ? html`${intensityBar(t.intensity)} <span>Intensidade ${t.intensity}/5</span>` : ""}${t.duration_min ? html`<span>${t.duration_min} min (duração habitual)</span>` : ""}<span>${sched.length}× por semana</span></p>
     <div class="cta-row"><a class="btn btn-accent btn-lg" href="/aula-experimental?modalidade=${t.slug}&from=${encodeURIComponent(path)}">Experimentar ${t.name}</a><a class="btn btn-ghost btn-lg" href="${wa(ctx, msg)}"${ext}>${waIcon()} Perguntar no WhatsApp</a></div>
   </div>
-  <div class="class-head-media">${t.photo_id ? photo(t.photo_id, `Aula de ${t.name} no FitGroupStudio`) : placeholder(t.name, t.category)}</div>
+  <div class="class-head-media">${t.photo_id ? photo(t.photo_id, `Aula de ${t.name} no FitGroupStudio`) : placeholder(t.name, t.category)}${playButton(t.slug, "play-btn play-btn-lg")}</div>
 </div></section>
 <section class="section"><div class="wrap grid-3">
   <div><h2 class="h-md">Como é a aula</h2><p>${t.description}</p><ul class="tags">${goals.map((g) => html`<li><a href="/aulas-de-grupo?objetivo=${g}">${FILTER_GOALS[g] || g}</a></li>`)}</ul></div>
@@ -3684,7 +3741,7 @@ async function about(ctx) {
   const team = await all(ctx.env, "SELECT * FROM instructors WHERE active = 1 AND show_public = 1 ORDER BY sort");
   const sec = /* @__PURE__ */ __name((k, t) => B(ctx, k).trim() ? html`<section class="about-block"><h2 class="h-lg">${t}</h2>${md(B(ctx, k))}</section>` : "", "sec");
   const gallery = lines(B(ctx, "about_photos"));
-  const body = html`${pageHead("Sobre n\xF3s", "Mais do que treinar. \xC9 evoluir.", "Um espa\xE7o onde o treino \xE9 acompanhado, a motiva\xE7\xE3o \xE9 partilhada e cada pessoa tem objetivos pr\xF3prios.", gallery[1])}
+  const body = html`${pageHead("Sobre n\xF3s", "Mais do que treinar. \xC9 evoluir.", "Um espa\xE7o onde o treino \xE9 acompanhado, a motiva\xE7\xE3o \xE9 partilhada e cada pessoa tem objetivos pr\xF3prios.", gallery.length > 6 ? gallery[6] : gallery[1])}
 <section class="section section-tight"><div class="wrap about-grid">
   <div class="about-lead"><p class="intro">O FitGroupStudio não é um ginásio tradicional. É um estúdio de aulas de grupo, treino personalizado e acompanhamento nutricional, onde qualquer pessoa pode começar — seja qual for a sua condição física.</p></div>
   <div>
@@ -3697,6 +3754,17 @@ async function about(ctx) {
     ${sec("about_facilities", "Instala\xE7\xF5es")}
   </div>
 </div></section>
+<section class="section section-dark" aria-labelledby="dentro-t">
+  <div class="wrap inside">
+    <div class="inside-copy">
+      <p class="kicker kicker-accent">Por dentro</p>
+      <h2 class="h-xl" id="dentro-t">O FitGroupStudio por dentro.</h2>
+      <p class="intro">Dezasseis segundos de aulas reais: Bike, Treino Funcional, HIIT, Híbrido, Step, Zumba, TRX e GAP. Sem atores e sem encenação — são os nossos sócios a treinar.</p>
+      <a class="btn btn-accent btn-lg" href="/aula-experimental?from=/sobre-nos">Marcar aula experimental</a>
+    </div>
+    <figure class="inside-video"><video controls muted playsinline preload="none" poster="${MONTAGE.poster}" width="720" height="900" aria-label="Montagem com excertos das aulas do FitGroupStudio"><source src="${MONTAGE.src}" type="video/mp4"></video><figcaption>Vídeo sem som. Excertos de 2 segundos de cada modalidade.</figcaption></figure>
+  </div>
+</section>
 ${gallery.length ? html`<section class="section section-tight"><div class="wrap mosaic">${(gallery.length > 5 ? gallery.slice(1, 6) : gallery).map((id, i) => html`<figure class="m${i}">${photo(id, "O est\xFAdio e as aulas do FitGroupStudio")}</figure>`)}</div></section>` : ""}
 ${team.length ? html`<section class="section section-paper"><div class="wrap"><p class="kicker">Equipa</p><h2 class="h-xl">Quem te acompanha.</h2>${md(B(ctx, "about_team"))}
   <div class="team">${team.map((p) => html`<figure>${p.photo_id ? photo(p.photo_id, p.name) : html`<div class="avatar" aria-hidden="true">${p.name.split(" ").map((x) => x[0]).slice(0, 2).join("")}</div>`}<figcaption><strong>${p.name}</strong><span>${p.role_title || ""}</span>${p.bio ? html`<p>${p.bio}</p>` : ""}</figcaption></figure>`)}</div></div></section>` : ""}
@@ -3792,7 +3860,7 @@ async function hit(req, env, url) {
   return new Response(null, { status: 204 });
 }
 __name(hit, "hit");
-var EVENTS = /* @__PURE__ */ new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email"]);
+var EVENTS = /* @__PURE__ */ new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email", "play_video"]);
 async function ev(req, env, url) {
   try {
     const origin = req.headers.get("Origin");
@@ -3880,7 +3948,7 @@ var index_default = {
   async fetch(req, env, exec) {
     const url = new URL(req.url);
     const local = ["localhost", "127.0.0.1"].includes(url.hostname);
-    if (env.ASSETS && /^\/(css|js|fonts|img)\/|^\/(favicon\.svg|favicon\.ico|favicon\.png|apple-touch-icon\.png|icon-512\.png|og-default\.png|og-nutricao\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
+    if (env.ASSETS && /^\/(css|js|fonts|img|video)\/|^\/(favicon\.svg|favicon\.ico|favicon\.png|apple-touch-icon\.png|icon-512\.png|og-default\.png|og-nutricao\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
     if (!local && (req.method === "GET" || req.method === "HEAD")) {
       if (url.protocol === "http:" || url.hostname.startsWith("www.")) {
         return Response.redirect(`https://${url.hostname.replace(/^www\./, "")}${url.pathname}${url.search}`, 301);

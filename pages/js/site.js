@@ -201,6 +201,42 @@
   var trial = doc.querySelector('form[action="/aula-experimental"]');
   if (trial) trial.addEventListener("focusin", function once() { send("form_start"); trial.removeEventListener("focusin", once); });
 
+  // 12. Vídeos das aulas: abrem numa janela, só quando se pede (sem som, com controlos)
+  var dlg = doc.getElementById("video-dlg");
+  if (dlg && typeof dlg.showModal === "function") {
+    var dv = dlg.querySelector("video"), dt = dlg.querySelector(".video-dlg-title"), opener = null;
+    doc.addEventListener("click", function (ev) {
+      var b = ev.target.closest && ev.target.closest("[data-video]");
+      if (!b) return;
+      ev.preventDefault(); opener = b;
+      dt.textContent = b.getAttribute("data-title") || "Vídeo";
+      dv.poster = b.getAttribute("data-poster") || "";
+      dv.src = b.getAttribute("data-video");
+      dv.muted = true;
+      dlg.showModal();
+      var p = dv.play(); if (p && p.catch) p.catch(function () {});
+      send && send("play_video");
+    });
+    dlg.addEventListener("click", function (ev) { if (ev.target === dlg || (ev.target.closest && ev.target.closest("[data-close]"))) dlg.close(); });
+    dlg.addEventListener("close", function () { dv.pause(); dv.removeAttribute("src"); dv.load(); if (opener) opener.focus(); });
+  }
+
+  // 13. Página inicial: montagem vertical (só ecrãs largos, respeita "reduzir movimento", pausa fora do ecrã)
+  var reel = doc.querySelector(".reel-video");
+  if (reel) {
+    var tgl = doc.querySelector(".reel-toggle"), wide = window.matchMedia("(min-width: 1024px)"), still = window.matchMedia("(prefers-reduced-motion: reduce)");
+    var userPaused = still.matches, visible = false;
+    var setBtn = function () { if (!tgl) return; var on = !reel.paused; tgl.setAttribute("aria-pressed", on ? "false" : "true"); tgl.setAttribute("aria-label", on ? "Pausar vídeo" : "Reproduzir vídeo"); tgl.querySelector("span").textContent = on ? "Pausar" : "Reproduzir"; };
+    var load = function () { if (!reel.src && wide.matches) { reel.src = reel.getAttribute("data-src"); } };
+    var sync = function () { if (!wide.matches) { reel.pause(); return; } load(); if (visible && !userPaused) { var p = reel.play(); if (p && p.catch) p.catch(function () {}); } else reel.pause(); };
+    reel.addEventListener("play", setBtn); reel.addEventListener("pause", setBtn);
+    if (tgl) tgl.addEventListener("click", function () { userPaused = !reel.paused ? true : false; if (!userPaused) { load(); reel.play(); } else reel.pause(); });
+    if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { visible = es[0].isIntersecting; sync(); }, { threshold: 0.2 }).observe(reel);
+    else { visible = true; sync(); }
+    if (wide.addEventListener) wide.addEventListener("change", sync);
+    setBtn();
+  }
+
   // 11. Evitar submissões duplicadas
   doc.querySelectorAll("form[method=post]").forEach(function (f) {
     f.addEventListener("submit", function () {

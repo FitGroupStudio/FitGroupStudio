@@ -2,6 +2,7 @@ import { all, first } from "../lib/db";
 import { html, lines, md, raw, Raw } from "../lib/html";
 import { planPrice, priceCampaign, PriceCampaign } from "../lib/pricing";
 import { CATEGORIES, euro, FILTER_GOALS, lisbonParts, WEEKDAYS } from "../lib/util";
+import { MONTAGE, playButton, videoStrip } from "./media";
 import { Ctx, icon, intensityBar, layout, mediaUrl, openingHours, pageHead, waIcon, waLink } from "./layout";
 
 const B = (ctx: Ctx, k: string) => ctx.site.blocks[k] || "";
@@ -47,7 +48,7 @@ const arrowLink = (href: string, label: string, cls = "link-arrow") => html`<a c
 function classCard(t: any, from: string) {
   const goals = (t.goals || "").split(",").filter(Boolean);
   return html`<article class="class-card" data-cat="${t.category || ""}" data-goals="${goals.join(" ")}" data-int="${t.intensity || ""}">
-  <div class="class-card-img">${t.photo_id ? photo(t.photo_id, `Aula de ${t.name} no FitGroupStudio`, "", "(min-width: 1100px) 300px, (min-width: 640px) 45vw, 100vw") : placeholder(t.name, t.category)}<span class="cat-tag cat-${t.category}">${catLabel(t.category)}</span></div>
+  <div class="class-card-img">${t.photo_id ? photo(t.photo_id, `Aula de ${t.name} no FitGroupStudio`, "", "(min-width: 1100px) 300px, (min-width: 640px) 45vw, 100vw") : placeholder(t.name, t.category)}<span class="cat-tag cat-${t.category}">${catLabel(t.category)}</span>${playButton(t.slug)}</div>
   <div class="class-card-body">
     <h3><a href="/aulas-de-grupo/${t.slug}">${t.name}</a></h3>
     <p>${t.summary}</p>
@@ -210,6 +211,11 @@ export async function home(ctx: Ctx) {
     </div>
     <p class="hero-trust">${lines(B(ctx, "hero_trust").replace(/ · /g, "\n")).map((t) => html`<span>${icon("check")}${t}</span>`)}</p>
   </div>
+  <figure class="hero-reel" aria-label="Excertos reais das aulas do FitGroupStudio">
+    <video class="reel-video" muted loop playsinline preload="none" poster="${MONTAGE.poster}" data-src="${MONTAGE.src}" width="720" height="900" aria-hidden="true"></video>
+    <figcaption>Aulas reais no estúdio: Bike, Treino Funcional, HIIT, Híbrido, Step, Zumba, TRX e GAP.</figcaption>
+    <button type="button" class="reel-toggle" aria-pressed="false" aria-label="Pausar vídeo">${icon("pause")}<span>Pausar</span></button>
+  </figure>
 </section>
 
 <section class="stats-band" aria-label="O FitGroupStudio em números">
@@ -280,6 +286,8 @@ ${nutritionSection(ctx, "home")}
   <div class="wrap">
     ${sectionHeadId("com-t", "Comunidade", "Uma comunidade que te ajuda a evoluir.", B(ctx, "community_intro"), s.instagram ? html`<a class="btn btn-ghost-dark" href="${s.instagram}"${ext}>Seguir no Instagram</a>` : "")}
     ${gallery.length ? html`<div class="mosaic">${(gallery.length > 5 ? gallery.slice(1, 6) : gallery).map((id, i) => html`<figure class="m${i}">${photo(id, "Momento de treino no FitGroupStudio")}</figure>`)}</div>` : ""}
+    <h3 class="strip-title">As aulas em vídeo <span>Excertos curtos, sem som</span></h3>
+    ${videoStrip(["bike", "step", "zumba", "treino-funcional", "hibrido", "trx"])}
     ${testimonials.length ? html`<div class="quotes">${testimonials.map((t: any) => html`<figure class="quote">${t.photo_id ? photo(t.photo_id, t.author, "quote-photo") : ""}<blockquote>“${t.quote}”</blockquote><figcaption><strong>${t.author}</strong>${t.detail ? html` · ${t.detail}` : ""}</figcaption></figure>`)}</div>` : ""}
   </div>
 </section>
@@ -373,7 +381,7 @@ export async function classDetail(ctx: Ctx, slug: string) {
     <p class="meta big">${t.intensity ? html`${intensityBar(t.intensity)} <span>Intensidade ${t.intensity}/5</span>` : ""}${t.duration_min ? html`<span>${t.duration_min} min (duração habitual)</span>` : ""}<span>${sched.length}× por semana</span></p>
     <div class="cta-row"><a class="btn btn-accent btn-lg" href="/aula-experimental?modalidade=${t.slug}&from=${encodeURIComponent(path)}">Experimentar ${t.name}</a><a class="btn btn-ghost btn-lg" href="${wa(ctx, msg)}"${ext}>${waIcon()} Perguntar no WhatsApp</a></div>
   </div>
-  <div class="class-head-media">${t.photo_id ? photo(t.photo_id, `Aula de ${t.name} no FitGroupStudio`) : placeholder(t.name, t.category)}</div>
+  <div class="class-head-media">${t.photo_id ? photo(t.photo_id, `Aula de ${t.name} no FitGroupStudio`) : placeholder(t.name, t.category)}${playButton(t.slug, "play-btn play-btn-lg")}</div>
 </div></section>
 <section class="section"><div class="wrap grid-3">
   <div><h2 class="h-md">Como é a aula</h2><p>${t.description}</p><ul class="tags">${goals.map((g: string) => html`<li><a href="/aulas-de-grupo?objetivo=${g}">${FILTER_GOALS[g] || g}</a></li>`)}</ul></div>
@@ -636,7 +644,7 @@ export async function about(ctx: Ctx) {
   const team = await all(ctx.env, "SELECT * FROM instructors WHERE active = 1 AND show_public = 1 ORDER BY sort");
   const sec = (k: string, t: string) => (B(ctx, k).trim() ? html`<section class="about-block"><h2 class="h-lg">${t}</h2>${md(B(ctx, k))}</section>` : "");
   const gallery = lines(B(ctx, "about_photos"));
-  const body = html`${pageHead("Sobre nós", "Mais do que treinar. É evoluir.", "Um espaço onde o treino é acompanhado, a motivação é partilhada e cada pessoa tem objetivos próprios.", gallery[1])}
+  const body = html`${pageHead("Sobre nós", "Mais do que treinar. É evoluir.", "Um espaço onde o treino é acompanhado, a motivação é partilhada e cada pessoa tem objetivos próprios.", gallery.length > 6 ? gallery[6] : gallery[1])}
 <section class="section section-tight"><div class="wrap about-grid">
   <div class="about-lead"><p class="intro">O FitGroupStudio não é um ginásio tradicional. É um estúdio de aulas de grupo, treino personalizado e acompanhamento nutricional, onde qualquer pessoa pode começar — seja qual for a sua condição física.</p></div>
   <div>
@@ -649,6 +657,17 @@ export async function about(ctx: Ctx) {
     ${sec("about_facilities", "Instalações")}
   </div>
 </div></section>
+<section class="section section-dark" aria-labelledby="dentro-t">
+  <div class="wrap inside">
+    <div class="inside-copy">
+      <p class="kicker kicker-accent">Por dentro</p>
+      <h2 class="h-xl" id="dentro-t">O FitGroupStudio por dentro.</h2>
+      <p class="intro">Dezasseis segundos de aulas reais: Bike, Treino Funcional, HIIT, Híbrido, Step, Zumba, TRX e GAP. Sem atores e sem encenação — são os nossos sócios a treinar.</p>
+      <a class="btn btn-accent btn-lg" href="/aula-experimental?from=/sobre-nos">Marcar aula experimental</a>
+    </div>
+    <figure class="inside-video"><video controls muted playsinline preload="none" poster="${MONTAGE.poster}" width="720" height="900" aria-label="Montagem com excertos das aulas do FitGroupStudio"><source src="${MONTAGE.src}" type="video/mp4"></video><figcaption>Vídeo sem som. Excertos de 2 segundos de cada modalidade.</figcaption></figure>
+  </div>
+</section>
 ${gallery.length ? html`<section class="section section-tight"><div class="wrap mosaic">${(gallery.length > 5 ? gallery.slice(1, 6) : gallery).map((id, i) => html`<figure class="m${i}">${photo(id, "O estúdio e as aulas do FitGroupStudio")}</figure>`)}</div></section>` : ""}
 ${team.length ? html`<section class="section section-paper"><div class="wrap"><p class="kicker">Equipa</p><h2 class="h-xl">Quem te acompanha.</h2>${md(B(ctx, "about_team"))}
   <div class="team">${team.map((p: any) => html`<figure>${p.photo_id ? photo(p.photo_id, p.name) : html`<div class="avatar" aria-hidden="true">${p.name.split(" ").map((x: string) => x[0]).slice(0, 2).join("")}</div>`}<figcaption><strong>${p.name}</strong><span>${p.role_title || ""}</span>${p.bio ? html`<p>${p.bio}</p>` : ""}</figcaption></figure>`)}</div></div></section>` : ""}

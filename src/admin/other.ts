@@ -332,9 +332,15 @@ export async function serveMedia(env: ACtx["env"], id: string, req?: Request) {
     // Versão de 640 px (para telemóvel e cartões), quando existe; senão a imagem completa
     let a: Response | null = null;
     if (new URL(req.url).searchParams.get("w") === "640") { a = await env.ASSETS.fetch(new Request(new URL(`/img/${id}-640.webp`, req.url))); if (!a.ok) a = null; }
+    // AVIF (mais leve) para browsers que o aceitam, quando existe; WebP nos restantes casos
+    let type = "image/webp";
+    if (!a && /image\/avif/.test(req.headers.get("Accept") || "")) {
+      const v = await env.ASSETS.fetch(new Request(new URL(`/img/${id}.avif`, req.url)));
+      if (v.ok && (v.headers.get("Content-Type") || "").includes("avif")) { a = v; type = "image/avif"; }
+    }
     if (!a) a = await env.ASSETS.fetch(new Request(new URL(`/img/${id}.webp`, req.url)));
     if (!a.ok) return new Response("Not found", { status: 404 });
-    return new Response(a.body, { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
+    return new Response(a.body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=31536000, immutable", "Vary": "Accept", "X-Content-Type-Options": "nosniff" } });
   }
   return new Response(new Uint8Array(r.bytes as ArrayBuffer), {
     headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" },

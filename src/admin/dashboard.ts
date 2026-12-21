@@ -128,7 +128,7 @@ export async function funnelPage(ctx: ACtx) {
     all(ctx.env, "SELECT event, path, SUM(count) AS n FROM events_daily WHERE day >= ? AND day <= ? AND event IN ('click_whatsapp','click_experimental_class','form_submit') GROUP BY event, path ORDER BY n DESC LIMIT 12", p.from, p.to),
   ]);
   const EV: [string, string][] = [["click_experimental_class", "Cliques em «Marcar aula experimental»"], ["form_start", "Formulários começados"], ["form_submit", "Pedidos de aula experimental enviados"],
-    ["click_whatsapp", "Cliques no WhatsApp"], ["click_phone", "Cliques para telefonar"], ["click_email", "Cliques no email"], ["click_membership", "Cliques em planos / adesão"],
+    ["click_whatsapp", "Cliques no WhatsApp"], ["click_phone", "Cliques para telefonar"], ["click_email", "Cliques no email"], ["play_video", "Vídeos das aulas vistos"], ["click_membership", "Cliques em planos / adesão"],
     ["click_schedule", "Cliques nos horários"], ["click_personal_training", "Cliques no treino personalizado"], ["click_nutrition", "Cliques na Nutrition"]];
   const evN = (k: string) => Number(evs.find((r: any) => r.event === k)?.n || 0);
   const c = f.cohort;

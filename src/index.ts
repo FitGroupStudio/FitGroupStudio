@@ -36,7 +36,7 @@ async function hit(req: Request, env: Env, url: URL) {
 }
 
 // Eventos de conversão: só o nome do evento e a página (sem cookies, IP ou identificadores)
-const EVENTS = new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email"]);
+const EVENTS = new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email", "play_video"]);
 async function ev(req: Request, env: Env, url: URL) {
   try {
     const origin = req.headers.get("Origin");
@@ -103,7 +103,7 @@ export default {
     const url = new URL(req.url);
     const local = ["localhost", "127.0.0.1"].includes(url.hostname);
     // Cloudflare Pages (modo avançado): ficheiros estáticos servidos pelo binding ASSETS
-    if (env.ASSETS && /^\/(css|js|fonts|img)\/|^\/(favicon\.svg|favicon\.ico|favicon\.png|apple-touch-icon\.png|icon-512\.png|og-default\.png|og-nutricao\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
+    if (env.ASSETS && /^\/(css|js|fonts|img|video)\/|^\/(favicon\.svg|favicon\.ico|favicon\.png|apple-touch-icon\.png|icon-512\.png|og-default\.png|og-nutricao\.png)$/.test(url.pathname)) return env.ASSETS.fetch(req);
     // HTTP → HTTPS e www → domínio principal (301), sem regras adicionais na Cloudflare
     if (!local && (req.method === "GET" || req.method === "HEAD")) {
       if (url.protocol === "http:" || url.hostname.startsWith("www.")) {

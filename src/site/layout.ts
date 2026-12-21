@@ -1,3 +1,4 @@
+import { videoDialog } from "./media";
 import type { SiteData } from "../lib/db";
 import { esc, html, raw, Raw } from "../lib/html";
 import type { Env } from "../lib/util";
@@ -45,6 +46,9 @@ const ICONS: Record<string, string> = {
   mail: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3.5 7l8.5 6 8.5-6"/>',
   leaf: '<path d="M5 19c0-8 5-13 15-14-1 10-6 15-14 15"/><path d="M5 19l7-7"/>',
   target: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/>',
+  play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor" stroke="none"/>',
+  pause: '<path d="M8 5v14M16 5v14" stroke-width="3"/>',
+  x: '<path d="M6 6l12 12M18 6L6 18"/>',
   heart: '<path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"/>',
 };
 export const icon = (name: string, cls = "ic") =>
@@ -129,7 +133,7 @@ ${s.google_site_verification ? html`<meta name="google-site-verification" conten
 <meta name="theme-color" content="#0b0b0b">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=6">
+<link rel="stylesheet" href="/css/site.css?v=7">
 <style>:root{--accent:${raw(brand)}}</style>
 <script type="application/ld+json">${raw(JSON.stringify(ld).replace(/</g, "\\u003c"))}</script>
 </head>
@@ -208,7 +212,8 @@ ${o.body}
   </div>
 </footer>
 <aside aria-label="Contacto rápido"><a class="wa-float" href="${wa}" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">${waIcon()}</a></aside>
-<script src="/js/site.js?v=5" defer></script>
+${videoDialog()}
+<script src="/js/site.js?v=6" defer></script>
 </body>
 </html>`;
 }

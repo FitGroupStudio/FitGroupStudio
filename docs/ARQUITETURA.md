@@ -228,3 +228,10 @@ Não é preciso reconstruir nada: adicionar o domínio na Cloudflare, ligá-lo a
 - `public/img/nutricao/*.webp`: cinco ecrãs desenhados no estilo da plataforma (plano do dia, diário, código de barras, assistente, evolução), com dados de exemplo e a indicação "Imagem ilustrativa". Não são capturas de contas reais.
 - Fonte das imagens fora do repositório; para refazer, desenhar de novo e exportar a 640 px de largura (WebP com transparência).
 - Corrigido: as secções com `aria-labelledby` apontavam para títulos sem `id`; `sectionHeadId()` passa a dar o `id` ao título.
+
+## Vídeos e fotografias das aulas (21 dez 2026)
+- Origem: 12 vídeos verticais do estúdio (autorização de imagem confirmada pelo FitGroupStudio). Os originais e masters ficam fora do site (não são públicos).
+- Fotografias: um fotograma por modalidade escolhido por nitidez/luz/movimento (`media-src/score.py`), corrigido (ruído, equilíbrio de brancos, CLAHE, gama) e recortado 4:3; os vídeos de 352×640 e 464×848 foram ampliados ×2 com EDSR (OpenCV dnn_superres), sem alterar rostos. Publicadas como WebP + WebP 640 + AVIF em `public/img/<sha256>`; registo em `media` (size 0) e `class_types.photo_id`. O servidor entrega AVIF a quem o aceita (`Vary: Accept`).
+- Vídeos: clips de 6 s sem som em `public/video/<modalidade>.mp4` + poster WebP; montagem 4:5 de 16 s (`montagem.mp4`). Configuração única em `src/site/media.ts`.
+- Onde aparecem: botão "Ver vídeo" nos cartões e na página de cada modalidade (janela `<dialog>`), faixa "As aulas em vídeo" na Comunidade, montagem ao lado do título da página inicial (só ≥1024 px, pausa fora do ecrã, respeita "reduzir movimento", botão Pausar) e secção "O FitGroupStudio por dentro" em Sobre nós.
+- Pump: o vídeo é demasiado escuro e tremido; mantém-se a fotografia anterior.
