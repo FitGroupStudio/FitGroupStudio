@@ -88,7 +88,7 @@ export function gymJsonLd(ctx: Ctx) {
 
 function logo(ctx: Ctx) {
   const s = ctx.site.settings;
-  if (s.logo_id) return html`<img src="${mediaUrl(s.logo_id)}" alt="${s.studio_name} — FGS Fit Group Studio" class="logo-img" width="121" height="46">`;
+  if (s.logo_id) return html`<img src="${mediaUrl(s.logo_id)}&w=640" alt="${s.studio_name} — FGS Fit Group Studio" class="logo-img" width="121" height="46">`;
   return html`<span class="wordmark"><b>Fit</b>Group<i>Studio</i></span>`;
 }
 
@@ -105,8 +105,8 @@ export function layout(ctx: Ctx, o: PageOpts) {
   const current = (href: string) => (o.path === href || (href !== "/" && o.path.startsWith(href + "/")) ? raw(' aria-current="page"') : "");
   const pc = priceCampaign(ctx.site.plans, s);
   const promo = pc
-    ? html`<div class="promo-bar"><p><span class="dot" aria-hidden="true"></span>Os preços mudam a ${pc.changeLabel}. Inscreve-te até ${pc.lastDayLabel} e garante o valor atual. <a href="/planos#comparacao">Ver planos</a></p></div>`
-    : camp ? html`<div class="promo-bar"><p><span class="dot" aria-hidden="true"></span>${camp.banner_text} <a href="/planos?utm_campaign=${encodeURIComponent(camp.code)}">Saber mais</a></p></div>` : "";
+    ? html`<aside class="promo-bar" aria-label="Aviso sobre preços"><p><span class="dot" aria-hidden="true"></span>Os preços mudam a ${pc.changeLabel}. Inscreve-te até ${pc.lastDayLabel} e garante o valor atual. <a href="/planos#comparacao">Ver planos</a></p></aside>`
+    : camp ? html`<aside class="promo-bar" aria-label="Campanha"><p><span class="dot" aria-hidden="true"></span>${camp.banner_text} <a href="/planos?utm_campaign=${encodeURIComponent(camp.code)}">Saber mais</a></p></aside>` : "";
 
   return html`<!doctype html>
 <html lang="pt-PT">
@@ -129,7 +129,7 @@ ${s.google_site_verification ? html`<meta name="google-site-verification" conten
 <meta name="theme-color" content="#0b0b0b">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/css/site.css?v=4">
+<link rel="stylesheet" href="/css/site.css?v=5">
 <style>:root{--accent:${raw(brand)}}</style>
 <script type="application/ld+json">${raw(JSON.stringify(ld).replace(/</g, "\\u003c"))}</script>
 </head>
@@ -150,6 +150,7 @@ ${promo}
         </ul>
       </details>
     </nav>
+    ${s.nutrition_app_url ? html`<a class="header-member" href="${s.nutrition_app_url}" rel="noopener" target="_blank">Área de sócios</a>` : ""}
     <a class="btn btn-accent header-cta" href="/aula-experimental"><span class="long">Marcar aula experimental</span><span class="short">Aula experimental</span></a>
   </div>
 </header>
@@ -160,7 +161,8 @@ ${o.body}
   <div class="wrap footer-grid">
     <div class="footer-col-brand">
       <p class="footer-brand">${logo(ctx)}</p>
-      <p class="footer-tag">Mais do que treinar. É evoluir.</p>
+      <p class="footer-tag">Treina acompanhado. Evolui ao teu ritmo.</p>
+      <p class="footer-about">Estúdio de aulas de grupo, treino personalizado e acompanhamento nutricional no Pavilhão Multiusos de Rio Maior. Não é um ginásio tradicional: aqui ninguém treina sozinho.</p>
       <p class="footer-social">
         ${s.instagram ? html`<a href="${s.instagram}" rel="noopener" target="_blank">Instagram</a>` : ""}
         ${s.facebook ? html`<a href="${s.facebook}" rel="noopener" target="_blank">Facebook</a>` : ""}
@@ -169,20 +171,28 @@ ${o.body}
     </div>
     <div>
       <h2 class="footer-h">Explorar</h2>
-      <ul class="footer-links">${NAV.slice(1).map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`)}<li><a href="/perguntas-frequentes">Perguntas frequentes</a></li>${s.nutrition_app_url ? html`<li><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">Plataforma Nutrition (sócios) ↗</a></li>` : ""}</ul>
+      <ul class="footer-links">${NAV.slice(1).map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`)}<li><a href="/perguntas-frequentes">Perguntas frequentes</a></li></ul>
     </div>
     <div>
+      <h2 class="footer-h">Contactos</h2>
+      <ul class="footer-links">
+        ${s.mobile ? html`<li><a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a></li>` : ""}
+        ${s.phone ? html`<li><a href="tel:+351${s.phone.replace(/\D/g, "")}">${s.phone}</a></li>` : ""}
+        ${s.email ? html`<li><a href="mailto:${s.email}">${s.email}</a></li>` : ""}
+        <li><a href="${wa}" rel="noopener" target="_blank">WhatsApp</a></li>
+      </ul>
       <h2 class="footer-h">Onde estamos</h2>
       <address>${s.address_line}<br>${s.postal_code} ${s.city}</address>
       <p><a href="/contactos#mapa">Ver no mapa</a></p>
-      <h2 class="footer-h">Contactos</h2>
-      <p>${s.mobile ? html`<a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a><br>` : ""}
-      ${s.phone ? html`<a href="tel:+351${s.phone.replace(/\D/g, "")}">${s.phone}</a><br>` : ""}
-      ${s.email ? html`<a href="mailto:${s.email}">${s.email}</a>` : ""}</p>
     </div>
     <div>
       <h2 class="footer-h">Horário</h2>
       ${openingHours(ctx)}
+      <h2 class="footer-h">Sócios</h2>
+      <ul class="footer-links">
+        ${s.nutrition_app_url ? html`<li><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">FitGroupStudio Nutrition ↗</a></li>` : ""}
+        <li>${s.regybox_url ? html`<a href="${s.regybox_url}" rel="noopener" target="_blank">Reservar aulas na Regybox ↗</a>` : html`<span>Reservas de aulas na app Regybox</span>`}</li>
+      </ul>
       <a class="btn btn-accent" href="/aula-experimental">Marcar aula experimental</a>
     </div>
   </div>
@@ -197,8 +207,8 @@ ${o.body}
     </ul>
   </div>
 </footer>
-<a class="wa-float" href="${wa}" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">${waIcon()}</a>
-<script src="/js/site.js?v=4" defer></script>
+<aside aria-label="Contacto rápido"><a class="wa-float" href="${wa}" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">${waIcon()}</a></aside>
+<script src="/js/site.js?v=5" defer></script>
 </body>
 </html>`;
 }

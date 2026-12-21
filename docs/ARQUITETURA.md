@@ -215,3 +215,11 @@ Não é preciso reconstruir nada: adicionar o domínio na Cloudflare, ligá-lo a
 - Endereço da plataforma: definição `nutrition_app_url`. Textos: blocos `nutrition_*` (funcionalidades e passos no formato `Título|Descrição`).
 - Página `/nutricao` (o antigo `/acompanhamento-alimentar` redireciona 301). Acesso também no menu (telemóvel), no rodapé, na página inicial e na página de planos.
 - As funcionalidades descritas no site foram confirmadas na página de privacidade da própria plataforma (versão 1.2, 17/12/2026).
+
+## Auditoria comercial (21 dez 2026)
+
+- Migração `0005_conversoes.sql`: tabela `events_daily` (dia, evento, página, contagem) e coluna `services.audience` ("Indicado para").
+- `POST /api/ev`: contagem agregada de cliques (WhatsApp, aula experimental, planos, PT, Nutrition, horários, telefone, email) e de início/envio do formulário. Sem cookies, sem IP, sem dados pessoais, sem ferramentas de terceiros; só aceita pedidos da própria origem e eventos de uma lista fechada. Consulta no painel → Funil → "Interações no site".
+- Imagens com variante `-640.webp` servidas por `/media/<id>?w=640` (srcset).
+- Novos blocos de conteúdo editáveis: hero_trust, value_quote, location_access, about_difference, nutrition_home_*, nutrition_privacy.
+- Rollback: reverter para o commit anterior em `site-2026` (90b3cce); a migração 0005 é só aditiva e pode ficar.

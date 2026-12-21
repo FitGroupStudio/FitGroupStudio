@@ -123,6 +123,14 @@ ${(newCount?.n || 0) + (contacts?.n || 0) + (overdue?.n || 0) ? html`<div class=
 export async function funnelPage(ctx: ACtx) {
   const p = period(ctx.url);
   const f = await funnel(ctx, p.fromIso, p.toIso, p.from, p.to);
+  const [evs, evPages] = await Promise.all([
+    all(ctx.env, "SELECT event, SUM(count) AS n FROM events_daily WHERE day >= ? AND day <= ? GROUP BY event", p.from, p.to),
+    all(ctx.env, "SELECT event, path, SUM(count) AS n FROM events_daily WHERE day >= ? AND day <= ? AND event IN ('click_whatsapp','click_experimental_class','form_submit') GROUP BY event, path ORDER BY n DESC LIMIT 12", p.from, p.to),
+  ]);
+  const EV: [string, string][] = [["click_experimental_class", "Cliques em «Marcar aula experimental»"], ["form_start", "Formulários começados"], ["form_submit", "Pedidos de aula experimental enviados"],
+    ["click_whatsapp", "Cliques no WhatsApp"], ["click_phone", "Cliques para telefonar"], ["click_email", "Cliques no email"], ["click_membership", "Cliques em planos / adesão"],
+    ["click_schedule", "Cliques nos horários"], ["click_personal_training", "Cliques no treino personalizado"], ["click_nutrition", "Cliques na Nutrition"]];
+  const evN = (k: string) => Number(evs.find((r: any) => r.event === k)?.n || 0);
   const c = f.cohort;
   const steps: [string, number, number | null][] = [
     ["Visitantes (visitas ao site)", f.visits, null],
@@ -148,7 +156,11 @@ export async function funnelPage(ctx: ACtx) {
 <section class="card"><h2>Origem dos novos sócios (convertidos no período)</h2>
 ${f.convByChannel.length ? html`<table class="table compact"><thead><tr><th>Origem</th><th>Novos sócios</th></tr></thead><tbody>${f.convByChannel.map((r) => html`<tr><td>${CHANNELS[r.channel] || r.channel}</td><td>${r.n}</td></tr>`)}</tbody></table>` : html`<p class="empty">Sem conversões neste período.</p>`}
 </section>
-<p class="small">As visitas são contadas sem cookies (uma por entrada no site vinda de fora). Leitores com bloqueadores ou sem JavaScript não são contados, por isso a taxa visitante → lead é aproximada.</p>`);
+<section class="card"><h2>Interações no site</h2>
+<table class="table compact"><thead><tr><th>Interação</th><th>Total no período</th></tr></thead><tbody>${EV.map(([k, l]) => html`<tr><td>${l}</td><td>${evN(k)}</td></tr>`)}</tbody></table>
+${evPages.length ? html`<h3>Páginas que geram mais contactos</h3><table class="table compact"><thead><tr><th>Página</th><th>Interação</th><th>Total</th></tr></thead><tbody>${evPages.map((r: any) => html`<tr><td>${r.path}</td><td>${(EV.find(([k]) => k === r.event) || ["", r.event])[1]}</td><td>${r.n}</td></tr>`)}</tbody></table>` : ""}
+</section>
+<p class="small">As visitas e interações são contadas sem cookies nem dados pessoais (só o tipo de interação e a página). (uma por entrada no site vinda de fora). Leitores com bloqueadores ou sem JavaScript não são contados, por isso a taxa visitante → lead é aproximada.</p>`);
 }
 
 export async function tasksPage(ctx: ACtx) {

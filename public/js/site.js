@@ -166,6 +166,7 @@
       parts.h.textContent = pad(Math.floor(s / 3600) % 24);
       parts.m.textContent = pad(Math.floor(s / 60) % 60);
       parts.s.textContent = pad(s % 60);
+      box.classList.add("is-ready");
     };
     var timer = setInterval(tick, 1000);
     tick();
@@ -179,7 +180,28 @@
     });
   }
 
-  // 10. Evitar submissões duplicadas
+  // 10. Medição de conversões: só o tipo de interação e a página (sem cookies nem dados pessoais)
+  var send = function (e) {
+    try {
+      var body = JSON.stringify({ e: e, p: location.pathname });
+      if (navigator.sendBeacon) navigator.sendBeacon("/api/ev", new Blob([body], { type: "application/json" }));
+      else fetch("/api/ev", { method: "POST", headers: { "Content-Type": "application/json" }, body: body, keepalive: true });
+    } catch (x) { /* nunca interferir */ }
+  };
+  doc.addEventListener("click", function (ev) {
+    var a = ev.target.closest && ev.target.closest("a[href]");
+    if (!a) return;
+    var h = a.getAttribute("href") || "";
+    var e = /wa\.me\//.test(h) ? "click_whatsapp" : /^tel:/.test(h) ? "click_phone" : /^mailto:/.test(h) ? "click_email"
+      : /^\/aula-experimental/.test(h) ? "click_experimental_class" : /^\/(planos|aderir)/.test(h) ? "click_membership"
+      : /^\/treino-personalizado|^\/interesse\?servico=(pt|small)/.test(h) ? "click_personal_training"
+      : /^\/nutricao|nutri-socios/.test(h) ? "click_nutrition" : /^\/horarios/.test(h) ? "click_schedule" : "";
+    if (e) send(e);
+  });
+  var trial = doc.querySelector('form[action="/aula-experimental"]');
+  if (trial) trial.addEventListener("focusin", function once() { send("form_start"); trial.removeEventListener("focusin", once); });
+
+  // 11. Evitar submissões duplicadas
   doc.querySelectorAll("form[method=post]").forEach(function (f) {
     f.addEventListener("submit", function () {
       var b = f.querySelector("button[type=submit]");

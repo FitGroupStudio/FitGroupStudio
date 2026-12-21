@@ -8,9 +8,11 @@ const B = (ctx: Ctx, k: string) => ctx.site.blocks[k] || "";
 const wa = (ctx: Ctx, msg?: string) => waLink(ctx.site.settings.whatsapp, msg || ctx.site.settings.whatsapp_default_msg);
 const ext = raw(' rel="noopener" target="_blank"');
 
-function photo(id: string | null | undefined, alt: string, cls = "") {
+// Imagens: versão de 640 px para ecrãs pequenos e cartões; a completa quando é precisa
+const srcset = (id: string) => `${mediaUrl(id)}&w=640 640w, ${mediaUrl(id)} 1200w`;
+function photo(id: string | null | undefined, alt: string, cls = "", sizes = "(min-width: 900px) 50vw, 100vw") {
   if (!id) return "";
-  return html`<img src="${mediaUrl(id)}" alt="${alt}" loading="lazy" decoding="async" class="${cls}">`;
+  return html`<img src="${mediaUrl(id)}" srcset="${srcset(id)}" sizes="${sizes}" alt="${alt}" loading="lazy" decoding="async" class="${cls}">`;
 }
 // Imagem temporária: usada quando a modalidade ainda não tem fotografia real (marcada com data-placeholder para substituição).
 function placeholder(name: string, cat: string) {
@@ -41,7 +43,7 @@ const arrowLink = (href: string, label: string, cls = "link-arrow") => html`<a c
 function classCard(t: any, from: string) {
   const goals = (t.goals || "").split(",").filter(Boolean);
   return html`<article class="class-card" data-cat="${t.category || ""}" data-goals="${goals.join(" ")}" data-int="${t.intensity || ""}">
-  <div class="class-card-img">${t.photo_id ? photo(t.photo_id, `Aula de ${t.name} no FitGroupStudio`) : placeholder(t.name, t.category)}<span class="cat-tag cat-${t.category}">${catLabel(t.category)}</span></div>
+  <div class="class-card-img">${t.photo_id ? photo(t.photo_id, `Aula de ${t.name} no FitGroupStudio`, "", "(min-width: 1100px) 300px, (min-width: 640px) 45vw, 100vw") : placeholder(t.name, t.category)}<span class="cat-tag cat-${t.category}">${catLabel(t.category)}</span></div>
   <div class="class-card-body">
     <h3><a href="/aulas-de-grupo/${t.slug}">${t.name}</a></h3>
     <p>${t.summary}</p>
@@ -63,6 +65,7 @@ function planCard(p: any, ctx: Ctx, from = "/planos") {
   <p class="plan-hours">${icon("clock")} ${p.hours_included}</p>
   <ul class="checks">${lines(p.benefits).map((b) => html`<li>${b}</li>`)}</ul>
   <a class="btn ${p.highlight ? "btn-accent" : "btn-dark"} btn-block" href="/aderir?plano=${p.slug}&from=${encodeURIComponent(from)}">Quero aderir</a>
+  <a class="plan-terms" href="/planos#condicoes">Condições completas</a>
 </article>`;
 }
 const MONTHS_S = ["jan.", "fev.", "mar.", "abr.", "maio", "jun.", "jul.", "ago.", "set.", "out.", "nov.", "dez."];
@@ -108,7 +111,7 @@ function campaignSection(plans: any[], pc: PriceCampaign, from: string) {
 const PERIOD_OF = (t: string) => (t < "12:00" ? "manha" : t < "17:30" ? "almoco" : "tarde");
 const PERIOD_LABEL: Record<string, string> = { manha: "Manhã · 07:30–11:30", almoco: "Almoço · 12:45–17:00", tarde: "Tarde · 17:45–20:30" };
 function slotLink(r: any) {
-  return html`<a class="cls cat-${r.category}" href="/aulas-de-grupo/${r.slug}" data-cat="${r.category}" data-slug="${r.slug}">${r.name}</a>`;
+  return html`<a class="cls cat-${r.category}" href="/aulas-de-grupo/${r.slug}" data-cat="${r.category}" data-slug="${r.slug}">${r.name}${r.duration_min ? html`<span class="dur">${r.duration_min} min</span>` : ""}</a>`;
 }
 function scheduleFilters(types: any[]) {
   return html`<div class="sched-filters" data-sched-filters>
@@ -145,17 +148,17 @@ function scheduleDays(rows: any[], id: string, extraCls = "") {
   </div>
   ${[1, 2, 3, 4, 5, 6, 7].map((d) => html`<section class="day-panel" role="tabpanel" id="${id}-${d}" aria-labelledby="${id}-tab-${d}" data-panel="${d}">
     <h3 class="day-title">${WEEKDAYS[d]}</h3>
-    <ol class="day-list">${(byDay[d] || []).map((r) => html`<li data-cat="${r.category}" data-slug="${r.slug}" data-period="${PERIOD_OF(r.start_time)}"><time>${r.start_time}</time>${slotLink(r)}<span class="cat-name">${catLabel(r.category)}</span></li>`)}</ol>
+    <ol class="day-list">${(byDay[d] || []).map((r) => html`<li data-cat="${r.category}" data-slug="${r.slug}" data-period="${PERIOD_OF(r.start_time)}"><time>${r.start_time}</time>${slotLink(r)}<span class="cat-name">${catLabel(r.category)}${r.duration_min ? ` · ${r.duration_min} min` : ""}</span></li>`)}</ol>
   </section>`)}
 </div>`;
 }
 
 export function finalCta(ctx: Ctx, from: string, msg?: string) {
   return html`<section class="final-cta"><div class="wrap">
-  <h2 class="display-sm">O primeiro passo é mais simples do que pensas.</h2>
-  <p class="intro">Experimenta uma aula, conhece a nossa equipa e descobre uma nova forma de treinar.</p>
+  <h2 class="display-sm">O teu próximo passo começa aqui.</h2>
+  <p class="intro">Experimenta uma aula, conhece a equipa e descobre uma forma diferente de treinar.</p>
   <div class="cta-row"><a class="btn btn-accent btn-lg" href="/aula-experimental?from=${encodeURIComponent(from)}">Marcar aula experimental</a>
-  <a class="btn btn-ghost btn-lg" href="${wa(ctx, msg)}"${ext}>${waIcon()} Falar connosco</a></div>
+  <a class="btn btn-ghost btn-lg" href="${wa(ctx, msg)}"${ext}>${waIcon()} Falar pelo WhatsApp</a></div>
 </div></section>`;
 }
 
@@ -184,21 +187,24 @@ export async function home(ctx: Ctx) {
   const diffs = lines(B(ctx, "differentiators")).map((l) => l.split("|"));
   const gallery = lines(B(ctx, "about_photos"));
   const whyPhoto = lines(B(ctx, "home_photos"))[0] || gallery[1];
-  const DIFF_ICONS = ["users", "calendar", "grid", "pulse", "chart", "unlock"];
+  const DIFF_ICONS = ["users", "grid", "chart", "heart", "unlock", "calendar"];
+  const goalCount = (g: string) => types.filter((t: any) => (t.goals || "").split(",").includes(g)).length;
+  const HOME_GOALS: [string, string][] = [["perda_peso", "Perder peso"], ["tonificacao", "Tonificar"], ["forca", "Ganhar força"], ["resistencia", "Melhorar a resistência"], ["gluteos_pernas", "Glúteos e pernas"], ["mobilidade", "Melhorar a mobilidade"], ["cardio", "Melhorar a condição física"]];
   const ptPhoto = services.find((x: any) => x.photo_id)?.photo_id;
   const today = lisbonParts().weekday;
 
   const body = html`
 <section class="hero${s.hero_image_id ? " has-img" : ""}">
-  ${s.hero_image_id ? html`<img class="hero-img" src="${mediaUrl(s.hero_image_id)}" alt="Aula de grupo no FitGroupStudio, em Rio Maior" fetchpriority="high">` : ""}
+  ${s.hero_image_id ? html`<img class="hero-img" src="${mediaUrl(s.hero_image_id)}" srcset="${srcset(s.hero_image_id)}" sizes="100vw" alt="Aula de grupo no FitGroupStudio, em Rio Maior" fetchpriority="high">` : ""}
   <div class="wrap hero-inner">
     <p class="kicker kicker-accent">${B(ctx, "hero_kicker")}</p>
     <h1 class="display">${raw(B(ctx, "hero_title").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/\. /, ".<br>"))}</h1>
     <p class="lead">${B(ctx, "hero_subtitle")}</p>
     <div class="cta-row">
       <a class="btn btn-accent btn-lg" href="/aula-experimental?from=/">Marcar aula experimental</a>
-      <a class="btn btn-ghost btn-lg" href="/aulas-de-grupo">Descobrir as nossas aulas</a>
+      <a class="btn btn-ghost btn-lg" href="/aulas-de-grupo">Conhecer as modalidades</a>
     </div>
+    <p class="hero-trust">${lines(B(ctx, "hero_trust").replace(/ · /g, "\n")).map((t) => html`<span>${icon("check")}${t}</span>`)}</p>
   </div>
 </section>
 
@@ -217,6 +223,7 @@ export async function home(ctx: Ctx) {
       <p class="kicker">Porquê o FitGroupStudio</p>
       <h2 class="h-xl" id="porque-t">${B(ctx, "value_title")}</h2>
       <p class="intro">${B(ctx, "value_text")}</p>
+      ${B(ctx, "value_quote") ? html`<p class="value-quote">${B(ctx, "value_quote")}</p>` : ""}
       ${whyPhoto ? html`<figure class="why-photo">${photo(whyPhoto, "Sócios e instrutores do FitGroupStudio no estúdio")}</figure>` : ""}
     </div>
     <ol class="why-list">
@@ -226,6 +233,13 @@ export async function home(ctx: Ctx) {
 </section>
 
 ${pc ? campaignSection(plans, pc, "/") : ""}
+
+<section class="section section-paper" aria-labelledby="obj-t">
+  <div class="wrap">
+    ${sectionHead("Objetivos", "Qual é o teu objetivo?", "Escolhe o que queres trabalhar e mostramos-te as aulas indicadas. Cada pessoa evolui ao seu ritmo.")}
+    <ul class="goal-grid">${HOME_GOALS.map(([k, l]) => html`<li><a href="/aulas-de-grupo?objetivo=${k}"><span class="goal-name">${l}</span><span class="goal-n">${goalCount(k)} modalidades</span>${icon("arrow")}</a></li>`)}</ul>
+  </div>
+</section>
 
 <section class="section section-dark" aria-labelledby="aulas-t">
   <div class="wrap">
@@ -241,13 +255,15 @@ ${pc ? campaignSection(plans, pc, "/") : ""}
 
 <section class="section" aria-labelledby="pt-t">
   <div class="wrap">
-    ${sectionHead("Treino personalizado", "O acompanhamento certo muda tudo.", B(ctx, "pt_intro"), arrowLink("/treino-personalizado", "Conhecer o treino personalizado", "btn btn-dark"))}
+    ${sectionHead("Treino personalizado", "O teu objetivo. O nosso acompanhamento.", B(ctx, "pt_intro"), arrowLink("/treino-personalizado", "Conhecer o treino personalizado", "btn btn-dark"))}
     <div class="pt-grid">
       ${ptPhoto ? html`<figure class="pt-photo">${photo(ptPhoto, "Espaço de treino personalizado do FitGroupStudio")}</figure>` : ""}
-      <div class="pt-list">${services.map((sv: any) => html`<article class="pt-item">
-        <p class="pt-name">${sv.name}</p>
+      <div class="pt-list">${services.map((sv: any) => html`<article class="pt-item${sv.slug === "small-group-training" ? " is-featured" : ""}">
+        <p class="pt-name">${sv.name}${sv.slug === "small-group-training" ? html` <span class="pt-flag">Em destaque</span>` : ""}</p>
         <h3>${sv.headline || sv.name}</h3>
         <p>${sv.summary}</p>
+        ${sv.audience ? html`<p class="pt-for"><strong>Indicado para:</strong> ${sv.audience}</p>` : ""}
+        <ul class="tags">${lines(sv.benefits).slice(0, 3).map((b) => html`<li>${b}</li>`)}</ul>
         <a class="btn btn-wa" href="${wa(ctx, sv.whatsapp_message || `Olá! Tenho interesse no ${sv.name} do FitGroupStudio.`)}"${ext}>${waIcon()} Quero saber mais sobre ${sv.name === "Small Group Training" ? "Small Group" : sv.name}</a>
       </article>`)}</div>
     </div>
@@ -285,10 +301,11 @@ ${nutritionSection(ctx, "home")}
       <h2 class="h-xl" id="loc-t">Em Rio Maior, no Pavilhão Multiusos.</h2>
       <ul class="loc-facts">
         <li>${icon("pin")}<span><strong>Morada</strong>${s.address_line}, ${s.postal_code} ${s.city}</span></li>
+        ${B(ctx, "location_access") ? html`<li>${icon("arrow")}<span><strong>Como chegar</strong>${B(ctx, "location_access")}</span></li>` : ""}
         <li>${icon("car")}<span><strong>Estacionamento</strong>${B(ctx, "location_parking")}</span></li>
         <li>${icon("clock")}<span><strong>Horário</strong>${openingHours(ctx)}</span></li>
       </ul>
-      <div class="cta-row"><a class="btn btn-dark" href="${directionsUrl(ctx)}"${ext}>${icon("arrow")} Como chegar</a><a class="btn btn-ghost-dark" href="/contactos">Contactos</a></div>
+      <div class="cta-row"><a class="btn btn-dark" href="${directionsUrl(ctx)}"${ext}>${icon("pin")} Como chegar</a><a class="btn btn-ghost-dark" href="/contactos">Contactos</a></div>
     </div>
     <div class="loc-media">
       ${gallery[0] ? html`<figure class="loc-photo">${photo(gallery[0], "Estúdio do FitGroupStudio no Pavilhão Multiusos")}</figure>` : ""}
@@ -305,7 +322,8 @@ ${nutritionSection(ctx, "home")}
 </section>
 
 ${finalCta(ctx, "/")}`;
-  return layout(ctx, { title: s.seo_title, path: "/", body });
+  return layout(ctx, { title: s.seo_title, path: "/", body,
+    jsonLd: [{ "@context": "https://schema.org", "@type": "WebSite", name: s.studio_name, url: `${ctx.base}/`, inLanguage: "pt-PT", publisher: { "@id": `${ctx.base}/#estudio` } }] });
 }
 
 // ---------------- Aulas de grupo ----------------
@@ -324,6 +342,7 @@ export async function classes(ctx: Ctx) {
     <fieldset><legend>Intensidade</legend><div class="chip-group">${radio("intensidade", "", "Todas", true)}${radio("intensidade", "baixa", "Baixa", false)}${radio("intensidade", "media", "Média", false)}${radio("intensidade", "alta", "Alta", false)}</div></fieldset>
     <noscript><button class="btn btn-dark" type="submit">Filtrar</button></noscript>
   </form>
+  <h2 class="sr-only">Modalidades</h2>
   <p class="result-count" aria-live="polite"><span data-count>${shown.length}</span> modalidades</p>
   <div class="class-grid" data-grid>${types.map((t: any) => html`<div class="cell" data-wrap${matches(t) ? "" : raw(" hidden")}>${classCard(t, "/aulas-de-grupo")}</div>`)}</div>
   <p class="empty" data-empty hidden>Nenhuma modalidade corresponde a estes filtros. <button type="button" class="link-btn" data-reset>Limpar filtros</button></p>
@@ -387,6 +406,7 @@ export async function schedule(ctx: Ctx) {
       <a class="btn btn-accent" href="/aula-experimental?from=/horarios">Marcar aula experimental</a>
     </div>
   </div>
+  <h2 class="sr-only">Horário semanal</h2>
   <div class="legend">${Object.entries(CATEGORIES).map(([k, v]) => html`<span><i class="dot cat-${k}"></i>${v}</span>`)}</div>
   ${scheduleGrid(rows)}
   ${scheduleDays(rows, "sd", "is-mobile")}
@@ -412,6 +432,7 @@ export async function personal(ctx: Ctx) {
       <h2 class="h-xl">${sv.headline || sv.name}</h2>
       <p class="intro">${sv.summary}</p>
       <p>${sv.description}</p>
+      ${sv.audience ? html`<p class="pt-for"><strong>Indicado para:</strong> ${sv.audience}</p>` : ""}
       <div class="grid-2">
         <div><h3 class="h-sm">O que inclui</h3><ul class="checks">${lines(sv.features).map((x) => html`<li>${x}</li>`)}</ul></div>
         <div><h3 class="h-sm">Vantagens</h3><ul class="checks">${lines(sv.benefits).map((x) => html`<li>${x}</li>`)}</ul></div>
@@ -426,7 +447,8 @@ export async function personal(ctx: Ctx) {
   </article>`)}
 </div></section>
 ${finalCta(ctx, "/treino-personalizado", "Olá! Gostava de saber mais sobre o treino personalizado do FitGroupStudio.")}`;
-  return layout(ctx, { title: "Treino personalizado", description: "PT Individual, PT Duo e Small Group Training em Rio Maior: avaliação física, planeamento de treino e acompanhamento próximo.", path: "/treino-personalizado", body, waMsg: "Olá! Gostava de saber mais sobre o treino personalizado do FitGroupStudio." });
+  return layout(ctx, { title: "Treino personalizado", description: "PT Individual, PT Duo e Small Group Training em Rio Maior: avaliação física, planeamento de treino e acompanhamento próximo.", path: "/treino-personalizado", body, waMsg: "Olá! Gostava de saber mais sobre o treino personalizado do FitGroupStudio.",
+    jsonLd: services.map((sv: any) => ({ "@context": "https://schema.org", "@type": "Service", name: sv.name, serviceType: "Treino personalizado", description: sv.summary, provider: { "@id": `${ctx.base}/#estudio` }, areaServed: { "@type": "City", name: "Rio Maior" }, url: `${ctx.base}/treino-personalizado#${sv.slug}` })) });
 }
 
 // ---------------- Nutrição (FitGroupStudio Nutrition) ----------------
@@ -451,20 +473,23 @@ function nutEquation() {
   </div>`;
 }
 function nutritionSection(ctx: Ctx, from: string) {
-  const feats = nutFeatures(ctx);
+  const homeFeats = lines(B(ctx, "nutrition_home_features"));
   return html`<section class="section nut-section" aria-labelledby="nut-t">
   <div class="wrap">
     <div class="nut-grid">
       <div>
         <p class="kicker kicker-accent">FitGroupStudio Nutrition</p>
-        <h2 class="display-sm" id="nut-t">${B(ctx, "nutrition_title") || "A tua evolução não termina no treino."}</h2>
-        <p class="lead">${B(ctx, "nutrition_intro")}</p>
-        ${nutAccess(ctx)}
-        <p class="nut-more"><a class="link-arrow on-dark-link" href="/nutricao">Conhecer a FitGroupStudio Nutrition ${icon("arrow")}</a></p>
+        <h2 class="display-sm" id="nut-t">${B(ctx, "nutrition_home_title") || "Treino e alimentação. Tudo a trabalhar em conjunto."}</h2>
+        <p class="lead">${B(ctx, "nutrition_home_text")}</p>
+        <div class="cta-row">
+          <a class="btn btn-accent btn-lg" href="/nutricao">Conhecer a Nutrition</a>
+          ${nutUrl(ctx) ? html`<a class="btn btn-ghost btn-lg" href="${nutUrl(ctx)}"${ext}>Já sou sócio ${icon("arrow")}</a>` : ""}
+        </div>
+        <p class="nut-excl">${icon("unlock")} Exclusivo para sócios com inscrição ativa. Não substitui acompanhamento médico ou nutricional individual.</p>
       </div>
       <div class="nut-side">
         ${nutEquation()}
-        <ul class="nut-feats">${feats.slice(0, from === "home" ? 6 : 99).map((f) => html`<li>${icon("check")}<span>${f.t}</span></li>`)}</ul>
+        <ul class="nut-feats">${homeFeats.map((f) => html`<li>${icon("check")}<span>${f}</span></li>`)}</ul>
       </div>
     </div>
   </div>
@@ -521,6 +546,21 @@ export async function nutrition(ctx: Ctx) {
   </div>
 </section>
 
+<section class="section" aria-labelledby="dados-t">
+  <div class="wrap nut-concept">
+    <div><p class="kicker">Privacidade</p><h2 class="h-xl" id="dados-t">Os teus dados são só teus.</h2></div>
+    <div class="nut-copy">${md(B(ctx, "nutrition_privacy"))}
+    ${nutUrl(ctx) ? html`<p><a class="link-arrow" href="${nutUrl(ctx).replace(/\/$/, "")}/privacidade"${ext}>Política de privacidade da plataforma ${icon("arrow")}</a></p>` : ""}</div>
+  </div>
+</section>
+
+<section class="section section-paper" aria-label="Acesso à plataforma">
+  <div class="wrap entry-grid">
+    <div class="entry entry-dark"><p class="kicker kicker-accent">Já sou sócio</p><h2 class="h-lg">Entra na tua plataforma.</h2><p>Com o nome e o email que tens na app Regybox.</p>${nutUrl(ctx) ? html`<a class="btn btn-accent btn-lg" href="${nutUrl(ctx)}"${ext}>Aceder à minha plataforma ${icon("arrow")}</a>` : ""}</div>
+    <div class="entry"><p class="kicker">Ainda não sou sócio</p><h2 class="h-lg">A Nutrition está incluída na inscrição.</h2><p>Escolhe o plano que encaixa na tua rotina ou experimenta primeiro uma aula.</p><div class="cta-row"><a class="btn btn-dark btn-lg" href="/planos">Conhecer os planos</a><a class="btn btn-ghost-dark btn-lg" href="/aula-experimental?from=/nutricao">Marcar aula experimental</a></div></div>
+  </div>
+</section>
+
 <section class="section section-tight" aria-label="Informação importante">
   <div class="wrap narrow">
     <p class="badge-note">${B(ctx, "nutrition_disclaimer")}</p>
@@ -562,8 +602,8 @@ ${nutUrl(ctx) ? html`<section class="section section-tight"><div class="wrap"><d
   <div><p class="kicker kicker-accent">Incluído na tua inscrição</p><h2 class="h-lg">FitGroupStudio Nutrition</h2><p>Todos os sócios com a inscrição ativa têm acesso à plataforma de acompanhamento alimentar: plano alimentar personalizado, diário e evolução.</p></div>
   <div class="nut-band-cta"><a class="btn btn-light" href="/nutricao">Conhecer a plataforma ${icon("arrow")}</a></div>
 </div></div></section>` : ""}
-<section class="section section-paper"><div class="wrap grid-2">
-  <div><h2 class="h-lg">Condições de todos os planos</h2><ul class="checks"><li>Sem fidelização</li><li>Avaliação física inicial incluída</li><li>Reavaliações incluídas</li><li>Acesso às aulas de acordo com o plano contratado</li></ul></div>
+<section class="section section-paper" id="condicoes"><div class="wrap grid-2">
+  <div><h2 class="h-lg">Condições de todos os planos</h2><ul class="checks"><li>Sem fidelização</li><li>Avaliação física inicial incluída</li><li>Reavaliações incluídas</li><li>Acesso às aulas de acordo com o plano contratado</li>${nutUrl(ctx) ? html`<li>Acesso à plataforma FitGroupStudio Nutrition</li>` : ""}<li>Adesão tratada pela nossa equipa: envias o pedido e contactamos-te. Não há pagamentos no site.</li></ul></div>
   <div><h2 class="h-lg">Períodos de cada plano</h2><dl class="plan-periods">${plans.map((p: any) => html`<dt>${p.name}</dt><dd>${p.hours_included}</dd>`)}</dl></div>
 </div></section>
 ${finalCta(ctx, "/planos", "Olá! Gostava de saber mais sobre os planos do FitGroupStudio.")}`;
@@ -584,6 +624,7 @@ export async function about(ctx: Ctx) {
     ${sec("about_vision", "Visão")}
     ${sec("about_values", "Valores")}
     ${sec("about_philosophy", "Filosofia de treino")}
+    ${sec("about_difference", "Diferente de um ginásio tradicional")}
     ${sec("about_facilities", "Instalações")}
   </div>
 </div></section>

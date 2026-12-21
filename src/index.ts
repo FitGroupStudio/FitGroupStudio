@@ -35,6 +35,20 @@ async function hit(req: Request, env: Env, url: URL) {
   return new Response(null, { status: 204 });
 }
 
+// Eventos de conversão: só o nome do evento e a página (sem cookies, IP ou identificadores)
+const EVENTS = new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email"]);
+async function ev(req: Request, env: Env, url: URL) {
+  try {
+    const origin = req.headers.get("Origin");
+    if (origin && origin !== url.origin) return new Response(null, { status: 204 });
+    const body = (await req.json().catch(() => ({}))) as { e?: string; p?: string };
+    const e = String(body.e || "");
+    const path = String(body.p || "/").replace(/[^a-z0-9\/-]/gi, "").slice(0, 80) || "/";
+    if (EVENTS.has(e)) await run(env, "INSERT INTO events_daily (day, event, path, count) VALUES (?, ?, ?, 1) ON CONFLICT(day, event, path) DO UPDATE SET count = count + 1", lisbonParts().day, e, path);
+  } catch { /* a medição nunca interfere com a navegação */ }
+  return new Response(null, { status: 204 });
+}
+
 async function publicRoutes(ctx: Ctx): Promise<Response | null> {
   const { req, url } = ctx;
   const path = url.pathname.length > 1 ? url.pathname.replace(/\/+$/, "") : "/";
@@ -98,6 +112,7 @@ export default {
     }
     try {
       if (url.pathname === "/api/hit" && req.method === "POST") return hit(req, env, url);
+      if (url.pathname === "/api/ev" && req.method === "POST") return ev(req, env, url);
       if (url.pathname.startsWith("/media/")) return serveMedia(env, url.pathname.slice(7), req);
       if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(req, env, url, baseUrl(env, url));
       const site = await loadSite(env);

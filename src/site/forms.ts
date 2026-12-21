@@ -4,7 +4,7 @@ import { AUTO, inHours, taskStmt } from "../lib/automation";
 import { guardPublicForm, notifyAdmin } from "../lib/guard";
 import { html, raw, Raw } from "../lib/html";
 import {
-  detectChannel, EXPERIENCE, Form, GOALS, HttpError, isEmail, normalizePhone, page, PREFERRED_DAY, PREFERRED_TIME, readForm, redirect, str,
+  detectChannel, EXPERIENCE, lisbonParts, Form, GOALS, HttpError, isEmail, normalizePhone, page, PREFERRED_DAY, PREFERRED_TIME, readForm, redirect, str,
 } from "../lib/util";
 import { attributionFields, Ctx, layout, pageHead, turnstile, waLink } from "./layout";
 
@@ -169,6 +169,8 @@ export async function submitTrial(ctx: Ctx) {
   const dup = reused ? await first<any>(ctx.env, "SELECT id FROM booking_requests WHERE lead_id = ? AND status = 'pedido' AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 minutes') LIMIT 1", id) : null;
   if (dup) return redirect("/obrigado?pedido=aula");
   stmts.push(ctx.env.DB.prepare("INSERT INTO booking_requests (lead_id, class_type_id, preferred_time, preferred_day) VALUES (?, ?, ?, ?)").bind(id, classType?.id ?? null, pt, day));
+  // Conversão (contagem anónima): pedido de aula experimental guardado
+  stmts.push(ctx.env.DB.prepare("INSERT INTO events_daily (day, event, path, count) VALUES (?, 'form_submit', ?, 1) ON CONFLICT(day, event, path) DO UPDATE SET count = count + 1").bind(lisbonParts().day, String(attr.source_page || "/aula-experimental").split("?")[0].replace(/[^a-z0-9\/-]/gi, "").slice(0, 80) || "/"));
   await ctx.env.DB.batch(stmts);
   await notifyAdmin(ctx.env, ctx.base, "Novo pedido de aula experimental no site.");
   return redirect("/obrigado?pedido=aula");
@@ -290,7 +292,7 @@ export function thanks(ctx: Ctx) {
   const kind = ctx.url.searchParams.get("pedido") || "";
   const s = ctx.site.settings;
   const msgs: Record<string, [string, string, string]> = {
-    aula: ["Pedido recebido!", ctx.site.blocks.trial_success || "", "Olá! Acabei de pedir uma aula experimental no site."],
+    aula: ["Pedido enviado com sucesso!", "A nossa equipa vai entrar em contacto contigo para confirmar a disponibilidade, o dia e a hora da tua aula experimental. O envio do formulário não representa uma reserva confirmada.", "Olá! Acabei de pedir uma aula experimental no site do FitGroupStudio."],
     adesao: ["Pedido de adesão recebido!", "A nossa equipa vai contactar-te para concluir a adesão. Não é feito nenhum pagamento no site.", "Olá! Acabei de enviar um pedido de adesão no site."],
     servico: ["Pedido recebido!", "Vamos contactar-te em breve com toda a informação.", "Olá! Acabei de enviar um pedido de informação no site."],
     contacto: ["Mensagem enviada!", "Obrigado pelo contacto. Respondemos assim que possível.", "Olá! Acabei de enviar uma mensagem pelo site."],

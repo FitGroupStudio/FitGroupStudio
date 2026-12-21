@@ -98,6 +98,7 @@ export const DEFS: Record<string, CrudDef> = {
       { name: "features", label: "O que inclui (um por linha)", type: "textarea" },
       { name: "benefits", label: "Benefícios (um por linha)", type: "textarea" },
       { name: "headline", label: "Título da apresentação", type: "text", max: 120 },
+      { name: "audience", label: "Indicado para", type: "textarea", rows: 2 },
       { name: "conditions", label: "Funcionamento (sem preços)", type: "textarea", rows: 3, help: "O site não mostra preços de treino personalizado." },
       { name: "whatsapp_message", label: "Mensagem de WhatsApp deste serviço", type: "textarea", rows: 3 },
       { name: "photo_id", label: "Fotografia", type: "image" },

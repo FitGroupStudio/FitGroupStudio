@@ -59,13 +59,13 @@ export async function contactAction(ctx: ACtx, id: number) {
 
 // ---------- Textos e imagens do site ----------
 const BLOCKS: { group: string; items: [string, string, "text" | "textarea" | "images"][] }[] = [
-  { group: "Página inicial", items: [["hero_kicker", "Sobretítulo", "text"], ["hero_title", "Título principal", "text"], ["hero_subtitle", "Subtítulo", "textarea"],
-    ["value_title", "Proposta de valor — título", "text"], ["value_text", "Proposta de valor — texto", "textarea"],
+  { group: "Página inicial", items: [["hero_kicker", "Sobretítulo", "text"], ["hero_title", "Título principal", "text"], ["hero_subtitle", "Subtítulo", "textarea"], ["hero_trust", "Frase de confiança (separar com ·)", "text"],
+    ["value_title", "Proposta de valor — título", "text"], ["value_text", "Proposta de valor — texto", "textarea"], ["value_quote", "Frase de destaque", "text"], ["location_parking", "Estacionamento", "text"], ["location_access", "Indicações de acesso", "text"],
     ["differentiators", "Diferenciação (um por linha: Título|Descrição)", "textarea"], ["home_photos", "Fotografia da secção \"Porquê o FGS\" (usa a primeira)", "images"], ["groups_intro", "Introdução às aulas de grupo", "textarea"], ["pt_intro", "Introdução ao treino personalizado", "textarea"]] },
-  { group: "Acompanhamento alimentar", items: [["nutrition_title", "Título", "text"], ["nutrition_intro", "Subtítulo", "textarea"], ["nutrition_why", "Porque importa a alimentação", "textarea"], ["nutrition_disclaimer", "Aviso (não substitui nutricionista)", "textarea"], ["nutrition_body", "O que é", "textarea"], ["nutrition_features", "Funcionalidades (uma por linha: Título|Descrição)", "textarea"],
+  { group: "Acompanhamento alimentar", items: [["nutrition_title", "Título", "text"], ["nutrition_home_title", "Título na página inicial", "text"], ["nutrition_home_text", "Texto na página inicial", "textarea"], ["nutrition_home_features", "Destaques na página inicial (um por linha)", "textarea"], ["nutrition_privacy", "Proteção de dados (texto)", "textarea"], ["nutrition_intro", "Subtítulo", "textarea"], ["nutrition_why", "Porque importa a alimentação", "textarea"], ["nutrition_disclaimer", "Aviso (não substitui nutricionista)", "textarea"], ["nutrition_body", "O que é", "textarea"], ["nutrition_features", "Funcionalidades (uma por linha: Título|Descrição)", "textarea"],
     ["nutrition_access", "Como aceder (um passo por linha: Título|Descrição)", "textarea"], ["nutrition_exclusive", "Condição de exclusividade", "text"], ["nutrition_screens", "Capturas de ecrã reais da aplicação", "images"]] },
   { group: "Sobre nós", items: [["about_history", "História", "textarea"], ["about_mission", "Missão", "textarea"], ["about_vision", "Visão", "textarea"], ["about_values", "Valores", "textarea"],
-    ["about_philosophy", "Filosofia de treino", "textarea"], ["about_facilities", "Instalações", "textarea"], ["about_photos", "Fotografias das instalações", "images"], ["about_team", "Texto sobre a equipa", "textarea"]] },
+    ["about_philosophy", "Filosofia de treino", "textarea"], ["about_difference", "Diferença face a um ginásio", "textarea"], ["about_facilities", "Instalações", "textarea"], ["about_photos", "Fotografias das instalações", "images"], ["about_team", "Texto sobre a equipa", "textarea"]] },
   { group: "Mensagens", items: [["trial_success", "Mensagem após pedido de aula experimental", "textarea"]] },
   { group: "Páginas legais (validar juridicamente antes de publicar)", items: [["legal_privacy", "Política de privacidade", "textarea"], ["legal_cookies", "Política de cookies", "textarea"], ["legal_data", "Informação sobre tratamento de dados", "textarea"], ["legal_terms", "Termos de utilização", "textarea"]] },
 ];
@@ -329,7 +329,10 @@ export async function serveMedia(env: ACtx["env"], id: string, req?: Request) {
   if (!r) return new Response("Not found", { status: 404 });
   // Imagens publicadas com o site (pasta /img): o registo em D1 é só uma referência (size = 0)
   if (r.size === 0 && env.ASSETS && req) {
-    const a = await env.ASSETS.fetch(new Request(new URL(`/img/${id}.webp`, req.url)));
+    // Versão de 640 px (para telemóvel e cartões), quando existe; senão a imagem completa
+    let a: Response | null = null;
+    if (new URL(req.url).searchParams.get("w") === "640") { a = await env.ASSETS.fetch(new Request(new URL(`/img/${id}-640.webp`, req.url))); if (!a.ok) a = null; }
+    if (!a) a = await env.ASSETS.fetch(new Request(new URL(`/img/${id}.webp`, req.url)));
     if (!a.ok) return new Response("Not found", { status: 404 });
     return new Response(a.body, { headers: { "Content-Type": "image/webp", "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
   }
