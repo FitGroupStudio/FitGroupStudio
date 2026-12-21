@@ -638,3 +638,12 @@ button[disabled] { opacity: .7; cursor: progress; }
 /* Linha inteira do horário clicável (telemóvel): o link cobre o cartão */
 .day-list .cls { position: static; }
 .day-list .cls::before { left: 0; top: 10px; bottom: 10px; border-radius: 0 3px 3px 0; }
+/* Nutrição: ecrãs ilustrativos da plataforma */
+.nut-shots{list-style:none;margin:32px 0 0;padding:0 0 8px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:20px}
+.nut-shots figure{margin:0}
+.nut-shots img{display:block;width:100%;height:auto}
+.nut-shots figcaption{margin-top:12px;font-size:.92rem;line-height:1.45;color:var(--muted,#555)}
+.nut-shots figcaption strong{display:block;color:var(--ink,#111);font-size:1rem;margin-bottom:2px}
+.nut-shots-note{margin-top:16px;font-size:.85rem;color:var(--muted,#555)}
+@media (max-width:1023px){.nut-shots{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:16px;margin-right:calc(-1*var(--gutter,20px));padding-right:var(--gutter,20px)}
+.nut-shots li{flex:0 0 62%;max-width:260px;scroll-snap-align:start}}

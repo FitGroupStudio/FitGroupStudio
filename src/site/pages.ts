@@ -38,6 +38,10 @@ const monthly = (ctx: Ctx) => ctx.site.settings.monthly_classes || "300";
 function sectionHead(kicker: string, title: string, intro?: string, action?: Raw | string) {
   return html`<div class="section-head"><div><p class="kicker">${kicker}</p><h2 class="h-xl">${title}</h2>${intro ? html`<p class="intro">${intro}</p>` : ""}</div>${action || ""}</div>`;
 }
+const sectionHeadId = (id: string, ...a: Parameters<typeof sectionHead>) => {
+  const r = sectionHead(...a) as any; const v = String(r.value ?? r).replace('<h2 class="h-xl">', `<h2 class="h-xl" id="${id}">`);
+  return raw(v);
+};
 const arrowLink = (href: string, label: string, cls = "link-arrow") => html`<a class="${cls}" href="${href}">${label} ${icon("arrow")}</a>`;
 
 function classCard(t: any, from: string) {
@@ -236,14 +240,14 @@ ${pc ? campaignSection(plans, pc, "/") : ""}
 
 <section class="section section-paper" aria-labelledby="obj-t">
   <div class="wrap">
-    ${sectionHead("Objetivos", "Qual é o teu objetivo?", "Escolhe o que queres trabalhar e mostramos-te as aulas indicadas. Cada pessoa evolui ao seu ritmo.")}
+    ${sectionHeadId("obj-t", "Objetivos", "Qual é o teu objetivo?", "Escolhe o que queres trabalhar e mostramos-te as aulas indicadas. Cada pessoa evolui ao seu ritmo.")}
     <ul class="goal-grid">${HOME_GOALS.map(([k, l]) => html`<li><a href="/aulas-de-grupo?objetivo=${k}"><span class="goal-name">${l}</span><span class="goal-n">${goalCount(k)} modalidades</span>${icon("arrow")}</a></li>`)}</ul>
   </div>
 </section>
 
 <section class="section section-dark" aria-labelledby="aulas-t">
   <div class="wrap">
-    ${sectionHead("Aulas de grupo", "Encontra o treino que combina contigo.", B(ctx, "groups_intro"), arrowLink("/aulas-de-grupo", "Ver todas as modalidades", "btn btn-light"))}
+    ${sectionHeadId("aulas-t", "Aulas de grupo", "Encontra o treino que combina contigo.", B(ctx, "groups_intro"), arrowLink("/aulas-de-grupo", "Ver todas as modalidades", "btn btn-light"))}
     <div class="chip-group on-dark" role="group" aria-label="Escolhe o teu objetivo" data-home-filter>
       <button type="button" class="chip-btn is-on" data-cat-filter="">Todas</button>
       ${Object.entries(CATEGORIES).map(([k, v]) => html`<button type="button" class="chip-btn" data-cat-filter="${k}"><i class="dot cat-${k}"></i>${v}</button>`)}
@@ -255,7 +259,7 @@ ${pc ? campaignSection(plans, pc, "/") : ""}
 
 <section class="section" aria-labelledby="pt-t">
   <div class="wrap">
-    ${sectionHead("Treino personalizado", "O teu objetivo. O nosso acompanhamento.", B(ctx, "pt_intro"), arrowLink("/treino-personalizado", "Conhecer o treino personalizado", "btn btn-dark"))}
+    ${sectionHeadId("pt-t", "Treino personalizado", "O teu objetivo. O nosso acompanhamento.", B(ctx, "pt_intro"), arrowLink("/treino-personalizado", "Conhecer o treino personalizado", "btn btn-dark"))}
     <div class="pt-grid">
       ${ptPhoto ? html`<figure class="pt-photo">${photo(ptPhoto, "Espaço de treino personalizado do FitGroupStudio")}</figure>` : ""}
       <div class="pt-list">${services.map((sv: any) => html`<article class="pt-item${sv.slug === "small-group-training" ? " is-featured" : ""}">
@@ -274,7 +278,7 @@ ${nutritionSection(ctx, "home")}
 
 <section class="section" aria-labelledby="com-t">
   <div class="wrap">
-    ${sectionHead("Comunidade", "Uma comunidade que te ajuda a evoluir.", B(ctx, "community_intro"), s.instagram ? html`<a class="btn btn-ghost-dark" href="${s.instagram}"${ext}>Seguir no Instagram</a>` : "")}
+    ${sectionHeadId("com-t", "Comunidade", "Uma comunidade que te ajuda a evoluir.", B(ctx, "community_intro"), s.instagram ? html`<a class="btn btn-ghost-dark" href="${s.instagram}"${ext}>Seguir no Instagram</a>` : "")}
     ${gallery.length ? html`<div class="mosaic">${(gallery.length > 5 ? gallery.slice(1, 6) : gallery).map((id, i) => html`<figure class="m${i}">${photo(id, "Momento de treino no FitGroupStudio")}</figure>`)}</div>` : ""}
     ${testimonials.length ? html`<div class="quotes">${testimonials.map((t: any) => html`<figure class="quote">${t.photo_id ? photo(t.photo_id, t.author, "quote-photo") : ""}<blockquote>“${t.quote}”</blockquote><figcaption><strong>${t.author}</strong>${t.detail ? html` · ${t.detail}` : ""}</figcaption></figure>`)}</div>` : ""}
   </div>
@@ -282,14 +286,14 @@ ${nutritionSection(ctx, "home")}
 
 <section class="section section-paper" aria-labelledby="planos-t">
   <div class="wrap">
-    ${sectionHead("Planos", "Um plano para a tua rotina.", "Quatro mensalidades, todas sem fidelização, com avaliação física inicial e reavaliações incluídas.", arrowLink("/planos", "Comparar planos", "btn btn-dark"))}
+    ${sectionHeadId("planos-t", "Planos", "Um plano para a tua rotina.", "Quatro mensalidades, todas sem fidelização, com avaliação física inicial e reavaliações incluídas.", arrowLink("/planos", "Comparar planos", "btn btn-dark"))}
     <div class="plan-grid">${plans.map((p) => planCard(p, ctx, "/"))}</div>
   </div>
 </section>
 
 <section class="section" aria-labelledby="hor-t">
   <div class="wrap">
-    ${sectionHead("Horários", "Há sempre uma aula à tua hora.", "De segunda a domingo, de manhã, à hora de almoço e ao fim do dia. Escolhe o dia para ver as aulas.", arrowLink("/horarios", "Consultar horário completo", "btn btn-dark"))}
+    ${sectionHeadId("hor-t", "Horários", "Há sempre uma aula à tua hora.", "De segunda a domingo, de manhã, à hora de almoço e ao fim do dia. Escolhe o dia para ver as aulas.", arrowLink("/horarios", "Consultar horário completo", "btn btn-dark"))}
     <div data-today="${today}">${scheduleDays(rows, "hd", "is-preview")}</div>
   </div>
 </section>
@@ -499,7 +503,14 @@ function nutritionSection(ctx: Ctx, from: string) {
 export async function nutrition(ctx: Ctx) {
   const feats = nutFeatures(ctx);
   const msg = "Olá! Gostava de saber mais sobre a FitGroupStudio Nutrition.";
-  const FEAT_ICONS = ["target", "chart", "calendar", "pulse", "grid", "clock", "heart", "leaf"];
+  const NUT_SHOTS: [string, string, string, string][] = [
+  ["plano", "O teu plano de hoje", "Ecrã ilustrativo da plataforma com o plano alimentar do dia, as calorias aproximadas e as cinco refeições", "As refeições do dia, com calorias e macronutrientes aproximados."],
+  ["registo", "Diário", "Ecrã ilustrativo do diário com registo de água, refeições, treino e pesagem", "Água, refeições, treino, pesagens e como te sentiste."],
+  ["codigo", "Código de barras", "Ecrã ilustrativo da leitura de um código de barras com a informação nutricional de um iogurte", "Lê o código de um produto e vê a informação nutricional."],
+  ["assistente", "Assistente digital", "Ecrã ilustrativo de uma conversa com o assistente digital sobre o que comer antes do treino", "Tira dúvidas do dia a dia sobre alimentação."],
+  ["evolucao", "Evolução", "Ecrã ilustrativo da evolução semanal com dias de plano cumprido, água e treinos", "Acompanha a tua semana e a tua regularidade."],
+];
+const FEAT_ICONS = ["target", "chart", "calendar", "pulse", "grid", "clock", "heart", "leaf"];
   const body = html`
 <section class="nut-hero">
   <div class="wrap nut-hero-grid">
@@ -529,8 +540,18 @@ export async function nutrition(ctx: Ctx) {
 
 <section class="section" aria-labelledby="func-t">
   <div class="wrap">
-    ${sectionHead("A plataforma", "O que encontras na FitGroupStudio Nutrition.", "Funcionalidades disponíveis hoje na plataforma dos sócios.")}
+    ${sectionHeadId("func-t", "A plataforma", "O que encontras na FitGroupStudio Nutrition.", "Funcionalidades disponíveis hoje na plataforma dos sócios.")}
     <ul class="feat-grid">${feats.map((f, i) => html`<li>${icon(FEAT_ICONS[i] || "check", "ic ic-lg")}<h3>${f.t}</h3>${f.d ? html`<p>${f.d}</p>` : ""}</li>`)}</ul>
+  </div>
+</section>
+
+<section class="section section-paper" aria-labelledby="dentro-t">
+  <div class="wrap">
+    ${sectionHeadId("dentro-t", "Por dentro", "Como é a plataforma no telemóvel.", "Imagens ilustrativas com dados de exemplo: o teu plano é criado a partir da tua própria avaliação.")}
+    <ul class="nut-shots" tabindex="0" aria-label="Ecrãs da plataforma" aria-describedby="dentro-nota">
+      ${NUT_SHOTS.map((x) => html`<li><figure><img src="/img/nutricao/${x[0]}.webp" width="640" height="1258" loading="lazy" decoding="async" alt="${x[2]}"><figcaption><strong>${x[1]}</strong>${x[3]}</figcaption></figure></li>`)}
+    </ul>
+    <p class="nut-shots-note" id="dentro-nota">Imagens ilustrativas. Os ecrãs reais podem variar ligeiramente. Os valores nutricionais são aproximados.</p>
   </div>
 </section>
 

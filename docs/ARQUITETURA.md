@@ -223,3 +223,8 @@ Não é preciso reconstruir nada: adicionar o domínio na Cloudflare, ligá-lo a
 - Imagens com variante `-640.webp` servidas por `/media/<id>?w=640` (srcset).
 - Novos blocos de conteúdo editáveis: hero_trust, value_quote, location_access, about_difference, nutrition_home_*, nutrition_privacy.
 - Rollback: reverter para o commit anterior em `site-2026` (90b3cce); a migração 0005 é só aditiva e pode ficar.
+
+## Nutrição: ecrãs ilustrativos (21 dez 2026)
+- `public/img/nutricao/*.webp`: cinco ecrãs desenhados no estilo da plataforma (plano do dia, diário, código de barras, assistente, evolução), com dados de exemplo e a indicação "Imagem ilustrativa". Não são capturas de contas reais.
+- Fonte das imagens fora do repositório; para refazer, desenhar de novo e exportar a 640 px de largura (WebP com transparência).
+- Corrigido: as secções com `aria-labelledby` apontavam para títulos sem `id`; `sectionHeadId()` passa a dar o `id` ao título.
