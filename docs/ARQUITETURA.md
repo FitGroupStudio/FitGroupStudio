@@ -235,3 +235,10 @@ Não é preciso reconstruir nada: adicionar o domínio na Cloudflare, ligá-lo a
 - Vídeos: clips de 6 s sem som em `public/video/<modalidade>.mp4` + poster WebP; montagem 4:5 de 16 s (`montagem.mp4`). Configuração única em `src/site/media.ts`.
 - Onde aparecem: botão "Ver vídeo" nos cartões e na página de cada modalidade (janela `<dialog>`), faixa "As aulas em vídeo" na Comunidade, montagem ao lado do título da página inicial (só ≥1024 px, pausa fora do ecrã, respeita "reduzir movimento", botão Pausar) e secção "O FitGroupStudio por dentro" em Sobre nós.
 - Pump: o vídeo é demasiado escuro e tremido; mantém-se a fotografia anterior.
+
+## Domínio oficial fitgroupstudio.pt (21 dez 2026)
+- Zona fitgroupstudio.pt na Cloudflare (plano Free), servidores de nomes rory/zariyah.ns.cloudflare.com definidos na LusoAloja (entidade gestora).
+- Domínios personalizados do projeto Pages: fitgroupstudio.pt e www.fitgroupstudio.pt (SSL ativo).
+- Definições: `site_url = https://fitgroupstudio.pt`, `redirect_to_official = 1`; `PUBLIC_BASE_URL = https://fitgroupstudio.pt` (wrangler.jsonc).
+- Redirecionamentos 301: http→https e www→sem www (código); fitgroupstudio.pages.dev → fitgroupstudio.pt (só o endereço principal; as pré-visualizações xxx.fitgroupstudio.pages.dev não redirecionam).
+- Rollback do domínio: pôr `redirect_to_official = 0` (efeito imediato, sem deploy).
