@@ -113,7 +113,8 @@ const FAQ: [string, string][] = [
 // ---------- Estrutura da página ----------
 function shell(ctx: Ctx, o: { title: string; desc: string; body: Raw; open: boolean; jsonLd?: object[]; noindex?: boolean }) {
   const s = ctx.site.settings;
-  const canonical = `${ctx.base}${PROMO.path}`;
+  // A página vive num endereço próprio, separado do site: partilhas e endereço oficial usam o domínio onde está a ser servida
+  const canonical = `${ctx.url.origin}${PROMO.path}`;
   const wa = waLink(s.whatsapp, o.open ? PROMO.wa : s.whatsapp_default_msg);
   const t = tracking(ctx);
   const nav: [string, string][] = [["#oferta", "Oferta"], ["#beneficios", "Benefícios"], ["#estudio", "Sobre o estúdio"], ["#contactos", "Contactos"]];
@@ -129,7 +130,7 @@ function shell(ctx: Ctx, o: { title: string; desc: string; body: Raw; open: bool
 ${o.noindex ? raw('<meta name="robots" content="noindex">') : raw('<meta name="robots" content="index,follow,max-image-preview:large">')}
 <meta property="og:type" content="website"><meta property="og:locale" content="pt_PT"><meta property="og:site_name" content="FitGroupStudio">
 <meta property="og:title" content="${o.title}"><meta property="og:description" content="${o.desc}"><meta property="og:url" content="${canonical}">
-<meta property="og:image" content="${ctx.base}/img/promo/og.jpg?v=${V}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Campanha de janeiro de 2027 do FitGroupStudio, em Rio Maior">
+<meta property="og:image" content="${ctx.url.origin}/img/promo/og.jpg?v=${V}"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Campanha de janeiro de 2027 do FitGroupStudio, em Rio Maior">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#070707">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -141,13 +142,13 @@ ${o.open ? raw('<link rel="preload" as="image" type="image/avif" media="(min-wid
 <body${t.any ? html` data-pixel="${t.pixel}" data-ga="${t.ga}"` : ""}>
 <a class="p-skip" href="#conteudo">Saltar para o conteúdo</a>
 <header class="p-header"><div class="p-wrap">
-  <a class="p-logo" href="/" aria-label="FitGroupStudio, página inicial">${logo}</a>
+  <a class="p-logo" href="${ctx.base}/" aria-label="FitGroupStudio, página inicial">${logo}</a>
   ${o.open ? html`<nav aria-label="Secções da página"><details class="p-menu"><summary aria-label="Menu"><i></i><i></i></summary><ul>${nav.map(([h, l]) => html`<li><a href="${h}">${l}</a></li>`)}</ul></details></nav>
   ${join(ctx, "Aproveitar promoção", "p-btn-s")}` : ""}
 </div></header>
 <main id="conteudo">${o.body}</main>
 <footer class="p-footer"><div class="p-wrap">
-  <div class="p-foot-top">${logo}<ul><li><a href="/">fitgroupstudio.pt</a></li>${s.instagram ? html`<li><a href="${s.instagram}"${ext}>Instagram</a></li>` : ""}${s.facebook ? html`<li><a href="${s.facebook}"${ext}>Facebook</a></li>` : ""}${s.mobile ? html`<li><a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a></li>` : ""}</ul></div>
+  <div class="p-foot-top">${logo}<ul><li><a href="${ctx.base}/">fitgroupstudio.pt</a></li>${s.instagram ? html`<li><a href="${s.instagram}"${ext}>Instagram</a></li>` : ""}${s.facebook ? html`<li><a href="${s.facebook}"${ext}>Facebook</a></li>` : ""}${s.mobile ? html`<li><a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a></li>` : ""}</ul></div>
   <ul class="p-legal"><li>© ${lisbonParts().day.slice(0, 4)} FitGroupStudio, Rio Maior</li><li><a href="/privacidade">Privacidade</a></li><li><a href="/cookies">Cookies</a></li><li><a href="/tratamento-de-dados">Tratamento de dados</a></li><li><a href="/termos">Termos</a></li><li><a href="https://www.livroreclamacoes.pt"${ext}>Livro de Reclamações</a></li>${t.any ? html`<li><button type="button" data-consent-open>Preferências de cookies</button></li>` : ""}</ul>
 </div></footer>
 <aside aria-label="Contacto rápido"><a class="p-wa" href="${wa}"${ext} data-wa="campanha" aria-label="Falar connosco pelo WhatsApp">${waIcon()}</a></aside>
@@ -328,7 +329,7 @@ ${quotes.length || reviews ? html`
     desc: "Aulas de grupo e treino personalizado em Rio Maior. Inscrição e seguro por 25€, janeiro e fevereiro sem mensalidade, março a 50%, 2 sessões de PT e app exclusiva.",
     open: true, body,
     jsonLd: [
-      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.base}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscrições", url: `${ctx.base}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", priceValidUntil: "2027-01-31", availabilityEnds: DEADLINE, description: "Inscrição e seguro por 25€, com janeiro e fevereiro sem mensalidade e março com 50% de desconto.", eligibleCustomerType: "Novas inscrições", offeredBy: { "@id": `${ctx.base}/#estudio` } },
+      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.url.origin}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscrições", url: `${ctx.url.origin}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", priceValidUntil: "2027-01-31", availabilityEnds: DEADLINE, description: "Inscrição e seguro por 25€, com janeiro e fevereiro sem mensalidade e março com 50% de desconto.", eligibleCustomerType: "Novas inscrições", offeredBy: { "@id": `${ctx.base}/#estudio` } },
       { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: questions.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     ],
   }), { status, csp: csp(ctx), headers: { "Cache-Control": status === 200 && !sent ? "public, max-age=60" : "no-store" } });
