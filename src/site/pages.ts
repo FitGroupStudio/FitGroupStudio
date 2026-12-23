@@ -182,9 +182,10 @@ export async function home(ctx: Ctx) {
   const env = ctx.env;
   const [types, plans, services, testimonials, faqs, rows] = await Promise.all([
     loadTypes(ctx), loadPlans(ctx),
-    all(env, "SELECT * FROM services WHERE active = 1 ORDER BY sort"),
+    // A página inicial mostra só PT Individual e Duo; o Small Group Training continua na página de treino personalizado
+    all(env, "SELECT * FROM services WHERE active = 1 AND slug <> 'small-group-training' ORDER BY sort"),
     all(env, "SELECT * FROM testimonials WHERE active = 1 AND consent_confirmed = 1 ORDER BY sort LIMIT 6"),
-    all(env, "SELECT * FROM faqs WHERE active = 1 ORDER BY sort LIMIT 6"),
+    all(env, "SELECT * FROM faqs WHERE active = 1 AND answer NOT LIKE '%Small Group%' ORDER BY sort LIMIT 6"),
     loadSchedule(ctx),
   ]);
   const s = ctx.site.settings;
@@ -265,7 +266,7 @@ ${pc ? campaignSection(plans, pc, "/") : ""}
 
 <section class="section" aria-labelledby="pt-t">
   <div class="wrap">
-    ${sectionHeadId("pt-t", "Treino personalizado", "O teu objetivo. O nosso acompanhamento.", B(ctx, "pt_intro"), arrowLink("/treino-personalizado", "Conhecer o treino personalizado", "btn btn-dark"))}
+    ${sectionHeadId("pt-t", "Treino personalizado", "O teu objetivo. O nosso acompanhamento.", B(ctx, "pt_intro").replace(/^Três formas/, "Duas formas"), arrowLink("/treino-personalizado", "Conhecer o treino personalizado", "btn btn-dark"))}
     <div class="pt-grid">
       ${ptPhoto ? html`<figure class="pt-photo">${photo(ptPhoto, "Espaço de treino personalizado do FitGroupStudio")}</figure>` : ""}
       <div class="pt-list">${services.map((sv: any) => html`<article class="pt-item${sv.slug === "small-group-training" ? " is-featured" : ""}">

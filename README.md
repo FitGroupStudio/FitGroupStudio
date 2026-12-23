@@ -6,6 +6,7 @@ Site público, CRM e painel de administração em Cloudflare Workers + D1 (plano
 
 ## Publicação atual: Cloudflare Pages (gratuito)
 - Base de dados `fitgroupstudio-db` (migrações 0001–0003 aplicadas) criada na conta Cloudflare do estúdio (Europa Ocidental), com o esquema e os dados iniciais.
+- **O domínio fitgroupstudio.pt é publicado a partir do ramo `site-2026`** (os outros ramos, `main` incluído, só geram pré-visualizações).
 - Projeto Pages **fitgroupstudio**, ligado a este repositório: https://fitgroupstudio.pages.dev
 - O Pages lê o `wrangler.jsonc`: publica a pasta `pages/` (ficheiros estáticos + `pages/_worker.js`) e liga a base de dados D1 automaticamente.
 - **Depois de alterar o código em `src/`**, corra `npm run build` para regenerar `pages/_worker.js`, faça commit e push. O Pages publica sozinho.
