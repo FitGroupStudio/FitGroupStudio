@@ -89,7 +89,7 @@ Ficheiro completo: `migrations/0001_schema.sql`.
 | Leads | `leads`, `lead_status_history` | UUID; origem, página, campanha e UTM; histórico de estados para o funil |
 | Lead interactions | `lead_interactions` | Tipo, resultado, notas, utilizador e data |
 | Lead tasks | `lead_tasks` | Data, responsável e conclusão |
-| Services | `services` | PT Individual, PT Duo, Small Group Training |
+| Services | `services` | PT Individual, PT Duo (Small Group Training desativado em dezembro de 2026; reativável em Treino personalizado) |
 | Class types | `class_types` | Intensidade, duração, objetivos, filtros, foto, ativo/arquivado |
 | Class schedules | `class_schedules` | Dia, hora, duração, instrutor, publicado |
 | Instructors | `instructors` | Visibilidade pública controlável |
@@ -152,7 +152,7 @@ Testado: o colaborador recebe "403" nas áreas reservadas; pedidos sem token CSR
 
 - **Morada:** Av. Dr. Mário Soares – Pavilhão Multiusos, Topo Norte, 1.º piso, 2040-413 Rio Maior; telefone 914 185 269, telemóvel 937 114 805, email s.sucesslda@gmail.com, Instagram e Facebook.
 - **Planos publicados no Regybox:** Livre-Trânsito 25,99 €, Manhãs 12,99 €, Hora de almoço 12,99 €, Fim de Semana 10,99 € (todos mensais e sem fidelização). O Bem-Estar (14,99 €) foi importado **desativado** porque não consta do briefing.
-- **PT Individual:** desde 80 €/mês (1 sessão de 30 min por semana), segundo o plano publicado. PT Duo e Small Group ficam "sob consulta", porque os preços do Regybox não estão no canal público.
+- **PT Individual:** desde 80 €/mês (1 sessão de 30 min por semana), segundo o plano publicado. PT Duo fica "sob consulta", porque os preços do Regybox não estão no canal público.
 - **Horário:** 107 aulas por semana (semana de 7 a 13 de dezembro; a terça-feira vem de 22 de dezembro, porque 8 de dezembro foi feriado). Instrutores: César Lopes, Adelson Junior, Lara Faustino e Daniel Lopes.
 - **Modalidades:** as 16 do briefing e mais 4 que estão no horário real (Híbrido, Upper Crush, Zumba e Step).
 

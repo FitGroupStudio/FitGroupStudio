@@ -182,10 +182,9 @@ export async function home(ctx: Ctx) {
   const env = ctx.env;
   const [types, plans, services, testimonials, faqs, rows] = await Promise.all([
     loadTypes(ctx), loadPlans(ctx),
-    // A página inicial mostra só PT Individual e Duo; o Small Group Training continua na página de treino personalizado
-    all(env, "SELECT * FROM services WHERE active = 1 AND slug <> 'small-group-training' ORDER BY sort"),
+    all(env, "SELECT * FROM services WHERE active = 1 ORDER BY sort"),
     all(env, "SELECT * FROM testimonials WHERE active = 1 AND consent_confirmed = 1 ORDER BY sort LIMIT 6"),
-    all(env, "SELECT * FROM faqs WHERE active = 1 AND answer NOT LIKE '%Small Group%' ORDER BY sort LIMIT 6"),
+    all(env, "SELECT * FROM faqs WHERE active = 1 ORDER BY sort LIMIT 6"),
     loadSchedule(ctx),
   ]);
   const s = ctx.site.settings;
@@ -266,16 +265,16 @@ ${pc ? campaignSection(plans, pc, "/") : ""}
 
 <section class="section" aria-labelledby="pt-t">
   <div class="wrap">
-    ${sectionHeadId("pt-t", "Treino personalizado", "O teu objetivo. O nosso acompanhamento.", B(ctx, "pt_intro").replace(/^Três formas/, "Duas formas"), arrowLink("/treino-personalizado", "Conhecer o treino personalizado", "btn btn-dark"))}
+    ${sectionHeadId("pt-t", "Treino personalizado", "O teu objetivo. O nosso acompanhamento.", B(ctx, "pt_intro"), arrowLink("/treino-personalizado", "Conhecer o treino personalizado", "btn btn-dark"))}
     <div class="pt-grid">
       ${ptPhoto ? html`<figure class="pt-photo">${photo(ptPhoto, "Espaço de treino personalizado do FitGroupStudio")}</figure>` : ""}
-      <div class="pt-list">${services.map((sv: any) => html`<article class="pt-item${sv.slug === "small-group-training" ? " is-featured" : ""}">
-        <p class="pt-name">${sv.name}${sv.slug === "small-group-training" ? html` <span class="pt-flag">Em destaque</span>` : ""}</p>
+      <div class="pt-list">${services.map((sv: any) => html`<article class="pt-item">
+        <p class="pt-name">${sv.name}</p>
         <h3>${sv.headline || sv.name}</h3>
         <p>${sv.summary}</p>
         ${sv.audience ? html`<p class="pt-for"><strong>Indicado para:</strong> ${sv.audience}</p>` : ""}
         <ul class="tags">${lines(sv.benefits).slice(0, 3).map((b) => html`<li>${b}</li>`)}</ul>
-        <a class="btn btn-wa" href="${wa(ctx, sv.whatsapp_message || `Olá! Tenho interesse no ${sv.name} do FitGroupStudio.`)}"${ext}>${waIcon()} Quero saber mais sobre ${sv.name === "Small Group Training" ? "Small Group" : sv.name}</a>
+        <a class="btn btn-wa" href="${wa(ctx, sv.whatsapp_message || `Olá! Tenho interesse no ${sv.name} do FitGroupStudio.`)}"${ext}>${waIcon()} Quero saber mais sobre ${sv.name}</a>
       </article>`)}</div>
     </div>
   </div>
@@ -453,14 +452,14 @@ export async function personal(ctx: Ctx) {
     </div>
     <aside class="service-side">
       ${sv.conditions ? html`<p>${icon("calendar")} ${sv.conditions}</p>` : ""}
-      <a class="btn btn-wa btn-block" href="${wa(ctx, sv.whatsapp_message || `Olá! Tenho interesse no ${sv.name} do FitGroupStudio.`)}"${ext}>${waIcon()} Quero saber mais sobre ${sv.name === "Small Group Training" ? "Small Group" : sv.name}</a>
+      <a class="btn btn-wa btn-block" href="${wa(ctx, sv.whatsapp_message || `Olá! Tenho interesse no ${sv.name} do FitGroupStudio.`)}"${ext}>${waIcon()} Quero saber mais sobre ${sv.name}</a>
       <a class="btn btn-ghost-dark btn-block" href="/interesse?servico=${sv.slug}">Prefiro que me contactem</a>
       <p class="small">Condições e horários disponíveis explicados pela nossa equipa.</p>
     </aside>
   </article>`)}
 </div></section>
 ${finalCta(ctx, "/treino-personalizado", "Olá! Gostava de saber mais sobre o treino personalizado do FitGroupStudio.")}`;
-  return layout(ctx, { title: "Treino personalizado", description: "PT Individual, PT Duo e Small Group Training em Rio Maior: avaliação física, planeamento de treino e acompanhamento próximo.", path: "/treino-personalizado", body, waMsg: "Olá! Gostava de saber mais sobre o treino personalizado do FitGroupStudio.",
+  return layout(ctx, { title: "Treino personalizado", description: "PT Individual e PT Duo em Rio Maior: avaliação física, planeamento de treino e acompanhamento próximo.", path: "/treino-personalizado", body, waMsg: "Olá! Gostava de saber mais sobre o treino personalizado do FitGroupStudio.",
     jsonLd: services.map((sv: any) => ({ "@context": "https://schema.org", "@type": "Service", name: sv.name, serviceType: "Treino personalizado", description: sv.summary, provider: { "@id": `${ctx.base}/#estudio` }, areaServed: { "@type": "City", name: "Rio Maior" }, url: `${ctx.base}/treino-personalizado#${sv.slug}` })) });
 }
 
