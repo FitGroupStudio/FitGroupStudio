@@ -16,6 +16,7 @@ export const PROMO = {
   path: "/promocao-janeiro",
   code: "promocao-janeiro-2027",
   name: "Promoção de janeiro 2027",
+  startDay: "2026-12-27", // primeiro dia da campanha (inscrições de 27 a 31 de dezembro: última semana de dezembro oferecida)
   endLocal: "2027-02-01T00:00", // hora de Lisboa: termina no fim do dia 31 de janeiro
   wa: "Olá! Vi a campanha de janeiro do FitGroupStudio e gostaria de saber mais informações.",
   // Formulário oficial de inscrição na Regybox (o mesmo que a equipa envia por mensagem). Pode ser mudado em Painel > Configurações.
@@ -42,6 +43,8 @@ function clock(ctx: Ctx) {
   return isNaN(t) ? Date.now() : t;
 }
 const isOpen = (ctx: Ctx) => clock(ctx) < Date.parse(DEADLINE);
+/** Até ao fim de 31 de dezembro mostra-se a oferta da última semana do mês (hora de Lisboa = UTC no inverno). */
+const inDecember = (ctx: Ctx) => clock(ctx) < Date.parse("2027-01-01T00:00:00Z");
 
 // Objetivos do formulário. O CRM não tem "Melhorar a saúde": fica em condição física e o texto escolhido segue na nota.
 const PROMO_GOALS: Record<string, [string, string]> = {
@@ -110,10 +113,11 @@ function countdown(ctx: Ctx) {
 }
 
 const list = (xs: string[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`);
-const faq = (names: string[], plans: string): [string, string][] => [
+const faq = (names: string[], plans: string, december: boolean): [string, string][] => [
   ["Quanto custa a inscrição?", "25€ no total: 10€ de seguro anual e 15€ de taxa de inscrição, paga uma única vez. O pagamento é feito por MB WAY."],
   ["O que inclui a promoção?", "Janeiro e fevereiro sem mensalidade, março com 50% de desconto, duas sessões de treino personalizado, acesso à FitGroupStudio Nutrition, T-shirt e saco FitGroupStudio."],
-  ["Até quando é válida a campanha?", "Até 31 de janeiro de 2027, para novas inscrições."],
+  ["Quando é válida a campanha?", "De 27 de dezembro de 2026 a 31 de janeiro de 2027, para novas inscrições."],
+  ...(december ? [["Posso inscrever-me já em dezembro?", "Sim, a partir de 27 de dezembro. A última semana de dezembro é oferta e tens direito a toda a promoção: janeiro e fevereiro sem mensalidade e março com 50% de desconto."] as [string, string]] : []),
   ["Quando começo a pagar mensalidade?", "Em março, com 50% de desconto. As mensalidades são cobradas por débito direto entre os dias 1 e 3 de cada mês."],
   ["A partir de abril, quanto vou pagar?", `A mensalidade do plano que escolheres.${plans ? ` Para quem se inscreve até 31 de janeiro: ${plans}.` : ""} Não há fidelização.`],
   ["Preciso de experiência para começar?", "Não. Podes começar sem experiência e sem estar em forma. A equipa acompanha-te desde o início."],
@@ -217,7 +221,7 @@ export async function promoPage(ctx: Ctx, f: Form | null = null, e: Errors = {},
   const sent = ctx.url.searchParams.get("enviado") === "1";
   const reviews = /^https:\/\/[^\s"<>]+$/.test(s.google_reviews_url || "") ? s.google_reviews_url : "";
   // Nomes das aulas: exatamente os do horário publicado
-  const questions = faq(types.map((t) => t.name), prices.map((p) => `${p.name} ${euro(p.current)}`).join(", "));
+  const questions = faq(types.map((t) => t.name), prices.map((p) => `${p.name} ${euro(p.current)}`).join(", "), inDecember(ctx));
   const hero = HEROES[ctx.url.searchParams.get("titulo") === "B" ? "B" : HERO_ATIVO];
   // Cartões para todas as modalidades com fotografia; as restantes ficam numa linha de texto
   const main = types.filter((t) => t.photo_id), more = types.filter((t) => !t.photo_id);
@@ -249,7 +253,7 @@ export async function promoPage(ctx: Ctx, f: Form | null = null, e: Errors = {},
       <ul class="p-plus" aria-label="Também incluído"><li>${art("pt")}<span><b>2 sessões de PT</b> grátis</span></li><li>${art("app")}<span>App <b>Nutrition</b></span></li><li>${art("shirt")}<span>T-shirt</span></li><li>${art("bag")}<span>Saco</span></li></ul>
     </div>
     <div class="p-hero-c"><div class="p-ctas">${join(ctx, "Quero aproveitar a promoção")}${talk(ctx, "Tenho dúvidas. Falar pelo WhatsApp")}</div>
-    <p class="p-fine">Exclusiva para novas inscrições, até 31/01/2027.</p></div>
+    <p class="p-fine">Exclusiva para novas inscrições, de 27/12/2026 a 31/01/2027.</p></div>
   </div>
 </section>
 
@@ -265,6 +269,7 @@ export async function promoPage(ctx: Ctx, f: Form | null = null, e: Errors = {},
     <article class="c-gift">${art("shirt")}<h3>T-shirt oficial</h3></article>
     <article class="c-gift">${art("bag")}<h3>Saco oficial</h3></article>
   </div>
+  ${inDecember(ctx) ? html`<p class="p-after"><strong>Inscreve-te entre 27 e 31 de dezembro e a última semana de dezembro é oferta.</strong></p>` : ""}
   <p class="p-after">A partir de abril aplica-se a mensalidade normal do plano escolhido. Sem fidelização.</p>
 </div></section>
 
@@ -338,7 +343,7 @@ export async function promoPage(ctx: Ctx, f: Form | null = null, e: Errors = {},
 
 <section class="p-sec p-last" id="urgencia" aria-labelledby="last-t"><div class="p-wrap">
   <div><h2 id="last-t">Janeiro é o último mês para garantir os valores atuais!</h2>
-    <p class="p-lead">A campanha é exclusiva para novas inscrições e termina a 31 de janeiro de 2027. <strong>A partir de 1 de fevereiro, as mensalidades para novas inscrições vão aumentar.</strong> Os atuais sócios mantêm as condições atuais.</p></div>
+    <p class="p-lead">A campanha é exclusiva para novas inscrições e decorre de 27 de dezembro de 2026 a 31 de janeiro de 2027. <strong>A partir de 1 de fevereiro, as mensalidades para novas inscrições vão aumentar.</strong> Os atuais sócios mantêm as condições atuais.</p></div>
   <div class="p-last-c">${countdown(ctx)}
     <ul class="p-recap">${["25€ inscrição + seguro", "Janeiro sem mensalidade", "Fevereiro sem mensalidade", "Março com 50% de desconto", "2 sessões de PT grátis", "App Nutrition", "T-shirt", "Saco"].map((x) => html`<li>${icon("check")}${x}</li>`)}</ul>
     ${join(ctx, "Garantir a minha promoção", "p-btn-dark p-btn-l")}</div>
@@ -380,7 +385,7 @@ export async function promoPage(ctx: Ctx, f: Form | null = null, e: Errors = {},
     desc: "Começa a treinar no FitGroupStudio em Rio Maior. Inscrição e seguro por 25€, janeiro e fevereiro sem mensalidade, março com 50% de desconto e duas sessões de PT grátis.",
     open: true, body,
     jsonLd: [
-      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.base}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscrições", url: `${ctx.base}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", priceValidUntil: "2027-01-31", availabilityEnds: DEADLINE, description: "Inscrição e seguro por 25€, com janeiro e fevereiro sem mensalidade e março com 50% de desconto.", eligibleCustomerType: "Novas inscrições", offeredBy: { "@id": `${ctx.base}/#estudio` } },
+      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.base}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscrições", url: `${ctx.base}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", validFrom: PROMO.startDay, priceValidUntil: "2027-01-31", availabilityEnds: DEADLINE, description: "Inscrição e seguro por 25€, com janeiro e fevereiro sem mensalidade e março com 50% de desconto.", eligibleCustomerType: "Novas inscrições", offeredBy: { "@id": `${ctx.base}/#estudio` } },
       { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: questions.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     ],
   }), { status, csp: csp(ctx), headers: { "Cache-Control": status === 200 && !sent ? "public, max-age=60" : "no-store" } });
@@ -426,7 +431,7 @@ export async function submitPromo(ctx: Ctx) {
   if (dup && !own && !newTrial) return done(false, trial);
 
   // A campanha aparece no painel (Campanhas) a partir do primeiro pedido, sem faixa pública
-  await run(ctx.env, "INSERT OR IGNORE INTO campaigns (name, code, description, starts_on, ends_on, active) VALUES (?, ?, ?, '2027-01-01', '2027-01-31', 1)", PROMO.name, PROMO.code, "Pedidos da página /promocao-janeiro");
+  await run(ctx.env, "INSERT OR IGNORE INTO campaigns (name, code, description, starts_on, ends_on, active) VALUES (?, ?, ?, '2026-12-27', '2027-01-31', 1)", PROMO.name, PROMO.code, "Pedidos da página /promocao-janeiro");
   const camp = await first<any>(ctx.env, "SELECT id FROM campaigns WHERE code = ?", PROMO.code);
   const attr = await attribution(ctx, f);
   attr.source_page = PROMO.path;
