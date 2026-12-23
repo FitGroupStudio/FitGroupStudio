@@ -89,3 +89,4 @@ docs/ARQUITETURA.md   decisões, ferramentas, limites, plano
 - Meta Pixel, GA4 e ligação às avaliações Google: Painel > Configurações. Com um ID preenchido, a página pede consentimento antes de carregar o Pixel ou o GA4. **Atualizar antes a política de cookies**, que hoje diz que o site não os usa.
 - Testemunhos: Painel > Testemunhos (com consentimento confirmado). Aparecem sozinhos na página.
 - Horário: imagem em `public/img/promo/horario-jan-2027.*` (cortada em baixo, sem o selo antigo "Oferta da 1.ª mensalidade"). A lista por dia e a tabela de preços leem a base de dados.
+- Secções recolhidas (`<details>`): horários completos, tabela de preços e pedido de contacto. Os testemunhos só aparecem se existirem no painel, ativos e com consentimento.

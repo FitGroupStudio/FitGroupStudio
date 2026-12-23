@@ -129,7 +129,7 @@ export async function funnelPage(ctx: ACtx) {
   ]);
   const EV: [string, string][] = [["click_experimental_class", "Cliques em «Marcar aula experimental»"], ["form_start", "Formulários começados"], ["form_submit", "Pedidos de aula experimental enviados"],
     ["promo_view", "Promoção de janeiro: visitas à página"], ["promo_regybox", "Promoção: cliques para a inscrição na Regybox"], ["promo_submit", "Promoção: contactos enviados"], ["promo_trial", "Promoção: pedidos de aula experimental"],
-    ["promo_wa_promocao", "WhatsApp: como funciona a promoção"], ["promo_wa_aulas", "WhatsApp: que aulas têm"], ["promo_wa_pt", "WhatsApp: treinos de PT"], ["promo_wa_app", "WhatsApp: app alimentar"], ["promo_wa_visita", "WhatsApp: visitar o estúdio"], ["promo_wa_avaliacao", "WhatsApp: marcar avaliação"], ["promo_wa_direto", "WhatsApp: falar diretamente"],
+    ["promo_wa_promocao", "WhatsApp: como funciona a promoção"], ["promo_wa_aulas", "WhatsApp: que aulas têm"], ["promo_wa_pt", "WhatsApp: treinos de PT"], ["promo_wa_app", "WhatsApp: app alimentar"], ["promo_wa_visita", "WhatsApp: visitar o estúdio"], ["promo_wa_avaliacao", "WhatsApp: marcar avaliação"], ["promo_wa_direto", "WhatsApp: falar diretamente"], ["promo_wa_campanha", "WhatsApp: botão geral da campanha"],
     ["click_whatsapp", "Cliques no WhatsApp"], ["click_phone", "Cliques para telefonar"], ["click_email", "Cliques no email"], ["play_video", "Vídeos das aulas vistos"], ["click_membership", "Cliques em planos / adesão"],
     ["click_schedule", "Cliques nos horários"], ["click_personal_training", "Cliques no treino personalizado"], ["click_nutrition", "Cliques na Nutrition"]];
   const evN = (k: string) => Number(evs.find((r: any) => r.event === k)?.n || 0);

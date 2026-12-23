@@ -64,9 +64,7 @@
   }
 
   // 4. Cliques: CTA, WhatsApp e telefone
-  var ask = $("#wa-menu");
-  if (ask) ask.addEventListener("click", function (ev) { if (ev.target === ask || ev.target.closest("[data-wa-close]")) ask.close(); });
-  var menu = $(".p-menu"), wide = window.matchMedia("(min-width: 1240px)");
+  var menu = $(".p-menu"), wide = window.matchMedia("(min-width: 1000px)");
   function syncMenu() { if (menu) menu.open = wide.matches; }
   syncMenu(); if (wide.addEventListener) wide.addEventListener("change", syncMenu);
   doc.addEventListener("click", function (ev) {
@@ -74,22 +72,14 @@
     if (menu && menu.open && !wide.matches && (!menu.contains(t) || t.closest(".p-menu a"))) menu.open = false;
     var a = t.closest("a[href]"); if (!a) return;
     var h = a.getAttribute("href");
-    if (a.hasAttribute("data-wa-open") && ask && ask.showModal) { ev.preventDefault(); ask.showModal(); return; }
     if (/wa\.me\//.test(h)) {
       var qk = a.getAttribute("data-wa") || "";
       count("click_whatsapp"); if (qk) count("promo_wa_" + qk);
       track("Contact", "click_whatsapp", { method: "WhatsApp", pergunta: qk || "geral" });
-      if (ask && ask.open) ask.close();
       return;
     }
     if (a.hasAttribute("data-join")) { count("promo_regybox"); track("InitiateCheckout", "click_regybox", { content_name: "Inscrição na Regybox" }); return; }
     if (/^tel:/.test(h)) { count("click_phone"); track("Contact", "click_phone"); return; }
-    if (a.hasAttribute("data-cta")) {
-      count("promo_cta"); track("", "click_cta", { label: a.textContent.trim().slice(0, 80) });
-      if (form) {
-        if (a.hasAttribute("data-trial")) form.elements.trial.checked = true;
-      }
-    }
   });
 
   // 5. Vídeo do topo: carrega depois da página, respeita "reduzir movimento" e poupança de dados
@@ -98,7 +88,7 @@
     var paused = false, seen = true;
     var play = function () { if (paused || !seen) { hv.pause(); return; } var p = hv.play(); if (p && p.catch) p.catch(function () {}); };
     var load = function () {
-      hv.src = hv.getAttribute(window.innerWidth < 800 ? "data-src-m" : "data-src");
+      hv.src = hv.getAttribute(window.innerWidth < 1000 ? "data-src-m" : "data-src");
       hv.addEventListener("playing", function () { hv.classList.add("is-on"); ht.hidden = false; }, { once: true });
       if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; play(); }).observe(hv);
       play();
@@ -124,7 +114,7 @@
   // 7. Entradas suaves
   if ("IntersectionObserver" in window && !still) {
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { rootMargin: "0px 0px -10% 0px" });
-    $$(".p-line.is-wide, .p-prem > *, .p-extra, .p-how li, .p-photo, .p-nut .p-phone, .p-flow li, .p-people figure, .p-types > *").forEach(function (el) {
+    $$(".p-bento > *, .p-how li, .p-flow li, .p-pics figure").forEach(function (el) {
       if (el.getBoundingClientRect().top > window.innerHeight) { el.classList.add("rv"); io.observe(el); }
     });
   }
@@ -150,6 +140,12 @@
     });
     dlg.addEventListener("close", function () { dv.pause(); dv.removeAttribute("src"); dv.load(); });
   }
+  var sd = $("[data-sched]");
+  if (sd) {
+    sd.addEventListener("toggle", function () { if (sd.open) count("click_schedule"); }, { once: true });
+    if (location.hash === "#horario") sd.open = true;
+  }
+  var fb = $("details[data-form-box]"); if (fb && location.hash === "#contacto") fb.open = true;
   // Horário: abre em tamanho real, para se conseguir ler no telemóvel
   var zoom = $("#zoom"), za = $("[data-zoom]");
   if (zoom && zoom.showModal && za) {
@@ -157,7 +153,7 @@
       ev.preventDefault();
       var holder = $("div", zoom);
       if (!holder.firstChild) { var im = doc.createElement("img"); im.src = $("img", za).currentSrc || za.href; im.alt = $("img", za).alt; im.width = 1254; im.height = 1060; holder.appendChild(im); }
-      zoom.showModal(); count("click_schedule");
+      zoom.showModal();
     });
     zoom.addEventListener("click", function (ev) { if (ev.target === zoom || ev.target.closest("[data-zoom-close]")) zoom.close(); });
   }
@@ -200,7 +196,7 @@
             track("Lead", "generate_lead", { content_name: "Promoção de janeiro 2027" }, id);
             if (d.trial) track("CompleteRegistration", "pedido_aula_experimental", { content_name: "Aula experimental" }, id + "-t");
           }
-          var card = $("[data-form-box]"); card.innerHTML = $("[data-ok-tpl]").innerHTML;
+          var card = $("[data-form-in]"); card.innerHTML = $("[data-ok-tpl]").innerHTML;
           var ok = $("[data-ok]", card); ok.focus({ preventScroll: true }); ok.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
         })
         .catch(function () { reset(); show({ _form: "Não foi possível enviar. Verifica a ligação à internet e tenta outra vez, ou fala connosco pelo WhatsApp." }); });
