@@ -99,8 +99,10 @@ const ART: Record<string, string> = {
 const art = (n: string) => raw(`<svg class="p-art" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[n]}</svg>`);
 
 const signupUrl = (ctx: Ctx) => (/^https:\/\/[^\s"<>]+$/.test(ctx.site.settings.regybox_signup_url || "") ? ctx.site.settings.regybox_signup_url : PROMO.regybox);
-/** Inscrição: vai sempre direto ao formulário da Regybox. */
-const join = (ctx: Ctx, label: string, cls = "") => html`<a class="p-btn ${cls}" href="${signupUrl(ctx)}" rel="noopener" data-join>${label}</a>`;
+/** Antes do primeiro dia da campanha, os botões de inscrição levam ao formulário de contacto (hora de Lisboa = UTC no inverno). */
+const beforeStart = (ctx: Ctx) => clock(ctx) < Date.parse(`${PROMO.startDay}T00:00:00Z`);
+/** Inscrição: vai direto ao formulário da Regybox (a partir do primeiro dia da campanha). */
+const join = (ctx: Ctx, label: string, cls = "") => beforeStart(ctx) ? html`<a class="p-btn ${cls}" href="#contacto">Quero ser avisado</a>` : html`<a class="p-btn ${cls}" href="${signupUrl(ctx)}" rel="noopener" data-join>${label}</a>`;
 /** WhatsApp: abre a conversa com o número oficial e a mensagem da campanha. */
 const talk = (ctx: Ctx, label: string, cls = "") => html`<a class="p-btn p-btn-wa ${cls}" href="${waLink(ctx.site.settings.whatsapp, PROMO.wa)}"${ext} data-wa="campanha">${waIcon()}${label}</a>`;
 
@@ -199,7 +201,7 @@ function leadForm(ctx: Ctx, f: Form | null, e: Errors) {
   <div class="p-wide">${consentBlock(ctx, f, e)}</div>
   ${attributionFields(ctx.url, PROMO.path)}
   <div class="p-wide">${turnstile(ctx)}</div>
-  <button class="p-btn p-btn-dark p-wide" type="submit">Quero ser contactado</button>
+  <button class="p-btn p-btn-dark p-wide" type="submit">${beforeStart(ctx) ? "Quero ser avisado" : "Quero ser contactado"}</button>
 </form>`;
 }
 const success = () => html`<div class="p-ok" tabindex="-1" data-ok>${icon("check", "p-ok-ic")}<h3>Obrigado pelo teu interesse!</h3><p>Recebemos os teus dados. A equipa FitGroupStudio entrará em contacto contigo para te ajudar a dar o primeiro passo.</p></div>`;
@@ -355,17 +357,17 @@ export async function promoPage(ctx: Ctx, f: Form | null = null, e: Errors = {},
 
 <section class="p-sec p-step" id="inscricao" aria-labelledby="step-t"><div class="p-wrap">
   <div><h2 id="step-t">Estás a um passo de começar!</h2>
-    <p class="p-lead">A tua inscrição é feita na plataforma Regybox, que abre a partir desta página.</p></div>
-  <div class="p-prep"><h3>Prepara antes de abrir</h3>${ticks(["Os teus dados pessoais", "O teu telemóvel e email", "O teu IBAN, para o débito direto"])}
+    <p class="p-lead">${beforeStart(ctx) ? "As inscrições da campanha abrem a 27 de dezembro, na plataforma Regybox. Até lá, deixa o teu contacto e avisamos-te." : "A tua inscrição é feita na plataforma Regybox, que abre a partir desta página."}</p></div>
+  <div class="p-prep"><h3>${beforeStart(ctx) ? "Prepara para o dia da inscrição" : "Prepara antes de abrir"}</h3>${ticks(["Os teus dados pessoais", "O teu telemóvel e email", "O teu IBAN, para o débito direto"])}
     ${join(ctx, "Continuar para a inscrição", "p-btn-l")}</div>
-  <dl><div><dt>Agora</dt><dd>25€ por MB WAY. O número está no formulário.</dd></div><div><dt>Março</dt><dd>Metade da mensalidade, por débito direto.</dd></div><div><dt>Desde abril</dt><dd>A mensalidade do teu plano, cobrada entre os dias 1 e 3 de cada mês.</dd></div><div><dt>Fidelização</dt><dd>Nenhuma. Não há período mínimo.</dd></div></dl>
+  <dl><div><dt>${beforeStart(ctx) ? "Na inscrição" : "Agora"}</dt><dd>25€ por MB WAY. O número está no formulário.</dd></div><div><dt>Março</dt><dd>Metade da mensalidade, por débito direto.</dd></div><div><dt>Desde abril</dt><dd>A mensalidade do teu plano, cobrada entre os dias 1 e 3 de cada mês.</dd></div><div><dt>Fidelização</dt><dd>Nenhuma. Não há período mínimo.</dd></div></dl>
 </div></section>
 
 <section class="p-sec p-paper" id="whatsapp" aria-labelledby="ask-t"><div class="p-wrap p-help">
   <div class="p-ask"><h2 id="ask-t">Tens dúvidas? Estamos aqui para te ajudar.</h2><p>Escolhe o assunto que pretendes esclarecer e fala diretamente com a nossa equipa.</p>
     <ul>${WA_QS.map(([k, ic, t, m]) => html`<li><a href="${waLink(s.whatsapp, m)}"${ext} data-wa="${k}">${icon(ic)}<span>${t}</span>${icon("arrow", "ic p-go")}</a></li>`)}</ul>
     <a class="p-btn p-btn-wa" href="${waLink(s.whatsapp, WA_DIRECT)}"${ext} data-wa="direto">${waIcon()}Prefiro falar diretamente</a></div>
-  <div class="p-card" id="contacto" data-form-in>${sent ? success() : html`<h2>Ainda não estás pronto para te inscrever?</h2><p class="p-form-i">Deixa o teu contacto e a nossa equipa ajuda-te.</p>${leadForm(ctx, f, e)}`}</div>
+  <div class="p-card" id="contacto" data-form-in>${sent ? success() : html`${beforeStart(ctx) ? html`<h2>As inscrições abrem a 27 de dezembro.</h2><p class="p-form-i">Deixa o teu contacto e a nossa equipa avisa-te.</p>` : html`<h2>Ainda não estás pronto para te inscrever?</h2><p class="p-form-i">Deixa o teu contacto e a nossa equipa ajuda-te.</p>`}${leadForm(ctx, f, e)}`}</div>
   ${sent ? "" : html`<template data-ok-tpl>${success()}</template>`}
 </div></section>
 
@@ -437,7 +439,7 @@ export async function submitPromo(ctx: Ctx) {
   attr.source_page = PROMO.path;
   attr.campaign_id = camp?.id ?? attr.campaign_id;
 
-  const message = [`[${PROMO.name}] Objetivo: ${goal[0]}.`, trial ? "Quer marcar aula experimental." : "", own ? `Mensagem: ${own}` : ""].filter(Boolean).join(" ");
+  const message = [`[${PROMO.name}] Objetivo: ${goal[0]}.`, beforeStart(ctx) ? "Quer ser avisado da abertura das inscrições (27 de dezembro)." : "", trial ? "Quer marcar aula experimental." : "", own ? `Mensagem: ${own}` : ""].filter(Boolean).join(" ");
   const { id, stmts, reused } = await upsertLead(ctx, { ...c, goal: goal[1], message, form: trial ? "aula_experimental" : "adesao" }, attr, f, "promoção de janeiro");
   if (reused) {
     stmts.push(ctx.env.DB.prepare("UPDATE leads SET campaign_id = COALESCE(campaign_id, ?) WHERE id = ?").bind(attr.campaign_id, id));
@@ -448,6 +450,6 @@ export async function submitPromo(ctx: Ctx) {
   if (trial && (!dup || newTrial)) stmts.push(ctx.env.DB.prepare("INSERT INTO events_daily (day, event, path, count) VALUES (?, 'promo_trial', ?, 1) ON CONFLICT(day, event, path) DO UPDATE SET count = count + 1").bind(lisbonParts().day, PROMO.path));
   await ctx.env.DB.batch(stmts); // se falhar, lança erro: nunca é mostrada uma mensagem de sucesso sem dados guardados
   await notifyAdmin(ctx.env, ctx.base, "Novo pedido da promoção de janeiro.");
-  await mailLead(ctx, `Novo pedido da promoção de janeiro${trial ? " (aula experimental)" : ""}`, c, [["Objetivo", goal[0]], ["Aula experimental", trial ? "Sim" : "Não"], ["Mensagem", own]], `/admin/leads/${id}`);
+  await mailLead(ctx, `Novo pedido da promoção de janeiro${trial ? " (aula experimental)" : ""}`, c, [["Objetivo", goal[0]], ["Aula experimental", trial ? "Sim" : "Não"], ...(beforeStart(ctx) ? [["Pedido", "Quer ser avisado da abertura das inscrições (27 de dezembro)"] as [string, string]] : []), ["Mensagem", own]], `/admin/leads/${id}`);
   return done(!dup, trial);
 }
