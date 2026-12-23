@@ -25,6 +25,17 @@
   if (external || q.get("utm_source") || q.get("gclid")) put("lp", location.pathname);
   if (!doc.referrer || external) { beacon("/api/hit", { r: doc.referrer || "", u: q.get("utm_source") || (q.get("gclid") ? "google" : "") }); count("promo_view"); }
 
+  // De onde veio quem clica para a inscrição (contagem anónima, sem cookies)
+  function origin() {
+    var src = (q.get("utm_source") || "").toLowerCase(), med = (q.get("utm_medium") || "").toLowerCase(), r = external ? ref : "", all = src + " " + r;
+    var paid = /paid|cpc|ads|anunc/.test(med) || !!q.get("gclid"), ig = /instagram|^ig\b/.test(all.trim()), fb = /facebook|^fb\b|^meta\b/.test(all.trim());
+    if (ig) return paid ? "ig_ads" : "social";
+    if (fb) return paid ? "fb_ads" : "social";
+    if (/whatsapp|wa\.me/.test(all)) return "whatsapp";
+    if (/google/.test(all) || q.get("gclid")) return "google";
+    return src || r ? "outro" : "direto";
+  }
+
   // 3. Meta Pixel e GA4: só com IDs configurados e depois de aceitar
   var pixel = doc.body.getAttribute("data-pixel"), ga = doc.body.getAttribute("data-ga"), on = false, box = $("[data-consent]");
   function script(src) { var s = doc.createElement("script"); s.async = true; s.src = src; doc.head.appendChild(s); }
@@ -75,10 +86,10 @@
     if (/wa\.me\//.test(h)) {
       var qk = a.getAttribute("data-wa") || "";
       count("click_whatsapp"); if (qk) count("promo_wa_" + qk);
-      track("Contact", "click_whatsapp", { method: "WhatsApp", pergunta: qk || "geral" });
+      track("Contact", qk && qk !== "campanha" && qk !== "direto" ? "click_whatsapp_faq" : "click_whatsapp", { method: "WhatsApp", pergunta: qk || "geral" });
       return;
     }
-    if (a.hasAttribute("data-join")) { count("promo_regybox"); track("InitiateCheckout", "click_regybox", { content_name: "Inscrição na Regybox" }); return; }
+    if (a.hasAttribute("data-join")) { count("promo_regybox"); count("promo_rb_" + origin()); track("InitiateCheckout", "click_regybox", { content_name: "Inscrição na Regybox" }); return; }
     if (/^tel:/.test(h)) { count("click_phone"); track("Contact", "click_phone"); return; }
   });
 
@@ -114,9 +125,15 @@
   // 7. Entradas suaves
   if ("IntersectionObserver" in window && !still) {
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { rootMargin: "0px 0px -10% 0px" });
-    $$(".p-bento > *, .p-how li, .p-flow li, .p-pics figure").forEach(function (el) {
+    $$(".p-bento > *, .p-flow li, .p-pics figure").forEach(function (el) {
       if (el.getBoundingClientRect().top > window.innerHeight) { el.classList.add("rv"); io.observe(el); }
     });
+  }
+
+  // Secções vistas (uma vez por visita)
+  if ("IntersectionObserver" in window) {
+    var seenIo = new IntersectionObserver(function (es) { es.forEach(function (x) { if (!x.isIntersecting) return; seenIo.unobserve(x.target); var n = x.target.getAttribute("data-seen"); count(n); track("", n === "promo_offer_view" ? "view_promotion" : "view_nutrition"); }); }, { threshold: .25 });
+    $$("[data-seen]").forEach(function (x) { seenIo.observe(x); });
   }
 
   // 8. Barra inferior no telemóvel: aparece quando os botões do topo saem do ecrã e sai da frente enquanto se escreve no formulário
@@ -124,7 +141,7 @@
   if (bar && top && "IntersectionObserver" in window) {
     var vis = { t: true, f: false }, paint = function () { doc.body.classList.toggle("has-bar", !vis.t && !vis.f); };
     new IntersectionObserver(function (es) { vis.t = es[0].isIntersecting; paint(); }).observe(top);
-    if (form) new IntersectionObserver(function (es) { vis.f = es[0].isIntersecting; paint(); }, { rootMargin: "-30% 0px -30% 0px" }).observe(form);
+    if (form) new IntersectionObserver(function (es) { vis.f = es[0].isIntersecting; paint(); }, { rootMargin: "-20% 0px -20% 0px" }).observe(form);
   }
 
   // 9. Vídeos das modalidades e mapa: só quando pedidos
@@ -141,11 +158,21 @@
     dlg.addEventListener("close", function () { dv.pause(); dv.removeAttribute("src"); dv.load(); });
   }
   var sd = $("[data-sched]");
+  function openSched() { if (sd) sd.open = true; }
+  $$("[data-open-sched]").forEach(function (a) { a.addEventListener("click", openSched); });
   if (sd) {
-    sd.addEventListener("toggle", function () { if (sd.open) count("click_schedule"); }, { once: true });
-    if (location.hash === "#horario") sd.open = true;
+    sd.addEventListener("toggle", function () { if (sd.open) { count("click_schedule"); track("", "view_schedule"); } }, { once: true });
+    if (/^#horario/.test(location.hash)) sd.open = true;
   }
-  var fb = $("details[data-form-box]"); if (fb && location.hash === "#contacto") fb.open = true;
+  // Setas do carrossel das modalidades
+  var mods = $("[data-mods]"), arrows = $("[data-arrows]");
+  if (mods && arrows) {
+    arrows.hidden = false;
+    arrows.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-dir]"); if (!b) return;
+      mods.scrollBy({ left: Number(b.getAttribute("data-dir")) * Math.max(220, mods.clientWidth * .7), behavior: still ? "auto" : "smooth" });
+    });
+  }
   // Horário: abre em tamanho real, para se conseguir ler no telemóvel
   var zoom = $("#zoom"), za = $("[data-zoom]");
   if (zoom && zoom.showModal && za) {
@@ -193,8 +220,8 @@
           if (!d.ok) { reset(); show(d.errors || {}); return; }
           if (d.created) {
             var id = "fgs-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
-            track("Lead", "generate_lead", { content_name: "Promoção de janeiro 2027" }, id);
-            if (d.trial) track("CompleteRegistration", "pedido_aula_experimental", { content_name: "Aula experimental" }, id + "-t");
+            track("Lead", "lead_submit", { content_name: "Promoção de janeiro 2027" }, id);
+            if (d.trial) track("CompleteRegistration", "click_trial_request", { content_name: "Aula experimental" }, id + "-t");
           }
           var card = $("[data-form-in]"); card.innerHTML = $("[data-ok-tpl]").innerHTML;
           var ok = $("[data-ok]", card); ok.focus({ preventScroll: true }); ok.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });

@@ -826,7 +826,7 @@ async function leadsList(ctx) {
   ]);
   const cnt = Object.fromEntries(counts.map((c) => [c.status, c.n]));
   const more = rows.length > PAGE;
-  const list = rows.slice(0, PAGE);
+  const list2 = rows.slice(0, PAGE);
   const now = nowIso();
   const exportUrl = `/admin/leads.csv${ctx.url.search}`;
   return adminPage(ctx, "Leads", html`
@@ -851,14 +851,14 @@ async function leadsList(ctx) {
 </form>
 <div class="table-wrap"><table class="table">
 <thead><tr><th>Nome</th><th>Estado</th><th>Modalidade</th><th>Origem</th><th>Entrada</th><th>Próximo contacto</th><th>Responsável</th><th></th></tr></thead>
-<tbody>${list.map((l) => html`<tr>
+<tbody>${list2.map((l) => html`<tr>
   <td><a href="/admin/leads/${l.id}"><strong>${l.name}</strong></a><br><span class="small">${l.phone || ""} · ${FORMS[l.form] || l.form}</span></td>
   <td>${statusPill(l.status)}</td><td>${l.tname || "\u2014"}</td><td>${CHANNELS[l.channel] || l.channel}</td>
   <td>${fmtDate(l.created_at, true)}</td>
   <td class="${l.next_contact_at && l.next_contact_at < now ? "late" : ""}">${fmtDate(l.next_contact_at, true) || "\u2014"}</td>
   <td>${l.owner || "\u2014"}</td>
   <td class="actions">${l.phone ? html`<a href="https://wa.me/${waPhone(l.phone)}" target="_blank" rel="noopener">WhatsApp</a>` : ""}</td></tr>`)}
-${list.length ? "" : html`<tr><td colspan="8" class="empty">Nenhum lead encontrado com estes filtros.</td></tr>`}</tbody></table></div>
+${list2.length ? "" : html`<tr><td colspan="8" class="empty">Nenhum lead encontrado com estes filtros.</td></tr>`}</tbody></table></div>
 ${pager(ctx.url, p, more)}`);
 }
 __name(leadsList, "leadsList");
@@ -1392,6 +1392,15 @@ async function funnelPage(ctx) {
     ["promo_wa_avaliacao", "WhatsApp: marcar avalia\xE7\xE3o"],
     ["promo_wa_direto", "WhatsApp: falar diretamente"],
     ["promo_wa_campanha", "WhatsApp: bot\xE3o geral da campanha"],
+    ["promo_offer_view", "Promo\xE7\xE3o: viram a oferta"],
+    ["promo_nutrition_view", "Promo\xE7\xE3o: viram a Nutrition"],
+    ["promo_rb_ig_ads", "Cliques para a inscri\xE7\xE3o: an\xFAncios Instagram"],
+    ["promo_rb_fb_ads", "Cliques para a inscri\xE7\xE3o: an\xFAncios Facebook"],
+    ["promo_rb_social", "Cliques para a inscri\xE7\xE3o: redes sociais, sem an\xFAncio"],
+    ["promo_rb_whatsapp", "Cliques para a inscri\xE7\xE3o: WhatsApp"],
+    ["promo_rb_google", "Cliques para a inscri\xE7\xE3o: Google"],
+    ["promo_rb_direto", "Cliques para a inscri\xE7\xE3o: acesso direto"],
+    ["promo_rb_outro", "Cliques para a inscri\xE7\xE3o: outra origem"],
     ["click_whatsapp", "Cliques no WhatsApp"],
     ["click_phone", "Cliques para telefonar"],
     ["click_email", "Cliques no email"],
@@ -3867,9 +3876,10 @@ var WA_QS = [
   ["app", "leaf", "Como funciona a app de acompanhamento alimentar?", "Ol\xE1! Gostaria de saber mais sobre a FitGroupStudio Nutrition e o acompanhamento alimentar inclu\xEDdo na promo\xE7\xE3o."],
   ["visita", "pin", "Posso visitar o est\xFAdio?", "Ol\xE1! Gostaria de visitar o FitGroupStudio e conhecer o espa\xE7o. Como posso combinar uma visita?"]
 ];
-var WA_DIRECT = "Ol\xE1! Gostaria de falar com a equipa FitGroupStudio sobre a campanha de janeiro.";
-var NAMES = { "abs-bracos": "Core & Arms", gluteo: "Full Booty", "gluteo-abs": "Booty & Abs", bracos: "Upper Crush" };
-var V = "5";
+var WA_DIRECT = "Ol\xE1! Gostaria de falar diretamente com a equipa do FitGroupStudio.";
+var HEROES = { A: { title: "2027 come\xE7a com uma decis\xE3o. A tua!" }, B: { title: "Come\xE7a a treinar por apenas 25\u20AC!" } };
+var HERO_ATIVO = "A";
+var V = "6";
 var DEADLINE = lisbonLocalToIso(PROMO.endLocal);
 function clock(ctx) {
   const t = ["localhost", "127.0.0.1"].includes(ctx.url.hostname) ? Date.parse(ctx.url.searchParams.get("agora") || "") : NaN;
@@ -3879,11 +3889,11 @@ __name(clock, "clock");
 var isOpen = /* @__PURE__ */ __name((ctx) => clock(ctx) < Date.parse(DEADLINE), "isOpen");
 var PROMO_GOALS = {
   perder_peso: ["Perder peso", "perder_peso"],
-  tonificar: ["Tonificar o corpo", "tonificar"],
+  tonificar: ["Tonificar", "tonificar"],
   saude: ["Melhorar a sa\xFAde", "condicao_fisica"],
-  condicao_fisica: ["Ganhar condi\xE7\xE3o f\xEDsica", "condicao_fisica"],
-  mobilidade: ["Melhorar a postura e mobilidade", "mobilidade"],
-  comecar: ["Come\xE7ar a praticar exerc\xEDcio", "comecar"],
+  comecar: ["Come\xE7ar a treinar", "comecar"],
+  mobilidade: ["Melhorar a postura e a mobilidade", "mobilidade"],
+  conhecer: ["Conhecer as aulas", "outro"],
   outro: ["Outro", "outro"]
 };
 function tracking(ctx) {
@@ -3905,11 +3915,17 @@ var IMG = {
   grupo: "5cdce5bef803e52977b54f7b730df6d28bb9bc8af919caee4d215ce2a7b9a72c",
   equipa: "5ffc6d8603dd4b9cacae6dee7c75735339ca7369808799c393de82b7efcd179d",
   step: "e1f324156fade8c0ffb8989a9f7f6fad5d36d251ede97daf8b8a4daf325b7f75",
-  sala: "eb0b8b680c69907fcb0cceb1e9d0f18fe6686f243a476c8754575a52617492e3"
+  sala: "eb0b8b680c69907fcb0cceb1e9d0f18fe6686f243a476c8754575a52617492e3",
+  bola: "8b1a0da6e4ee46c93e860bbfca62301525d4833abc3377d500a63312cefcdffd",
+  zumba: "80b09809b3ddfa06c71dc7370c9483a2f44f8d579c68e9ec957a458bdfac8d04",
+  instrutor: "98a0345921d73e0afc2d4360e46749d461ab546fc362368a587d51f8081230ed"
 };
 var pic = /* @__PURE__ */ __name((id, alt, w, h, sizes, full = 1200) => html`<img src="${mediaUrl(id)}&w=640" srcset="${mediaUrl(id)}&w=640 640w, ${mediaUrl(id)} ${full}w" sizes="${sizes}" alt="${alt}" width="${w}" height="${h}" loading="lazy" decoding="async">`, "pic");
 var ptPic = /* @__PURE__ */ __name((alt) => html`<picture><source type="image/avif" srcset="/img/promo/pt-acao.avif"><img src="/img/promo/pt-acao.webp" alt="${alt}" width="540" height="640" loading="lazy" decoding="async"></picture>`, "ptPic");
 var ART = {
+  pt: '<path d="M22 32h20M16 20v24M10 25v14M48 20v24M54 25v14M22 24v16M42 24v16"/>',
+  one: '<circle cx="32" cy="17" r="8"/><path d="M16 54V44a12 12 0 0 1 12-12h8a12 12 0 0 1 12 12v10"/>',
+  duo: '<circle cx="21" cy="19" r="7"/><circle cx="44" cy="19" r="7"/><path d="M7 53v-8a11 11 0 0 1 11-11h6a11 11 0 0 1 9 5 11 11 0 0 1 9-5h4a11 11 0 0 1 11 11v8M32 53v-8"/>',
   shirt: '<path d="M23 10 8 18l5 13 7-3v26h24V28l7 3 5-13-15-8c-1.500 5-5 7-9 7s-7.500-2-9-7Z"/>',
   bag: '<path d="M8 27h48v22a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5V27Z"/><path d="M21 34v-12a11 11 0 0 1 22 0v12M8 40h48M28 37h8v6h-8z"/>',
   app: '<rect x="18" y="7" width="28" height="50" rx="6"/><path d="M28 13h8M25 41c0-9 5-15 15-16-1 11-6 16-15 16Zm0 6 8-12"/>'
@@ -3926,23 +3942,33 @@ function countdown2(ctx) {
 </div>`;
 }
 __name(countdown2, "countdown");
-var FAQ = [
-  ["O que inclui a promo\xE7\xE3o?", "Pagas 25\u20AC pela inscri\xE7\xE3o e pelo seguro. Janeiro e fevereiro n\xE3o t\xEAm mensalidade e mar\xE7o tem 50% de desconto. Recebes tamb\xE9m duas sess\xF5es de treino personalizado, acesso \xE0 FitGroupStudio Nutrition, uma T-shirt e um saco FitGroupStudio."],
-  ["Preciso de experi\xEAncia para come\xE7ar?", "N\xE3o. Podes come\xE7ar sem experi\xEAncia e ter\xE1s acompanhamento dos nossos instrutores."],
-  ["Como funcionam as duas sess\xF5es de PT gratuitas?", "S\xE3o duas sess\xF5es de treino personalizado inclu\xEDdas na campanha, para come\xE7ares com orienta\xE7\xE3o profissional."],
-  ["Posso visitar o est\xFAdio antes de me inscrever?", "Sim. Fala connosco pelo WhatsApp para combinar uma visita."],
-  ["Os pre\xE7os v\xE3o aumentar em fevereiro?", "Sim, as mensalidades para novas inscri\xE7\xF5es aumentam a partir de 1 de fevereiro de 2027. Os s\xF3cios atuais mant\xEAm as condi\xE7\xF5es atuais."]
-];
+var list = /* @__PURE__ */ __name((xs) => xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} e ${xs[xs.length - 1]}`, "list");
+var faq2 = /* @__PURE__ */ __name((names, plans2) => [
+  ["Quanto custa a inscri\xE7\xE3o?", "25\u20AC no total: 10\u20AC de seguro anual e 15\u20AC de taxa de inscri\xE7\xE3o, paga uma \xFAnica vez. O pagamento \xE9 feito por MB WAY."],
+  ["O que inclui a promo\xE7\xE3o?", "Janeiro e fevereiro sem mensalidade, mar\xE7o com 50% de desconto, duas sess\xF5es de treino personalizado, acesso \xE0 FitGroupStudio Nutrition, T-shirt e saco FitGroupStudio."],
+  ["At\xE9 quando \xE9 v\xE1lida a campanha?", "At\xE9 31 de janeiro de 2027, para novas inscri\xE7\xF5es."],
+  ["Quando come\xE7o a pagar mensalidade?", "Em mar\xE7o, com 50% de desconto. As mensalidades s\xE3o cobradas por d\xE9bito direto entre os dias 1 e 3 de cada m\xEAs."],
+  ["A partir de abril, quanto vou pagar?", `A mensalidade do plano que escolheres.${plans2 ? ` Para quem se inscreve at\xE9 31 de janeiro: ${plans2}.` : ""} N\xE3o h\xE1 fideliza\xE7\xE3o.`],
+  ["Preciso de experi\xEAncia para come\xE7ar?", "N\xE3o. Podes come\xE7ar sem experi\xEAncia e sem estar em forma. A equipa acompanha-te desde o in\xEDcio."],
+  ["As aulas s\xE3o acompanhadas?", "Sim. Todas as aulas de grupo s\xE3o acompanhadas por instrutor."],
+  ["Que modalidades existem?", `${list(names)}.`],
+  ["Como funcionam as duas sess\xF5es de PT gratuitas?", "S\xE3o duas sess\xF5es de treino personalizado inclu\xEDdas na campanha, para come\xE7ares com orienta\xE7\xE3o individual de um instrutor."],
+  ["Como funciona a FitGroupStudio Nutrition?", "Fazes uma avalia\xE7\xE3o f\xEDsica com um instrutor. Com o teu consentimento, a app recebe esses dados e ajusta o teu planeamento alimentar."],
+  ["Posso visitar o est\xFAdio?", "Sim. Fala connosco pelo WhatsApp para combinar uma visita."],
+  ["Onde fica o FitGroupStudio?", "No Pavilh\xE3o Multiusos de Rio Maior, Sala 31, com estacionamento \xE0 porta."],
+  ["Os pre\xE7os v\xE3o aumentar em fevereiro?", "Sim. As mensalidades para novas inscri\xE7\xF5es aumentam a partir de 1 de fevereiro de 2027."],
+  ["Os atuais s\xF3cios tamb\xE9m recebem esta promo\xE7\xE3o?", "N\xE3o. A campanha \xE9 exclusiva para novas inscri\xE7\xF5es. Os atuais s\xF3cios mant\xEAm os valores e as condi\xE7\xF5es atuais."]
+], "faq");
 var _a3;
 function shell(ctx, o) {
   const s = ctx.site.settings;
   const canonical = `${ctx.url.origin}${PROMO.path}`;
   const wa2 = waLink(s.whatsapp, o.open ? PROMO.wa : s.whatsapp_default_msg);
   const t = tracking(ctx);
-  const nav = [["#oferta", "Oferta"], ["#beneficios", "Benef\xEDcios"], ["#estudio", "Sobre o est\xFAdio"], ["#contactos", "Contactos"]];
+  const nav = [["#oferta", "A oferta"], ["#estudio", "O est\xFAdio"], ["#modalidades", "As aulas"], ["#whatsapp", "D\xFAvidas"]];
   const logo2 = !s.logo_id ? html`<b>FitGroupStudio</b>` : html`<img src="${mediaUrl(s.logo_id)}&w=640" alt="FitGroupStudio" width="121" height="46">`;
   return html(_a3 || (_a3 = __template(['<!doctype html>\n<html lang="pt-PT">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<title>', '</title>\n<meta name="description" content="', '">\n<link rel="canonical" href="', '">\n', '\n<meta property="og:type" content="website"><meta property="og:locale" content="pt_PT"><meta property="og:site_name" content="FitGroupStudio">\n<meta property="og:title" content="', '"><meta property="og:description" content="', '"><meta property="og:url" content="', '">\n<meta property="og:image" content="', "/img/promo/og.jpg?v=", '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Campanha de janeiro de 2027 do FitGroupStudio, em Rio Maior">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="theme-color" content="#070707">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">\n<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>\n', '\n<link rel="stylesheet" href="/css/promo.css?v=', '">\n<script type="application/ld+json">', "<\/script>\n</head>\n<body", '>\n<a class="p-skip" href="#conteudo">Saltar para o conte\xFAdo</a>\n<header class="p-header"><div class="p-wrap">\n  <a class="p-logo" href="', '/" aria-label="FitGroupStudio, p\xE1gina inicial">', "</a>\n  ", '\n</div></header>\n<main id="conteudo">', '</main>\n<footer class="p-footer"><div class="p-wrap">\n  <div class="p-foot-top">', '<ul><li><a href="', '/">fitgroupstudio.pt</a></li>', "", "", '</ul></div>\n  <ul class="p-legal"><li>\xA9 ', ' FitGroupStudio, Rio Maior</li><li><a href="/privacidade">Privacidade</a></li><li><a href="/cookies">Cookies</a></li><li><a href="/tratamento-de-dados">Tratamento de dados</a></li><li><a href="/termos">Termos</a></li><li><a href="https://www.livroreclamacoes.pt"', ">Livro de Reclama\xE7\xF5es</a></li>", '</ul>\n</div></footer>\n<aside aria-label="Contacto r\xE1pido"><a class="p-wa" href="', '"', ' data-wa="campanha" aria-label="Falar connosco pelo WhatsApp">', "</a></aside>\n", "\n", "\n", "\n", '\n<script src="/js/promo.js?v=', '" defer><\/script>\n</body>\n</html>'])), o.title, o.desc, canonical, o.noindex ? raw('<meta name="robots" content="noindex">') : raw('<meta name="robots" content="index,follow,max-image-preview:large">'), o.title, o.desc, canonical, ctx.url.origin, V, o.open ? raw('<link rel="preload" as="image" type="image/avif" media="(min-width: 1000px)" href="/img/promo/hero-d.avif" fetchpriority="high"><link rel="preload" as="image" type="image/avif" media="(max-width: 999px)" href="/img/promo/hero-m.avif" fetchpriority="high">') : "", V, raw(JSON.stringify([gymJsonLd(ctx), ...o.jsonLd || []]).replace(/</g, "\\u003c")), t.any ? html` data-pixel="${t.pixel}" data-ga="${t.ga}"` : "", ctx.base, logo2, o.open ? html`<nav aria-label="Secções da página"><details class="p-menu"><summary aria-label="Menu"><i></i><i></i></summary><ul>${nav.map(([h, l]) => html`<li><a href="${h}">${l}</a></li>`)}</ul></details></nav>
-  ${join(ctx, "Aproveitar promo\xE7\xE3o", "p-btn-s")}` : "", o.body, logo2, ctx.base, s.instagram ? html`<li><a href="${s.instagram}"${ext2}>Instagram</a></li>` : "", s.facebook ? html`<li><a href="${s.facebook}"${ext2}>Facebook</a></li>` : "", s.mobile ? html`<li><a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a></li>` : "", lisbonParts().day.slice(0, 4), ext2, t.any ? html`<li><button type="button" data-consent-open>Preferências de cookies</button></li>` : "", wa2, ext2, waIcon(), o.open ? html`<aside class="p-bar" data-bar aria-label="Inscrição e contacto">${join(ctx, "Aproveitar promo\xE7\xE3o", "p-btn-s")}${talk(ctx, "WhatsApp", "p-btn-s")}</aside>` : "", t.any ? html`<section class="p-consent" data-consent hidden aria-label="Cookies"><p>Queremos usar cookies ${t.pixel && t.ga ? "da Meta e da Google" : t.pixel ? "da Meta" : "da Google"} para medir os resultados desta campanha. Só são ativados se aceitares. <a href="/cookies">Saber mais</a></p><div><button type="button" class="p-btn p-btn-s p-btn-line" data-consent-set="0">Recusar</button><button type="button" class="p-btn p-btn-s p-btn-line" data-consent-set="1">Aceitar</button></div></section>` : "", o.open ? html`<dialog class="p-zoom" id="zoom" aria-label="Horário das aulas ampliado"><button type="button" data-zoom-close aria-label="Fechar">${icon("x")}</button><div tabindex="0"></div></dialog>` : "", videoDialog(), V);
+  ${join(ctx, "Inscrever-me", "p-btn-s")}` : "", o.body, logo2, ctx.base, s.instagram ? html`<li><a href="${s.instagram}"${ext2}>Instagram</a></li>` : "", s.facebook ? html`<li><a href="${s.facebook}"${ext2}>Facebook</a></li>` : "", s.mobile ? html`<li><a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a></li>` : "", lisbonParts().day.slice(0, 4), ext2, t.any ? html`<li><button type="button" data-consent-open>Preferências de cookies</button></li>` : "", wa2, ext2, waIcon(), o.open ? html`<aside class="p-bar" data-bar aria-label="Inscrição e contacto">${join(ctx, "Aproveitar promo\xE7\xE3o", "p-btn-s")}${talk(ctx, "WhatsApp", "p-btn-s")}</aside>` : "", t.any ? html`<section class="p-consent" data-consent hidden aria-label="Cookies"><p>Queremos usar cookies ${t.pixel && t.ga ? "da Meta e da Google" : t.pixel ? "da Meta" : "da Google"} para medir os resultados desta campanha. Só são ativados se aceitares. <a href="/cookies">Saber mais</a></p><div><button type="button" class="p-btn p-btn-s p-btn-line" data-consent-set="0">Recusar</button><button type="button" class="p-btn p-btn-s p-btn-line" data-consent-set="1">Aceitar</button></div></section>` : "", o.open ? html`<dialog class="p-zoom" id="zoom" aria-label="Horário das aulas ampliado"><button type="button" data-zoom-close aria-label="Fechar">${icon("x")}</button><div tabindex="0"></div></dialog>` : "", videoDialog(), V);
 }
 __name(shell, "shell");
 function leadForm(ctx, f, e) {
@@ -3969,7 +3995,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
   if (!isOpen(ctx)) return closedPage(ctx);
   const s = ctx.site.settings;
   const [types, quotes, sched] = await Promise.all([
-    all(ctx.env, `SELECT t.slug, t.name, t.photo_id FROM class_types t WHERE t.active = 1 AND t.archived = 0
+    all(ctx.env, `SELECT t.slug, t.name, t.summary, t.photo_id FROM class_types t WHERE t.active = 1 AND t.archived = 0
       AND EXISTS (SELECT 1 FROM class_schedules c WHERE c.class_type_id = t.id AND c.published = 1)
       ORDER BY (SELECT COUNT(*) FROM class_schedules c WHERE c.class_type_id = t.id AND c.published = 1) DESC, t.sort`),
     all(ctx.env, "SELECT * FROM testimonials WHERE active = 1 AND consent_confirmed = 1 ORDER BY sort LIMIT 6"),
@@ -3979,12 +4005,20 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
   const geo = encodeURIComponent(`${s.lat},${s.lng}`);
   const sent = ctx.url.searchParams.get("enviado") === "1";
   const reviews = /^https:\/\/[^\s"<>]+$/.test(s.google_reviews_url || "") ? s.google_reviews_url : "";
-  for (const t of types) if (NAMES[t.slug]) {
-    t.map = t.name;
-    t.name = NAMES[t.slug];
-  }
-  const questions = FAQ;
-  const main = types.filter((t) => t.photo_id).slice(0, 8), more = types.filter((t) => !main.includes(t));
+  const questions = faq2(types.map((t) => t.name), prices.map((p) => `${p.name} ${euro(p.current)}`).join(", "));
+  const hero = HEROES[ctx.url.searchParams.get("titulo") === "B" ? "B" : HERO_ATIVO];
+  const main = types.filter((t) => t.photo_id), more = types.filter((t) => !t.photo_id);
+  const period2 = /* @__PURE__ */ __name((name, days, ok) => {
+    const r = sched.filter(ok).map((x) => x.start_time).sort();
+    return { name, days, n: r.length, from: r[0], to: r[r.length - 1] };
+  }, "period");
+  const week = /* @__PURE__ */ __name((x) => x.weekday <= 5, "week");
+  const periods = [
+    period2("Manh\xE3", "Segunda a sexta", (x) => week(x) && x.start_time < "12:00"),
+    period2("Almo\xE7o", "Segunda a sexta", (x) => week(x) && x.start_time >= "12:00" && x.start_time < "17:00"),
+    period2("Tarde", "Segunda a sexta", (x) => week(x) && x.start_time >= "17:00"),
+    period2("Fins de semana e feriados", "S\xE1bado e domingo", (x) => !week(x))
+  ].filter((p) => p.n);
   const ticks = /* @__PURE__ */ __name((xs, cls = "") => html`<ul class="p-ticks ${cls}">${xs.map((x) => html`<li>${icon("check")}${x}</li>`)}</ul>`, "ticks");
   const body = html`
 <section class="p-hero" aria-labelledby="hero-t">
@@ -3993,119 +4027,144 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
     <video muted loop playsinline preload="none" data-hero data-src="/video/montagem.mp4" data-src-m="/video/promo-hero-m.mp4" aria-hidden="true" tabindex="-1"></video>
   </div>
   <div class="p-wrap p-hero-in">
-    <div class="p-hero-t"><p class="p-kick">Pequenas decisões. Grandes mudanças.</p>
-      <h1 id="hero-t">2027 começa com uma decisão. A tua!</h1>
-      <p class="p-lead">Começa a treinar no FitGroupStudio, em Rio Maior, e aproveita uma campanha especial de adesão.</p>
+    <div class="p-hero-t"><p class="p-kick"><span>FitGroupStudio | Rio Maior</span>Campanha especial de janeiro 2027</p>
+      <h1 id="hero-t">${hero.title}</h1>
+      <p class="p-lead">Começa a treinar com acompanhamento profissional e aproveita uma oferta especial de adesão.</p>
       <button type="button" class="p-pause" data-hero-toggle hidden aria-label="Pausar vídeo">${icon("pause")}</button></div>
     <div class="p-offer">
-      <ul class="p-four" aria-label="A oferta de janeiro">
-        <li><b>25€</b><span>Inscrição + seguro</span></li>
-        <li><b>0€</b><span>Janeiro e fevereiro sem mensalidade</span></li>
-        <li><b>−50%</b><span>Metade da mensalidade em março</span></li>
-        <li><b>2 PT</b><span>Duas sessões de PT grátis</span></li>
-      </ul>
-      <div class="p-plus"><p>E ainda recebes</p><ul><li>${art("app")}App Nutrition</li><li>${art("shirt")}T-shirt</li><li>${art("bag")}Saco</li></ul></div>
+      <p class="p-now"><b>25€</b><span>Inscrição + seguro</span></p>
+      <ul class="p-months" aria-label="Mensalidades"><li><span>Janeiro</span><b>0€</b><small>mensalidade</small></li><li><span>Fevereiro</span><b>0€</b><small>mensalidade</small></li><li><span>Março</span><b>−50%</b><small>de desconto</small></li></ul>
+      <ul class="p-plus" aria-label="Também incluído"><li>${art("pt")}<span><b>2 sessões de PT</b> grátis</span></li><li>${art("app")}<span>App <b>Nutrition</b></span></li><li>${art("shirt")}<span>T-shirt</span></li><li>${art("bag")}<span>Saco</span></li></ul>
     </div>
-    <div class="p-hero-c"><div class="p-ctas">${join(ctx, "Quero aproveitar a promo\xE7\xE3o")}${talk(ctx, "Tenho d\xFAvidas? Falar pelo WhatsApp")}</div>
-    <p class="p-fine">Só para novas inscrições, até 31 de janeiro de 2027.</p></div>
+    <div class="p-hero-c"><div class="p-ctas">${join(ctx, "Quero aproveitar a promo\xE7\xE3o")}${talk(ctx, "Tenho d\xFAvidas. Falar pelo WhatsApp")}</div>
+    <p class="p-fine">Exclusiva para novas inscrições, até 31/01/2027.</p></div>
   </div>
 </section>
 
-<section class="p-sec p-paper" id="oferta" aria-labelledby="oferta-t"><div class="p-wrap">
-  <h2 id="oferta-t" class="p-title">Começas com 25€. Recebes muito mais.</h2>
+<section class="p-sec p-paper" id="oferta" aria-labelledby="oferta-t" data-seen="promo_offer_view"><div class="p-wrap">
+  <h2 id="oferta-t" class="p-title">Por apenas 25€, começas com muito mais.</h2>
   <div class="p-bento">
-    <article class="c-25"><h3>Inscrição + seguro</h3><b>25€</b></article>
-    <article class="c-0"><h3>Janeiro + fevereiro</h3><p>Sem mensalidade</p><b>0€</b></article>
+    <article class="c-25"><h3>Inscrição + seguro</h3><p>10€ de seguro anual e 15€ de inscrição, paga uma única vez.</p><b>25€</b></article>
+    <article class="c-0"><h3>Janeiro</h3><p>Mensalidade gratuita</p><b>0€</b></article>
+    <article class="c-0"><h3>Fevereiro</h3><p>Mensalidade gratuita</p><b>0€</b></article>
     <article class="c-half"><h3>Março</h3><p>Metade da mensalidade</p><b>−50%</b></article>
-    <article class="c-pt"><b>2</b><div><h3>sessões de PT</h3><p>Treino personalizado, totalmente gratuito.</p></div></article>
+    <article class="c-gift">${art("pt")}<h3>2 sessões de PT gratuitas</h3></article>
+    <article class="c-gift">${art("app")}<h3>Acesso à app Nutrition</h3></article>
+    <article class="c-gift">${art("shirt")}<h3>T-shirt oficial</h3></article>
+    <article class="c-gift">${art("bag")}<h3>Saco oficial</h3></article>
   </div>
-  <div class="p-gifts"><h3>E ainda recebes</h3><ul><li>${art("app")}<span>Acesso à app exclusiva FitGroupStudio Nutrition</span></li><li>${art("shirt")}<span>T-shirt FitGroupStudio</span></li><li>${art("bag")}<span>Saco FitGroupStudio</span></li></ul></div>
+  <p class="p-after">A partir de abril aplica-se a mensalidade normal do plano escolhido. Sem fidelização.</p>
 </div></section>
 
 <section class="p-pt" id="beneficios" aria-labelledby="pt-t">
   <figure>${ptPic("S\xF3cia em treino personalizado no FitGroupStudio")}</figure>
   <div class="p-pt-t"><h2 id="pt-t">Não começas sozinho. Começas acompanhado!</h2>
     <p class="p-lead"><strong>Com a tua inscrição recebes duas sessões de treino personalizado gratuitas.</strong> É a oportunidade de conheceres melhor os teus objetivos, receberes orientação profissional e começares a treinar com acompanhamento.</p>
-    ${ticks(["Duas sess\xF5es gratuitas", "Acompanhamento por um instrutor", "Orienta\xE7\xE3o individual", "Apoio nos primeiros passos"])}
-    ${join(ctx, "Quero as minhas 2 sess\xF5es gr\xE1tis")}</div>
+    ${ticks(["Duas sess\xF5es gratuitas", "Acompanhamento por instrutor", "Orienta\xE7\xE3o individual", "Apoio nos primeiros passos"])}
+    ${join(ctx, "Quero as minhas duas sess\xF5es gr\xE1tis")}</div>
 </section>
 
-<section class="p-sec p-dark p-nut" id="app-nutrition" aria-labelledby="nut-t"><div class="p-wrap">
+<section class="p-sec p-dark p-nut" id="app-nutrition" aria-labelledby="nut-t" data-seen="promo_nutrition_view"><div class="p-wrap">
   <div class="p-nut-t"><h2 id="nut-t">Treino e alimentação. Uma abordagem mais completa.</h2>
     <p class="p-lead">Com a tua inscrição tens acesso à FitGroupStudio Nutrition, a aplicação exclusiva de acompanhamento alimentar do FitGroupStudio.</p></div>
   <figure class="p-phones"><div class="p-phone"><img src="/img/promo/app-entrada.webp" width="484" height="984" loading="lazy" decoding="async" alt="Ecrã de entrada da FitGroupStudio Nutrition: o teu plano alimentar, incluído na tua inscrição"></div><img class="p-mock" src="/img/nutricao/plano.webp" width="640" height="1258" loading="lazy" decoding="async" alt="Imagem ilustrativa do plano do dia na aplicação, com as refeições organizadas"><figcaption>Ecrã de entrada real e imagem ilustrativa do plano, com dados de exemplo.</figcaption></figure>
   <ol class="p-flow">
-    <li><h3>Marcas a tua avaliação</h3><p>Fazes uma avaliação com um instrutor da equipa.</p></li>
-    <li><h3>A tua avaliação fica disponível na app</h3><p>Os dados recolhidos servem de base ao planeamento alimentar.</p></li>
-    <li><h3>A app personaliza o teu plano</h3><p>O planeamento alimentar é ajustado com base nos dados da avaliação.</p></li>
+    <li><h3>Marcas a tua avaliação</h3><p>Fazes uma avaliação física com um instrutor.</p></li>
+    <li><h3>A avaliação fica disponível na app</h3><p>Com o teu consentimento, a app recebe os dados recolhidos no estúdio.</p></li>
+    <li><h3>A app personaliza o planeamento</h3><p>Quando chega uma nova avaliação, a app ajusta o teu plano alimentar.</p></li>
   </ol>
   <div class="p-nut-e"><p class="p-shout">A nossa equipa avalia. A nossa app personaliza. Tu começas a evoluir.</p>
-    ${join(ctx, "Quero ter acesso \xE0 app")}
-    <p class="p-fine">Os dados de saúde só são usados com o teu consentimento. A app é uma ferramenta de apoio e não substitui a consulta com um médico ou nutricionista.</p></div>
-</div></section>
-
-<section class="p-sec p-how" id="inscricao" aria-labelledby="how-t"><div class="p-wrap">
-  <h2 id="how-t" class="p-title">Inscreves-te em três passos.</h2>
-  <ol><li><h3>Preenche o formulário</h3><p>Abre diretamente na Regybox. Tem o teu IBAN à mão.</p></li><li><h3>Efetua o pagamento</h3><p>25€ por MB WAY, para a inscrição e o seguro, de acordo com as instruções.</p></li><li><h3>Começa a treinar</h3><p>A nossa equipa ajuda-te a escolher as primeiras aulas e acompanha-te desde o início.</p></li></ol>
-  ${join(ctx, "Fazer a minha inscri\xE7\xE3o", "p-btn-l")}
+    ${join(ctx, "Quero acesso \xE0 Nutrition")}
+    <p class="p-fine">A app é uma ferramenta de apoio. Não substitui aconselhamento médico ou nutricional individual, sobretudo em caso de doença, gravidez ou medicação.</p></div>
 </div></section>
 
 <section class="p-sec p-paper" id="estudio" aria-labelledby="why-t"><div class="p-wrap p-why">
   <div class="p-why-t"><h2 id="why-t">Um estúdio onde não és apenas mais um número.</h2>
-    <p class="p-lead">Não precisas de experiência para começar. Não precisas de estar em forma. A nossa equipa ajuda-te a dar o primeiro passo.</p></div>
-  <div class="p-pics"><figure>${pic(IMG.grupo, "S\xF3cios e instrutor do FitGroupStudio depois de uma aula", 1280, 1024, "(min-width: 1000px) 820px, 92vw", 1280)}</figure><figure>${pic(IMG.equipa, "S\xF3cias e instrutoras junto \xE0 bandeira do FitGroupStudio", 960, 1280, "(min-width: 1000px) 400px, 46vw", 960)}</figure><figure>${pic(IMG.step, "S\xF3cia a sorrir durante uma aula de Step", 720, 900, "(min-width: 1000px) 400px, 46vw", 720)}</figure></div>
-  <ul class="p-has">${[["users", "Aulas de grupo sempre acompanhadas por instrutor"], ["target", "Treino personalizado individual e duo"], ["check", "Acompanhamento profissional"], ["chart", "Avalia\xE7\xF5es f\xEDsicas"], ["leaf", "Acompanhamento alimentar"], ["heart", "Ambiente pr\xF3ximo e familiar"]].map(([i, t]) => html`<li>${icon(i)}${t}</li>`)}</ul>
+    <p class="p-lead">Um espaço próximo, familiar e profissional, onde treinas acompanhado e descobres novas modalidades. <strong>Não precisas de experiência. Não precisas de estar em forma.</strong> A nossa equipa ajuda-te a dar o primeiro passo.</p></div>
+  <div class="p-pics is-2"><figure>${pic(IMG.grupo, "S\xF3cios e instrutor do FitGroupStudio depois de uma aula", 1280, 1024, "(min-width: 1000px) 720px, 92vw", 1280)}</figure><figure>${pic(IMG.instrutor, "Instrutor a orientar uma aula de Step", 960, 720, "(min-width: 1000px) 500px, 92vw", 960)}</figure></div>
+  <ul class="p-has">${[["users", "Aulas de grupo com instrutor"], ["target", "Treino personalizado"], ["chart", "Avalia\xE7\xF5es f\xEDsicas"], ["check", "Acompanhamento profissional"]].map(([i, t]) => html`<li>${icon(i)}${t}</li>`)}</ul>
 </div></section>
-${quotes.length || reviews ? html`
-<section class="p-sec" id="testemunhos" aria-labelledby="test-t"><div class="p-wrap">
-  <h2 id="test-t" class="p-title">Quem treina connosco.</h2>
-  ${quotes.length ? html`<div class="p-quotes">${quotes.map((q) => html`<figure>${q.photo_id ? pic(q.photo_id, q.author, 96, 96, "96px", 720) : ""}<blockquote>${q.quote}</blockquote><figcaption><strong>${q.author}</strong>${q.detail ? html`<span>${q.detail}</span>` : ""}</figcaption></figure>`)}</div>` : ""}
-  ${reviews ? html`<a class="p-link" href="${reviews}"${ext2}>Ler avaliações no Google ${icon("arrow")}</a>` : ""}
-</div></section>` : ""}
 
 <section class="p-sec p-dark" id="modalidades" aria-labelledby="mod-t">
-  <div class="p-wrap p-mods-t"><h2 id="mod-t">Encontra o treino que te motiva.</h2><p class="p-lead">Todas as aulas de grupo são acompanhadas por instrutor.</p></div>
-  <ul class="p-mods" tabindex="0" aria-label="Principais modalidades">${main.map((t) => html`<li class="m-${t.slug}">${pic(t.photo_id, "", 480, 640, "(min-width: 1000px) 300px, 45vw", 720)}<div><h3>${t.name}</h3>${t.map ? html`<p>No mapa: ${t.map}</p>` : ""}</div>${CLASS_VIDEOS[t.slug] ? html`<button type="button" data-video="${videoSrc(t.slug)}" data-poster="${posterSrc(t.slug)}" data-title="Aula de ${t.name}" aria-label="Ver vídeo da aula de ${t.name}">${icon("play")}</button>` : ""}</li>`)}</ul>
-  <div class="p-wrap">
-    ${more.length ? html`<p class="p-also"><strong>Também temos</strong> ${more.map((t) => t.map ? `${t.name} (${t.map})` : t.name).join(", ").replace(/, ([^,]*)$/, " e $1")}.</p>` : ""}
-    <details class="p-fold" id="horario" data-sched><summary><span>Consultar horários completos</span><i aria-hidden="true"></i></summary><div>
-      <h3>Horário a partir de 4 de janeiro de 2027</h3>
-      <a class="p-sched" href="/img/promo/horario-jan-2027.webp" target="_blank" data-zoom><picture><source type="image/avif" srcset="/img/promo/horario-jan-2027.avif"><img src="/img/promo/horario-jan-2027.webp" alt="Mapa semanal de aulas a partir de 4 de janeiro de 2027. O mesmo horário está em texto, por dia, a seguir à imagem." width="1254" height="1060" loading="lazy" decoding="async"></picture><span>Ampliar horário</span></a>
-      <div class="p-days">${[1, 2, 3, 4, 5, 6, 7].map((d) => html`<details><summary>${WEEKDAYS[d]}<i aria-hidden="true"></i></summary><ul>${sched.filter((x) => x.weekday === d).map((x) => html`<li><time>${x.start_time}</time>${x.name}</li>`)}</ul></details>`)}</div>
-    </div></details>
-  </div>
+  <div class="p-wrap p-mods-t"><h2 id="mod-t">Encontra o treino que te motiva.</h2>
+    <div class="p-arrows" data-arrows hidden><button type="button" data-dir="-1" aria-label="Modalidades anteriores">${icon("arrow")}</button><button type="button" data-dir="1" aria-label="Mais modalidades">${icon("arrow")}</button></div></div>
+  <ul class="p-mods" tabindex="0" aria-label="Modalidades" data-mods>${main.map((t) => html`<li class="m-${t.slug}">${pic(t.photo_id, "", 480, 640, "(min-width: 1000px) 270px, 52vw", 720)}<div><h3>${t.name}</h3><p>${t.summary}</p></div>${CLASS_VIDEOS[t.slug] ? html`<button type="button" data-video="${videoSrc(t.slug)}" data-poster="${posterSrc(t.slug)}" data-title="Aula de ${t.name}" aria-label="Ver vídeo da aula de ${t.name}">${icon("play")}</button>` : ""}</li>`)}</ul>
+  <div class="p-wrap p-mods-e">${more.length ? html`<p class="p-also"><strong>E ainda</strong> ${list(more.map((t) => t.name))}. Todas as aulas de grupo são acompanhadas por instrutor.</p>` : ""}
+    <a class="p-btn p-btn-line" href="#horario-completo" data-open-sched>Consultar horários</a></div>
 </section>
+
+<section class="p-sec" id="horario" aria-labelledby="hor-t"><div class="p-wrap">
+  <h2 id="hor-t" class="p-title">Encontra o horário certo para ti.</h2>
+  <ul class="p-periods">${periods.map((p) => html`<li><h3>${p.name}</h3><p class="p-hours">${p.from}<small> às </small>${p.to}</p><p>Início das aulas, ${p.days.toLowerCase()}. ${p.n} por semana.</p></li>`)}</ul>
+  <details class="p-fold is-light" id="horario-completo" data-sched><summary><span>Ver o horário completo, a partir de 4 de janeiro de 2027</span><i aria-hidden="true"></i></summary><div>
+    <a class="p-sched" href="/img/promo/horario-jan-2027.webp" target="_blank" data-zoom><picture><source type="image/avif" srcset="/img/promo/horario-jan-2027.avif"><img src="/img/promo/horario-jan-2027.webp" alt="Mapa semanal de aulas a partir de 4 de janeiro de 2027. O mesmo horário está em texto, por dia, a seguir à imagem." width="1254" height="1060" loading="lazy" decoding="async"></picture><span>Ampliar horário</span></a>
+    <div class="p-days">${[1, 2, 3, 4, 5, 6, 7].map((d) => html`<details><summary>${WEEKDAYS[d]}<i aria-hidden="true"></i></summary><ul>${sched.filter((x) => x.weekday === d).map((x) => html`<li><time>${x.start_time}</time>${x.name}</li>`)}</ul></details>`)}</div>
+  </div></details>
+</div></section>
+
+<section class="p-sec p-paper" id="treino-personalizado" aria-labelledby="types-t"><div class="p-wrap">
+  <h2 id="types-t" class="p-title">Acompanhamento à medida dos teus objetivos.</h2>
+  <div class="p-types"><article>${art("one")}<div><h3>PT Individual</h3><p>Treino personalizado individual, com acompanhamento exclusivo de um instrutor.</p></div></article>
+    <article>${art("duo")}<div><h3>PT Duo</h3><p>Treino personalizado para duas pessoas, acompanhado por um instrutor.</p></div></article></div>
+  <p class="p-after">A campanha de janeiro inclui duas sessões gratuitas de treino personalizado.</p>
+</div></section>
+
+<section class="p-sec p-who" id="para-quem" aria-labelledby="quem-t"><div class="p-wrap">
+  <figure>${pic(IMG.step, "S\xF3cia a sorrir durante uma aula de Step", 720, 900, "(min-width: 1000px) 520px, 92vw", 720)}</figure>
+  <div><h2 id="quem-t">Não importa onde estás. Importa onde queres chegar.</h2>
+    <p class="p-lead">O FitGroupStudio é para pessoas que:</p>
+    <ul>${["querem perder peso", "querem tonificar o corpo", "t\xEAm uma vida sedent\xE1ria", "querem melhorar a sa\xFAde", "nunca treinaram", "procuram motiva\xE7\xE3o", "querem melhorar a postura e a mobilidade"].map((x) => html`<li>${x}</li>`)}</ul>
+    <p class="p-lead"><strong>Não precisas de ser atleta. Não precisas de estar em forma. Só precisas de começar.</strong></p></div>
+</div></section>
+
+<section class="p-sec p-paper" id="testemunhos" aria-labelledby="test-t"><div class="p-wrap">
+  <h2 id="test-t" class="p-title">Pessoas reais. Experiências reais.</h2>
+  ${quotes.length ? html`<div class="p-quotes">${quotes.map((q) => html`<figure>${q.photo_id ? pic(q.photo_id, q.author, 96, 96, "96px", 720) : ""}<blockquote>${q.quote}</blockquote><figcaption><strong>${q.author}</strong>${q.detail ? html`<span>${q.detail}</span>` : ""}</figcaption></figure>`)}</div>` : ""}
+  <div class="p-pics"><figure>${pic(IMG.equipa, "S\xF3cias e instrutoras junto \xE0 bandeira do FitGroupStudio", 960, 1280, "(min-width: 1000px) 820px, 92vw", 960)}</figure><figure>${pic(IMG.bola, "Grupo de s\xF3cios com o instrutor depois do treino", 960, 1280, "(min-width: 1000px) 400px, 46vw", 960)}</figure><figure>${pic(IMG.zumba, "Aula de dan\xE7a no est\xFAdio com luzes coloridas", 720, 900, "(min-width: 1000px) 400px, 46vw", 720)}</figure></div>
+  <p class="p-social">${reviews ? html`<a class="p-link" href="${reviews}"${ext2}>Ler avaliações no Google ${icon("arrow")}</a>` : ""}${s.instagram ? html`<a class="p-link" href="${s.instagram}"${ext2}>Ver o dia a dia no Instagram ${icon("arrow")}</a>` : ""}</p>
+</div></section>
 
 <section class="p-sec p-last" id="urgencia" aria-labelledby="last-t"><div class="p-wrap">
   <div><h2 id="last-t">Janeiro é o último mês para garantir os valores atuais!</h2>
-    <p class="p-lead">A campanha é válida para novas inscrições até 31 de janeiro de 2027. <strong>A partir de 1 de fevereiro de 2027, os valores das mensalidades para novas inscrições vão aumentar.</strong></p></div>
-  <div class="p-last-c">${countdown2(ctx)}${join(ctx, "Garantir a minha promo\xE7\xE3o", "p-btn-dark p-btn-l")}
-    <p class="p-members">${icon("heart")}<span>Os sócios atuais mantêm as suas mensalidades e condições atuais.</span></p></div>
+    <p class="p-lead">A campanha é exclusiva para novas inscrições e termina a 31 de janeiro de 2027. <strong>A partir de 1 de fevereiro, as mensalidades para novas inscrições vão aumentar.</strong> Os atuais sócios mantêm as condições atuais.</p></div>
+  <div class="p-last-c">${countdown2(ctx)}
+    <ul class="p-recap">${["25\u20AC inscri\xE7\xE3o + seguro", "Janeiro sem mensalidade", "Fevereiro sem mensalidade", "Mar\xE7o com 50% de desconto", "2 sess\xF5es de PT gr\xE1tis", "App Nutrition", "T-shirt", "Saco"].map((x) => html`<li>${icon("check")}${x}</li>`)}</ul>
+    ${join(ctx, "Garantir a minha promo\xE7\xE3o", "p-btn-dark p-btn-l")}</div>
   ${prices.length ? html`<details class="p-fold is-light"><summary><span>Comparar os valores antes e depois de 1 de fevereiro</span><i aria-hidden="true"></i></summary><div class="p-prices"><table>
     <caption>Mensalidades para novas inscrições</caption>
-    <thead><tr><th scope="col">Plano</th><th scope="col">Se te inscreveres até 31 de janeiro</th><th scope="col">A partir de 1 de fevereiro</th><th scope="col">Aumento</th></tr></thead>
-    <tbody>${prices.map((p) => html`<tr><th scope="row">${p.name}</th><td class="is-now" data-l="Até 31 jan.">${euro(p.current)}<small>/mês</small></td><td data-l="Desde 1 fev.">${euro(p.future)}<small>/mês</small></td><td data-l="Aumento">+${euro(p.diff)}<small>/mês</small></td></tr>`)}</tbody></table></div></details>` : ""}
+    <thead><tr><th scope="col">Plano</th><th scope="col">Se te inscreveres até 31 de janeiro</th><th scope="col">A partir de 1 de fevereiro</th></tr></thead>
+    <tbody>${prices.map((p) => html`<tr><th scope="row">${p.name}</th><td class="is-now" data-l="Até 31 jan.">${euro(p.current)}<small>/mês</small></td><td data-l="Desde 1 fev.">${euro(p.future)}<small>/mês</small></td></tr>`)}</tbody></table></div></details>` : ""}
+</div></section>
+
+<section class="p-sec p-step" id="inscricao" aria-labelledby="step-t"><div class="p-wrap">
+  <div><h2 id="step-t">Estás a um passo de começar!</h2>
+    <p class="p-lead">A tua inscrição é feita na plataforma Regybox, que abre a partir desta página.</p></div>
+  <div class="p-prep"><h3>Prepara antes de abrir</h3>${ticks(["Os teus dados pessoais", "O teu telem\xF3vel e email", "O teu IBAN, para o d\xE9bito direto"])}
+    ${join(ctx, "Continuar para a inscri\xE7\xE3o", "p-btn-l")}</div>
+  <dl><div><dt>Agora</dt><dd>25€ por MB WAY. O número está no formulário.</dd></div><div><dt>Março</dt><dd>Metade da mensalidade, por débito direto.</dd></div><div><dt>Desde abril</dt><dd>A mensalidade do teu plano, cobrada entre os dias 1 e 3 de cada mês.</dd></div><div><dt>Fidelização</dt><dd>Nenhuma. Não há período mínimo.</dd></div></dl>
 </div></section>
 
 <section class="p-sec p-paper" id="whatsapp" aria-labelledby="ask-t"><div class="p-wrap p-help">
   <div class="p-ask"><h2 id="ask-t">Tens dúvidas? Estamos aqui para te ajudar.</h2><p>Escolhe o assunto que pretendes esclarecer e fala diretamente com a nossa equipa.</p>
     <ul>${WA_QS.map(([k, ic, t, m]) => html`<li><a href="${waLink(s.whatsapp, m)}"${ext2} data-wa="${k}">${icon(ic)}<span>${t}</span>${icon("arrow", "ic p-go")}</a></li>`)}</ul>
     <a class="p-btn p-btn-wa" href="${waLink(s.whatsapp, WA_DIRECT)}"${ext2} data-wa="direto">${waIcon()}Prefiro falar diretamente</a></div>
-  <div class="p-help-r"><div class="p-faq" id="perguntas"><h3>Perguntas frequentes</h3>${questions.map(([q, a]) => html`<details name="faq"><summary>${q}<i aria-hidden="true"></i></summary><p>${a}</p></details>`)}</div>
-    <details class="p-card" id="contacto" data-form-box${sent || f ? raw(" open") : ""}><summary><span><b>Preferes que te liguemos?</b>Deixa o teu contacto ou pede uma aula experimental.</span><i aria-hidden="true"></i></summary><div data-form-in>${sent ? success() : leadForm(ctx, f, e)}</div></details>
-    ${sent ? "" : html`<template data-ok-tpl>${success()}</template>`}</div>
+  <div class="p-card" id="contacto" data-form-in>${sent ? success() : html`<h2>Ainda não estás pronto para te inscrever?</h2><p class="p-form-i">Deixa o teu contacto e a nossa equipa ajuda-te.</p>${leadForm(ctx, f, e)}`}</div>
+  ${sent ? "" : html`<template data-ok-tpl>${success()}</template>`}
 </div></section>
 
-<section class="p-sec p-loc-s" id="contactos" aria-labelledby="loc-t"><div class="p-wrap p-loc">
-  <div><h2 id="loc-t">FitGroupStudio, Rio Maior.</h2>
-    <address>Pavilhão Multiusos de Rio Maior, Sala 31<br>${s.address_line}<br>${s.postal_code} ${s.city}</address>
+<section class="p-sec" id="perguntas" aria-labelledby="faq-t"><div class="p-wrap"><h2 id="faq-t" class="p-title">Perguntas frequentes</h2>
+  <div class="p-faq">${[questions.slice(0, 7), questions.slice(7)].map((col) => html`<div>${col.map(([q, a]) => html`<details name="faq"><summary>${q}<i aria-hidden="true"></i></summary><p>${a}</p></details>`)}</div>`)}</div></div></section>
+
+<section class="p-sec p-paper" id="contactos" aria-labelledby="loc-t"><div class="p-wrap p-loc">
+  <div><h2 id="loc-t">Estamos perto de ti!</h2>
+    <address><strong>FitGroupStudio</strong><br>Pavilhão Multiusos de Rio Maior<br>Sala 31<br>Av. Dr. Mário Soares<br>${s.postal_code} ${s.city}</address>
     <p class="p-park">${icon("car")}Estacionamento à porta</p>
-    <a class="p-btn p-btn-dark" href="https://www.google.com/maps/dir/?api=1&destination=${geo}"${ext2}>${icon("pin")}Como chegar</a></div>
+    <a class="p-btn p-btn-dark" href="https://www.google.com/maps/dir/?api=1&destination=${geo}"${ext2} data-map-go>${icon("pin")}Como chegar</a></div>
   <div class="p-map" data-map="https://www.google.com/maps?q=${geo}&z=16&output=embed">${pic(IMG.sala, "Sala de treino do FitGroupStudio", 960, 1280, "(min-width: 1000px) 700px, 100vw", 960)}<div><button type="button" class="p-btn p-btn-s" data-map-load>Mostrar mapa</button><p>O mapa é da Google e só carrega se o pedires.</p></div></div>
 </div></section>`;
   return page(shell(ctx, {
-    title: "Promo\xE7\xE3o de janeiro 2027 | Est\xFAdio de treino em Rio Maior | FitGroupStudio",
-    desc: "Aulas de grupo e treino personalizado em Rio Maior. Inscri\xE7\xE3o e seguro por 25\u20AC, janeiro e fevereiro sem mensalidade, mar\xE7o a 50%, 2 sess\xF5es de PT e app exclusiva.",
+    title: "Promo\xE7\xE3o Janeiro 2027 | FitGroupStudio Rio Maior",
+    desc: "Come\xE7a a treinar no FitGroupStudio em Rio Maior. Inscri\xE7\xE3o e seguro por 25\u20AC, janeiro e fevereiro sem mensalidade, mar\xE7o com 50% de desconto e duas sess\xF5es de PT gr\xE1tis.",
     open: true,
     body,
     jsonLd: [
@@ -4225,7 +4284,7 @@ async function hit(req, env, url) {
   return new Response(null, { status: 204 });
 }
 __name(hit, "hit");
-var EVENTS = /* @__PURE__ */ new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email", "play_video", "promo_view", "promo_cta", "promo_regybox", "promo_trial", "promo_wa_promocao", "promo_wa_aulas", "promo_wa_pt", "promo_wa_app", "promo_wa_visita", "promo_wa_avaliacao", "promo_wa_direto", "promo_wa_campanha"]);
+var EVENTS = /* @__PURE__ */ new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email", "play_video", "promo_view", "promo_cta", "promo_regybox", "promo_trial", "promo_wa_promocao", "promo_wa_aulas", "promo_wa_pt", "promo_wa_app", "promo_wa_visita", "promo_wa_avaliacao", "promo_wa_direto", "promo_wa_campanha", "promo_offer_view", "promo_nutrition_view", "promo_rb_ig_ads", "promo_rb_fb_ads", "promo_rb_social", "promo_rb_whatsapp", "promo_rb_google", "promo_rb_direto", "promo_rb_outro"]);
 async function ev(req, env, url) {
   try {
     const origin = req.headers.get("Origin");

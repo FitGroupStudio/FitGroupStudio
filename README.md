@@ -92,3 +92,4 @@ docs/ARQUITETURA.md   decisões, ferramentas, limites, plano
 - Secções recolhidas (`<details>`): horários completos, tabela de preços e pedido de contacto. Os testemunhos só aparecem se existirem no painel, ativos e com consentimento.
 
 - **Email de cada pedido:** `docs/aviso-email.gs` corre na conta Google do estúdio (Apps Script, aplicação Web). O endereço fica na definição `lead_webhook_url`. O email leva os dados do pedido e é enviado sem atrasar o visitante; se falhar, o pedido continua no painel.
+- **Teste A/B do título (preparado, desligado):** `HEROES` e `HERO_ATIVO` em `promo.ts`; `?titulo=B` mostra a outra versão. **Nomes das aulas:** só os do horário publicado. **Origem dos cliques de inscrição:** eventos `promo_rb_*` no painel.
