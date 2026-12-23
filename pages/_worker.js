@@ -3879,7 +3879,7 @@ var WA_QS = [
 var WA_DIRECT = "Ol\xE1! Gostaria de falar diretamente com a equipa do FitGroupStudio.";
 var HEROES = { A: { title: "2027 come\xE7a com uma decis\xE3o. A tua!" }, B: { title: "Come\xE7a a treinar por apenas 25\u20AC!" } };
 var HERO_ATIVO = "A";
-var V = "6";
+var V = "7";
 var DEADLINE = lisbonLocalToIso(PROMO.endLocal);
 function clock(ctx) {
   const t = ["localhost", "127.0.0.1"].includes(ctx.url.hostname) ? Date.parse(ctx.url.searchParams.get("agora") || "") : NaN;
@@ -3914,7 +3914,7 @@ var ext2 = raw(' rel="noopener" target="_blank"');
 var IMG = {
   grupo: "5cdce5bef803e52977b54f7b730df6d28bb9bc8af919caee4d215ce2a7b9a72c",
   equipa: "5ffc6d8603dd4b9cacae6dee7c75735339ca7369808799c393de82b7efcd179d",
-  step: "e1f324156fade8c0ffb8989a9f7f6fad5d36d251ede97daf8b8a4daf325b7f75",
+  maos: "fda3ab812485720eb5d558b83a6a35105997a5bd4644e44e217891d0f82ead57",
   sala: "eb0b8b680c69907fcb0cceb1e9d0f18fe6686f243a476c8754575a52617492e3",
   bola: "8b1a0da6e4ee46c93e860bbfca62301525d4833abc3377d500a63312cefcdffd",
   zumba: "80b09809b3ddfa06c71dc7370c9483a2f44f8d579c68e9ec957a458bdfac8d04",
@@ -4110,7 +4110,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
 </div></section>
 
 <section class="p-sec p-who" id="para-quem" aria-labelledby="quem-t"><div class="p-wrap">
-  <figure>${pic(IMG.step, "S\xF3cia a sorrir durante uma aula de Step", 720, 900, "(min-width: 1000px) 520px, 92vw", 720)}</figure>
+  <figure>${pic(IMG.maos, "Grupo a juntar as m\xE3os depois do treino", 1086, 1318, "(min-width: 1000px) 520px, 92vw", 1086)}</figure>
   <div><h2 id="quem-t">Não importa onde estás. Importa onde queres chegar.</h2>
     <p class="p-lead">O FitGroupStudio é para pessoas que:</p>
     <ul>${["querem perder peso", "querem tonificar o corpo", "t\xEAm uma vida sedent\xE1ria", "querem melhorar a sa\xFAde", "nunca treinaram", "procuram motiva\xE7\xE3o", "querem melhorar a postura e a mobilidade"].map((x) => html`<li>${x}</li>`)}</ul>

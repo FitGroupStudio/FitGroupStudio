@@ -33,7 +33,7 @@ const WA_DIRECT = "Olá! Gostaria de falar diretamente com a equipa do FitGroupS
 // Título do topo. Preparado para um teste A/B futuro: mudar HERO_ATIVO. Ver a outra versão com ?titulo=B.
 const HEROES = { A: { title: "2027 começa com uma decisão. A tua!" }, B: { title: "Começa a treinar por apenas 25€!" } };
 const HERO_ATIVO: keyof typeof HEROES = "A";
-const V = "6"; // versão do CSS/JS (mudar ao alterar os ficheiros)
+const V = "7"; // versão do CSS/JS (mudar ao alterar os ficheiros)
 const DEADLINE = lisbonLocalToIso(PROMO.endLocal)!;
 
 /** Hora atual. Em localhost aceita ?agora=2027-02-01T00:00:00Z para testar o fim da campanha. */
@@ -73,7 +73,7 @@ const ext = raw(' rel="noopener" target="_blank"');
 const IMG = {
   grupo: "5cdce5bef803e52977b54f7b730df6d28bb9bc8af919caee4d215ce2a7b9a72c",
   equipa: "5ffc6d8603dd4b9cacae6dee7c75735339ca7369808799c393de82b7efcd179d",
-  step: "e1f324156fade8c0ffb8989a9f7f6fad5d36d251ede97daf8b8a4daf325b7f75",
+  maos: "fda3ab812485720eb5d558b83a6a35105997a5bd4644e44e217891d0f82ead57",
   sala: "eb0b8b680c69907fcb0cceb1e9d0f18fe6686f243a476c8754575a52617492e3",
   bola: "8b1a0da6e4ee46c93e860bbfca62301525d4833abc3377d500a63312cefcdffd",
   zumba: "80b09809b3ddfa06c71dc7370c9483a2f44f8d579c68e9ec957a458bdfac8d04",
@@ -322,7 +322,7 @@ export async function promoPage(ctx: Ctx, f: Form | null = null, e: Errors = {},
 </div></section>
 
 <section class="p-sec p-who" id="para-quem" aria-labelledby="quem-t"><div class="p-wrap">
-  <figure>${pic(IMG.step, "Sócia a sorrir durante uma aula de Step", 720, 900, "(min-width: 1000px) 520px, 92vw", 720)}</figure>
+  <figure>${pic(IMG.maos, "Grupo a juntar as mãos depois do treino", 1086, 1318, "(min-width: 1000px) 520px, 92vw", 1086)}</figure>
   <div><h2 id="quem-t">Não importa onde estás. Importa onde queres chegar.</h2>
     <p class="p-lead">O FitGroupStudio é para pessoas que:</p>
     <ul>${["querem perder peso", "querem tonificar o corpo", "têm uma vida sedentária", "querem melhorar a saúde", "nunca treinaram", "procuram motivação", "querem melhorar a postura e a mobilidade"].map((x) => html`<li>${x}</li>`)}</ul>
