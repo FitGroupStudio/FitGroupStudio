@@ -7,7 +7,7 @@ import { guardPublicForm, notifyAdmin } from "../lib/guard";
 import { html, raw, Raw } from "../lib/html";
 import { planPrice } from "../lib/pricing";
 import { euro, Form, HttpError, json, lisbonLocalToIso, lisbonParts, page, readForm, redirect, str, WEEKDAYS } from "../lib/util";
-import { attribution, consentBlock, recordConsents, upsertLead, validateContact } from "./forms";
+import { attribution, consentBlock, mailLead, recordConsents, upsertLead, validateContact } from "./forms";
 import { attributionFields, Ctx, gymJsonLd, icon, mediaUrl, turnstile, waIcon, waLink } from "./layout";
 import { CLASS_VIDEOS, posterSrc, videoDialog, videoSrc } from "./media";
 
@@ -392,5 +392,6 @@ export async function submitPromo(ctx: Ctx) {
   if (trial && (!dup || newTrial)) stmts.push(ctx.env.DB.prepare("INSERT INTO events_daily (day, event, path, count) VALUES (?, 'promo_trial', ?, 1) ON CONFLICT(day, event, path) DO UPDATE SET count = count + 1").bind(lisbonParts().day, PROMO.path));
   await ctx.env.DB.batch(stmts); // se falhar, lança erro: nunca é mostrada uma mensagem de sucesso sem dados guardados
   await notifyAdmin(ctx.env, ctx.base, "Novo pedido da promoção de janeiro.");
+  await mailLead(ctx, `Novo pedido da promoção de janeiro${trial ? " (aula experimental)" : ""}`, c, [["Objetivo", goal[0]], ["Aula experimental", trial ? "Sim" : "Não"], ["Mensagem", own]], `/admin/leads/${id}`);
   return done(!dup, trial);
 }

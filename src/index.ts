@@ -132,7 +132,7 @@ export default {
       // Tarefas diárias (RGPD + automatizações): no Pages não há cron, por isso correm na 1.ª visita de cada dia
       const today = lisbonParts().day;
       if (site.settings.last_daily_run !== today) exec.waitUntil(runDaily(env, base, today));
-      const ctx: Ctx = { env, req, url, site, base };
+      const ctx: Ctx = { env, req, url, site, base, wait: (p) => exec.waitUntil(p) };
       try {
         const r = await publicRoutes(ctx);
         if (r) return r;

@@ -2,6 +2,7 @@
 import { checkCsrf, requireRole } from "../lib/auth";
 import { all, audit, first, run } from "../lib/db";
 import { html, raw } from "../lib/html";
+import { WEBHOOK_RE } from "../lib/guard";
 import { fmtDate, HttpError, intOrNull, isEmail, json, nowIso, readForm, redirect, sha256, str } from "../lib/util";
 import { imageField } from "./crud";
 import { ACtx, adminPage, csrf, pager } from "./layout";
@@ -123,6 +124,7 @@ const SETTINGS: [string, string, "text" | "image" | "textarea" | "color" | "chec
   ["meta_pixel_id", "Meta Pixel: ID (só na página da promoção, com consentimento)", "text"], ["ga4_id", "Google Analytics 4: ID, ex.: G-XXXXXXX (só na página da promoção, com consentimento)", "text"],
   ["regybox_signup_url", "Formulário de inscrição na Regybox (página da promoção; vazio = ligação atual)", "text"],
   ["google_reviews_url", "Ligação para as avaliações no Google (página da promoção)", "text"],
+  ["lead_webhook_url", "Email automático dos pedidos: endereço do Google Apps Script (ver docs/aviso-email.gs)", "text"],
   ["policy_version", "Versão da política de privacidade em vigor", "text"],
   ["retention_months_lost", "Retenção de leads não convertidos (meses sem atividade)", "text"], ["retention_months_contact", "Retenção de pedidos de contacto (meses)", "text"],
 ];
@@ -155,6 +157,7 @@ export async function settingsSave(ctx: ACtx) {
   for (const k of ["instagram", "facebook", "youtube", "regybox_url", "nutrition_app_url", "google_reviews_url", "regybox_signup_url"]) if (val(k) && !/^https:\/\/[^\s"<>]+$/.test(val(k))) return settingsPage(ctx, `O endereço em "${k}" tem de começar por https://`);
   if (val("meta_pixel_id") && !/^\d{10,20}$/.test(val("meta_pixel_id"))) return settingsPage(ctx, "O ID do Meta Pixel só tem algarismos.");
   if (val("ga4_id") && !/^G-[A-Z0-9]{6,14}$/.test(val("ga4_id"))) return settingsPage(ctx, "O ID do Google Analytics 4 tem o formato G-XXXXXXX.");
+  if (val("lead_webhook_url") && !WEBHOOK_RE.test(val("lead_webhook_url"))) return settingsPage(ctx, "O endereço do Google Apps Script começa por https://script.google.com/macros/s/ e acaba em /exec.");
   if (val("email") && !isEmail(val("email"))) return settingsPage(ctx, "Email inválido.");
   if (val("whatsapp") && !/^\d{9,15}$/.test(val("whatsapp").replace(/\D/g, ""))) return settingsPage(ctx, "Número de WhatsApp inválido.");
   for (const k of ["logo_id", "og_image_id", "hero_image_id"]) if (val(k) && !/^[a-f0-9]{64}$/.test(val(k))) f.set(k, "");

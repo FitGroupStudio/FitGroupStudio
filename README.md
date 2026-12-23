@@ -90,3 +90,5 @@ docs/ARQUITETURA.md   decisões, ferramentas, limites, plano
 - Testemunhos: Painel > Testemunhos (com consentimento confirmado). Aparecem sozinhos na página.
 - Horário: imagem em `public/img/promo/horario-jan-2027.*` (cortada em baixo, sem o selo antigo "Oferta da 1.ª mensalidade"). A lista por dia e a tabela de preços leem a base de dados.
 - Secções recolhidas (`<details>`): horários completos, tabela de preços e pedido de contacto. Os testemunhos só aparecem se existirem no painel, ativos e com consentimento.
+
+- **Email de cada pedido:** `docs/aviso-email.gs` corre na conta Google do estúdio (Apps Script, aplicação Web). O endereço fica na definição `lead_webhook_url`. O email leva os dados do pedido e é enviado sem atrasar o visitante; se falhar, o pedido continua no painel.

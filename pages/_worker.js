@@ -1973,6 +1973,59 @@ async function loginVerify(req, env, url) {
 }
 __name(loginVerify, "loginVerify");
 
+// src/lib/guard.ts
+async function guardPublicForm(req, env, form, kind, perHour = 6) {
+  if ((form.get("website") || "").trim() !== "") throw new HttpError(400, "Pedido inv\xE1lido.");
+  const t = Number(form.get("_t") || "0");
+  if (!t || Date.now() - t < 3e3 || Date.now() - t > 6 * 36e5) throw new HttpError(400, "Por favor, volte a submeter o formul\xE1rio.");
+  const ip = req.headers.get("cf-connecting-ip") || "local";
+  const hour = (/* @__PURE__ */ new Date()).toISOString().slice(0, 13);
+  const salt = env.HASH_SALT || (await first(env, "SELECT value FROM settings WHERE key = 'hash_salt'"))?.value || "fgs";
+  const key = await sha256(`${salt}|${kind}|${ip}|${hour}`);
+  const row = await first(env, "SELECT count FROM rate_limits WHERE key = ?", key);
+  if (row && row.count >= perHour) throw new HttpError(429, "Recebemos v\xE1rios pedidos seguidos. Tente mais tarde ou fale connosco pelo WhatsApp.");
+  await run(env, "INSERT INTO rate_limits (key, count, expires_at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = count + 1", key, new Date(Date.now() + 36e5).toISOString());
+  if (env.TURNSTILE_SECRET) {
+    const token = form.get("cf-turnstile-response") || "";
+    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+      method: "POST",
+      body: new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token, remoteip: ip })
+    });
+    const j = await r.json();
+    if (!j.success) throw new HttpError(400, "N\xE3o foi poss\xEDvel confirmar que \xE9 uma pessoa. Tente novamente.");
+  }
+}
+__name(guardPublicForm, "guardPublicForm");
+async function notifyAdmin(env, base, text) {
+  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
+  try {
+    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: `${text}
+${base}/admin/leads?status=novo`, disable_web_page_preview: true })
+    });
+  } catch {
+  }
+}
+__name(notifyAdmin, "notifyAdmin");
+var WEBHOOK_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,200}\/exec$/;
+async function emailLead(url, d) {
+  if (!url || !WEBHOOK_RE.test(url)) return;
+  const wa2 = (d.phone || "").replace(/\D/g, "");
+  const body = [...d.rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), "", ...wa2 ? [`Responder pelo WhatsApp: https://wa.me/${wa2}`] : [], `Ver no painel: ${d.panel}`].join("\n");
+  const payload = JSON.stringify({ subject: d.subject.replace(/\s+/g, " ").slice(0, 200), body, replyTo: d.replyTo || "" });
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: payload });
+      if (r.ok && (await r.text()).trim() === "ok") return;
+    } catch {
+    }
+  }
+  console.error("Aviso por email n\xE3o enviado. O pedido est\xE1 guardado no painel.");
+}
+__name(emailLead, "emailLead");
+
 // src/admin/other.ts
 async function contactsList(ctx) {
   const st = ctx.url.searchParams.get("estado") || "novo";
@@ -2131,6 +2184,7 @@ var SETTINGS = [
   ["ga4_id", "Google Analytics 4: ID, ex.: G-XXXXXXX (s\xF3 na p\xE1gina da promo\xE7\xE3o, com consentimento)", "text"],
   ["regybox_signup_url", "Formul\xE1rio de inscri\xE7\xE3o na Regybox (p\xE1gina da promo\xE7\xE3o; vazio = liga\xE7\xE3o atual)", "text"],
   ["google_reviews_url", "Liga\xE7\xE3o para as avalia\xE7\xF5es no Google (p\xE1gina da promo\xE7\xE3o)", "text"],
+  ["lead_webhook_url", "Email autom\xE1tico dos pedidos: endere\xE7o do Google Apps Script (ver docs/aviso-email.gs)", "text"],
   ["policy_version", "Vers\xE3o da pol\xEDtica de privacidade em vigor", "text"],
   ["retention_months_lost", "Reten\xE7\xE3o de leads n\xE3o convertidos (meses sem atividade)", "text"],
   ["retention_months_contact", "Reten\xE7\xE3o de pedidos de contacto (meses)", "text"]
@@ -2163,6 +2217,7 @@ async function settingsSave(ctx) {
   for (const k of ["instagram", "facebook", "youtube", "regybox_url", "nutrition_app_url", "google_reviews_url", "regybox_signup_url"]) if (val(k) && !/^https:\/\/[^\s"<>]+$/.test(val(k))) return settingsPage(ctx, `O endere\xE7o em "${k}" tem de come\xE7ar por https://`);
   if (val("meta_pixel_id") && !/^\d{10,20}$/.test(val("meta_pixel_id"))) return settingsPage(ctx, "O ID do Meta Pixel s\xF3 tem algarismos.");
   if (val("ga4_id") && !/^G-[A-Z0-9]{6,14}$/.test(val("ga4_id"))) return settingsPage(ctx, "O ID do Google Analytics 4 tem o formato G-XXXXXXX.");
+  if (val("lead_webhook_url") && !WEBHOOK_RE.test(val("lead_webhook_url"))) return settingsPage(ctx, "O endere\xE7o do Google Apps Script come\xE7a por https://script.google.com/macros/s/ e acaba em /exec.");
   if (val("email") && !isEmail(val("email"))) return settingsPage(ctx, "Email inv\xE1lido.");
   if (val("whatsapp") && !/^\d{9,15}$/.test(val("whatsapp").replace(/\D/g, ""))) return settingsPage(ctx, "N\xFAmero de WhatsApp inv\xE1lido.");
   for (const k of ["logo_id", "og_image_id", "hero_image_id"]) if (val(k) && !/^[a-f0-9]{64}$/.test(val(k))) f.set(k, "");
@@ -2494,43 +2549,6 @@ async function handleAdmin(req, env, url, base) {
   throw new HttpError(404, "P\xE1gina n\xE3o encontrada.");
 }
 __name(handleAdmin, "handleAdmin");
-
-// src/lib/guard.ts
-async function guardPublicForm(req, env, form, kind, perHour = 6) {
-  if ((form.get("website") || "").trim() !== "") throw new HttpError(400, "Pedido inv\xE1lido.");
-  const t = Number(form.get("_t") || "0");
-  if (!t || Date.now() - t < 3e3 || Date.now() - t > 6 * 36e5) throw new HttpError(400, "Por favor, volte a submeter o formul\xE1rio.");
-  const ip = req.headers.get("cf-connecting-ip") || "local";
-  const hour = (/* @__PURE__ */ new Date()).toISOString().slice(0, 13);
-  const salt = env.HASH_SALT || (await first(env, "SELECT value FROM settings WHERE key = 'hash_salt'"))?.value || "fgs";
-  const key = await sha256(`${salt}|${kind}|${ip}|${hour}`);
-  const row = await first(env, "SELECT count FROM rate_limits WHERE key = ?", key);
-  if (row && row.count >= perHour) throw new HttpError(429, "Recebemos v\xE1rios pedidos seguidos. Tente mais tarde ou fale connosco pelo WhatsApp.");
-  await run(env, "INSERT INTO rate_limits (key, count, expires_at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = count + 1", key, new Date(Date.now() + 36e5).toISOString());
-  if (env.TURNSTILE_SECRET) {
-    const token = form.get("cf-turnstile-response") || "";
-    const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-      method: "POST",
-      body: new URLSearchParams({ secret: env.TURNSTILE_SECRET, response: token, remoteip: ip })
-    });
-    const j = await r.json();
-    if (!j.success) throw new HttpError(400, "N\xE3o foi poss\xEDvel confirmar que \xE9 uma pessoa. Tente novamente.");
-  }
-}
-__name(guardPublicForm, "guardPublicForm");
-async function notifyAdmin(env, base, text) {
-  if (!env.TELEGRAM_BOT_TOKEN || !env.TELEGRAM_CHAT_ID) return;
-  try {
-    await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/sendMessage`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT_ID, text: `${text}
-${base}/admin/leads?status=novo`, disable_web_page_preview: true })
-    });
-  } catch {
-  }
-}
-__name(notifyAdmin, "notifyAdmin");
 
 // src/site/media.ts
 var CLASS_VIDEOS = {
@@ -2919,6 +2937,7 @@ async function submitTrial(ctx) {
   stmts.push(ctx.env.DB.prepare("INSERT INTO events_daily (day, event, path, count) VALUES (?, 'form_submit', ?, 1) ON CONFLICT(day, event, path) DO UPDATE SET count = count + 1").bind(lisbonParts().day, String(attr.source_page || "/aula-experimental").split("?")[0].replace(/[^a-z0-9\/-]/gi, "").slice(0, 80) || "/"));
   await ctx.env.DB.batch(stmts);
   await notifyAdmin(ctx.env, ctx.base, "Novo pedido de aula experimental no site.");
+  await mailLead(ctx, "Novo pedido de aula experimental", c, [["Objetivo", GOALS[goal]], ["Modalidade", classType?.name ?? "Ainda n\xE3o sabe"], ["Experi\xEAncia", EXPERIENCE[experience]], ["Dia preferencial", PREFERRED_DAY[day]], ["Per\xEDodo", PREFERRED_TIME[pt]], ["Mensagem", message]], `/admin/leads/${id}`);
   return redirect("/obrigado?pedido=aula");
 }
 __name(submitTrial, "submitTrial");
@@ -2982,9 +3001,10 @@ async function submitInterest(ctx, kind) {
   const attr = await attribution(ctx, f);
   let message = str(f, "message", 1e3) || null;
   if (item === "acompanhamento-alimentar") message = `[Acompanhamento alimentar] ${message || ""}`.trim();
-  const { stmts } = await upsertLead(ctx, { ...c, preferred_time: PREFERRED_TIME[pt] ? pt : null, plan_id: plan?.id ?? null, service_id: service?.id ?? null, message, form: kind === "adesao" ? "adesao" : "servico" }, attr, f, label);
+  const { id, stmts } = await upsertLead(ctx, { ...c, preferred_time: PREFERRED_TIME[pt] ? pt : null, plan_id: plan?.id ?? null, service_id: service?.id ?? null, message, form: kind === "adesao" ? "adesao" : "servico" }, attr, f, label);
   await ctx.env.DB.batch(stmts);
   await notifyAdmin(ctx.env, ctx.base, kind === "adesao" ? "Novo pedido de ades\xE3o no site." : "Novo pedido de informa\xE7\xE3o no site.");
+  await mailLead(ctx, kind === "adesao" ? "Novo pedido de ades\xE3o" : "Novo pedido de informa\xE7\xE3o", c, [["Interesse", label], ["Melhor altura para contactar", PREFERRED_TIME[pt]], ["Mensagem", message]], `/admin/leads/${id}`);
   return redirect(`/obrigado?pedido=${kind}`);
 }
 __name(submitInterest, "submitInterest");
@@ -3029,6 +3049,12 @@ async function contactPage(ctx, f = null, e = {}, status = 200) {
   return page(layout(ctx, { title: "Contactos", description: "Contactos do FitGroupStudio em Rio Maior: WhatsApp, telefone, email e morada no Pavilh\xE3o Multiusos.", path: "/contactos", body }), { status });
 }
 __name(contactPage, "contactPage");
+async function mailLead(ctx, title, c, rows, panel) {
+  const job = emailLead(ctx.site.settings.lead_webhook_url, { subject: `${title}: ${c.name}`, replyTo: c.email, phone: c.phone, panel: `${ctx.base}${panel}`, rows: [["Nome", c.name], ["Telem\xF3vel", c.phone], ["Email", c.email], ...rows, ["Recebido", (/* @__PURE__ */ new Date()).toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })]] });
+  if (ctx.wait) ctx.wait(job);
+  else await job;
+}
+__name(mailLead, "mailLead");
 async function submitContact(ctx) {
   const f = await readForm(ctx.req);
   try {
@@ -3055,6 +3081,7 @@ async function submitContact(ctx) {
   );
   await ctx.env.DB.batch(await recordConsents(ctx, "contacto", String(r.id), f, "/contactos"));
   await notifyAdmin(ctx.env, ctx.base, "Nova mensagem de contacto no site.");
+  await mailLead(ctx, "Nova mensagem de contacto", c, [["Assunto", subject], ["Mensagem", message]], "/admin");
   return redirect("/obrigado?pedido=contacto");
 }
 __name(submitContact, "submitContact");
@@ -4136,6 +4163,7 @@ async function submitPromo(ctx) {
   if (trial && (!dup || newTrial)) stmts.push(ctx.env.DB.prepare("INSERT INTO events_daily (day, event, path, count) VALUES (?, 'promo_trial', ?, 1) ON CONFLICT(day, event, path) DO UPDATE SET count = count + 1").bind(lisbonParts().day, PROMO.path));
   await ctx.env.DB.batch(stmts);
   await notifyAdmin(ctx.env, ctx.base, "Novo pedido da promo\xE7\xE3o de janeiro.");
+  await mailLead(ctx, `Novo pedido da promo\xE7\xE3o de janeiro${trial ? " (aula experimental)" : ""}`, c, [["Objetivo", goal[0]], ["Aula experimental", trial ? "Sim" : "N\xE3o"], ["Mensagem", own]], `/admin/leads/${id}`);
   return done(!dup, trial);
 }
 __name(submitPromo, "submitPromo");
@@ -4309,7 +4337,7 @@ var index_default = {
       if (url.pathname === "/robots.txt") return robots(base);
       const today = lisbonParts().day;
       if (site.settings.last_daily_run !== today) exec.waitUntil(runDaily(env, base, today));
-      const ctx = { env, req, url, site, base };
+      const ctx = { env, req, url, site, base, wait: /* @__PURE__ */ __name((p) => exec.waitUntil(p), "wait") };
       try {
         const r = await publicRoutes(ctx);
         if (r) return r;

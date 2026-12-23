@@ -4,7 +4,7 @@ import { esc, html, raw, Raw } from "../lib/html";
 import type { Env } from "../lib/util";
 import { priceCampaign } from "../lib/pricing";
 
-export interface Ctx { env: Env; req: Request; url: URL; site: SiteData; base: string; }
+export interface Ctx { env: Env; req: Request; url: URL; site: SiteData; base: string; /** Trabalho que continua depois da resposta (não atrasa o visitante). */ wait?: (p: Promise<unknown>) => void; }
 
 export interface PageOpts {
   title: string;

@@ -1,7 +1,7 @@
 // Formulários públicos: aula experimental, adesão/interesse, contacto.
 import { all, first, run } from "../lib/db";
 import { AUTO, inHours, taskStmt } from "../lib/automation";
-import { guardPublicForm, notifyAdmin } from "../lib/guard";
+import { emailLead, guardPublicForm, notifyAdmin } from "../lib/guard";
 import { html, raw, Raw } from "../lib/html";
 import {
   detectChannel, EXPERIENCE, lisbonParts, Form, GOALS, HttpError, isEmail, normalizePhone, page, PREFERRED_DAY, PREFERRED_TIME, readForm, redirect, str,
@@ -173,6 +173,7 @@ export async function submitTrial(ctx: Ctx) {
   stmts.push(ctx.env.DB.prepare("INSERT INTO events_daily (day, event, path, count) VALUES (?, 'form_submit', ?, 1) ON CONFLICT(day, event, path) DO UPDATE SET count = count + 1").bind(lisbonParts().day, String(attr.source_page || "/aula-experimental").split("?")[0].replace(/[^a-z0-9\/-]/gi, "").slice(0, 80) || "/"));
   await ctx.env.DB.batch(stmts);
   await notifyAdmin(ctx.env, ctx.base, "Novo pedido de aula experimental no site.");
+  await mailLead(ctx, "Novo pedido de aula experimental", c, [["Objetivo", GOALS[goal]], ["Modalidade", classType?.name ?? "Ainda não sabe"], ["Experiência", EXPERIENCE[experience]], ["Dia preferencial", PREFERRED_DAY[day]], ["Período", PREFERRED_TIME[pt]], ["Mensagem", message]], `/admin/leads/${id}`);
   return redirect("/obrigado?pedido=aula");
 }
 
@@ -223,9 +224,10 @@ export async function submitInterest(ctx: Ctx, kind: "adesao" | "servico") {
   const attr = await attribution(ctx, f);
   let message = str(f, "message", 1000) || null;
   if (item === "acompanhamento-alimentar") message = `[Acompanhamento alimentar] ${message || ""}`.trim();
-  const { stmts } = await upsertLead(ctx, { ...c, preferred_time: PREFERRED_TIME[pt] ? pt : null, plan_id: plan?.id ?? null, service_id: service?.id ?? null, message, form: kind === "adesao" ? "adesao" : "servico" }, attr, f, label);
+  const { id, stmts } = await upsertLead(ctx, { ...c, preferred_time: PREFERRED_TIME[pt] ? pt : null, plan_id: plan?.id ?? null, service_id: service?.id ?? null, message, form: kind === "adesao" ? "adesao" : "servico" }, attr, f, label);
   await ctx.env.DB.batch(stmts);
   await notifyAdmin(ctx.env, ctx.base, kind === "adesao" ? "Novo pedido de adesão no site." : "Novo pedido de informação no site.");
+  await mailLead(ctx, kind === "adesao" ? "Novo pedido de adesão" : "Novo pedido de informação", c, [["Interesse", label], ["Melhor altura para contactar", PREFERRED_TIME[pt]], ["Mensagem", message]], `/admin/leads/${id}`);
   return redirect(`/obrigado?pedido=${kind}`);
 }
 
@@ -271,6 +273,12 @@ export async function contactPage(ctx: Ctx, f: Form | null = null, e: Errors = {
   return page(layout(ctx, { title: "Contactos", description: "Contactos do FitGroupStudio em Rio Maior: WhatsApp, telefone, email e morada no Pavilhão Multiusos.", path: "/contactos", body }), { status });
 }
 
+/** Envia o pedido para o email do estúdio, sem fazer o visitante esperar. */
+export async function mailLead(ctx: Ctx, title: string, c: { name: string; phone: string | null; email: string | null }, rows: [string, string | null | undefined][], panel: string) {
+  const job = emailLead(ctx.site.settings.lead_webhook_url, { subject: `${title}: ${c.name}`, replyTo: c.email, phone: c.phone, panel: `${ctx.base}${panel}`, rows: [["Nome", c.name], ["Telemóvel", c.phone], ["Email", c.email], ...rows, ["Recebido", new Date().toLocaleString("pt-PT", { timeZone: "Europe/Lisbon" })]] });
+  if (ctx.wait) ctx.wait(job); else await job;
+}
+
 export async function submitContact(ctx: Ctx) {
   const f = await readForm(ctx.req);
   try { await guardPublicForm(ctx.req, ctx.env, f, "contact"); }
@@ -285,6 +293,7 @@ export async function submitContact(ctx: Ctx) {
     c.name, c.phone, c.email, subject, message, "/contactos");
   await ctx.env.DB.batch(await recordConsents(ctx, "contacto", String(r.id), f, "/contactos"));
   await notifyAdmin(ctx.env, ctx.base, "Nova mensagem de contacto no site.");
+  await mailLead(ctx, "Nova mensagem de contacto", c, [["Assunto", subject], ["Mensagem", message]], "/admin");
   return redirect("/obrigado?pedido=contacto");
 }
 

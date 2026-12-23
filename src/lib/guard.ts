@@ -39,3 +39,20 @@ export async function notifyAdmin(env: Env, base: string, text: string) {
     });
   } catch { /* falha silenciosa: o painel continua a mostrar o pedido */ }
 }
+
+// Email imediato ao dono do estúdio com os dados do pedido. Sai pelo Gmail dele, através de um Google Apps Script
+// (docs/aviso-email.gs) cujo endereço está na definição "lead_webhook_url". Sem endereço, não faz nada.
+export const WEBHOOK_RE = /^https:\/\/script\.google\.com\/macros\/s\/[\w-]{20,200}\/exec$/;
+export async function emailLead(url: string | undefined, d: { subject: string; replyTo?: string | null; rows: [string, string | null | undefined][]; phone?: string | null; panel: string }) {
+  if (!url || !WEBHOOK_RE.test(url)) return;
+  const wa = (d.phone || "").replace(/\D/g, "");
+  const body = [...d.rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), "", ...(wa ? [`Responder pelo WhatsApp: https://wa.me/${wa}`] : []), `Ver no painel: ${d.panel}`].join("\n");
+  const payload = JSON.stringify({ subject: d.subject.replace(/\s+/g, " ").slice(0, 200), body, replyTo: d.replyTo || "" });
+  for (let i = 0; i < 2; i++) {
+    try {
+      const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: payload });
+      if (r.ok && (await r.text()).trim() === "ok") return;
+    } catch { /* tenta outra vez */ }
+  }
+  console.error("Aviso por email não enviado. O pedido está guardado no painel."); // sem dados pessoais no registo
+}
