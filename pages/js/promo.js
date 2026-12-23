@@ -66,7 +66,7 @@
   // 4. Cliques: CTA, WhatsApp e telefone
   var ask = $("#wa-menu");
   if (ask) ask.addEventListener("click", function (ev) { if (ev.target === ask || ev.target.closest("[data-wa-close]")) ask.close(); });
-  var menu = $(".p-menu"), wide = window.matchMedia("(min-width: 1100px)");
+  var menu = $(".p-menu"), wide = window.matchMedia("(min-width: 1240px)");
   function syncMenu() { if (menu) menu.open = wide.matches; }
   syncMenu(); if (wide.addEventListener) wide.addEventListener("change", syncMenu);
   doc.addEventListener("click", function (ev) {
@@ -149,6 +149,17 @@
       } else if (ev.target === dlg || ev.target.closest("[data-close]")) dlg.close();
     });
     dlg.addEventListener("close", function () { dv.pause(); dv.removeAttribute("src"); dv.load(); });
+  }
+  // Horário: abre em tamanho real, para se conseguir ler no telemóvel
+  var zoom = $("#zoom"), za = $("[data-zoom]");
+  if (zoom && zoom.showModal && za) {
+    za.addEventListener("click", function (ev) {
+      ev.preventDefault();
+      var holder = $("div", zoom);
+      if (!holder.firstChild) { var im = doc.createElement("img"); im.src = $("img", za).currentSrc || za.href; im.alt = $("img", za).alt; im.width = 1254; im.height = 1060; holder.appendChild(im); }
+      zoom.showModal(); count("click_schedule");
+    });
+    zoom.addEventListener("click", function (ev) { if (ev.target === zoom || ev.target.closest("[data-zoom-close]")) zoom.close(); });
   }
   var mb = $("[data-map-load]");
   if (mb) mb.addEventListener("click", function () {

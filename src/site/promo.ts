@@ -5,7 +5,8 @@ import { AUTO, inHours, taskStmt } from "../lib/automation";
 import { all, first, run } from "../lib/db";
 import { guardPublicForm, notifyAdmin } from "../lib/guard";
 import { html, raw, Raw } from "../lib/html";
-import { Form, HttpError, json, lisbonLocalToIso, lisbonParts, page, readForm, redirect, str } from "../lib/util";
+import { planPrice } from "../lib/pricing";
+import { euro, Form, HttpError, json, lisbonLocalToIso, lisbonParts, page, readForm, redirect, str, WEEKDAYS } from "../lib/util";
 import { attribution, consentBlock, recordConsents, upsertLead, validateContact } from "./forms";
 import { attributionFields, Ctx, gymJsonLd, icon, mediaUrl, turnstile, waIcon, waLink } from "./layout";
 import { CLASS_VIDEOS, posterSrc, videoDialog, videoSrc } from "./media";
@@ -32,7 +33,7 @@ const WA_DIRECT = "Olá! Gostaria de falar com a equipa FitGroupStudio sobre a c
 const WA_ASSESS = "Olá! Gostaria de marcar uma avaliação com um instrutor para personalizar o meu planeamento alimentar na FitGroupStudio Nutrition.";
 // Nomes das aulas tal como aparecem na Regybox, onde os sócios as reservam
 const NAMES: Record<string, string> = { "abs-bracos": "Core & Arms", gluteo: "Full Booty", "gluteo-abs": "Booty & Abs", bracos: "Upper Crush" };
-const V = "3"; // versão do CSS/JS (mudar ao alterar os ficheiros)
+const V = "4"; // versão do CSS/JS (mudar ao alterar os ficheiros)
 const DEADLINE = lisbonLocalToIso(PROMO.endLocal)!;
 
 /** Hora atual. Em localhost aceita ?agora=2027-02-01T00:00:00Z para testar o fim da campanha. */
@@ -147,7 +148,7 @@ function shell(ctx: Ctx, o: { title: string; desc: string; body: Raw; open: bool
   const canonical = `${ctx.base}${PROMO.path}`;
   const wa = waLink(s.whatsapp, o.open ? PROMO.wa : s.whatsapp_default_msg);
   const t = tracking(ctx);
-  const nav: [string, string][] = [["#oferta", "A oferta"], ["#sessoes-pt", "2 sessões de PT"], ["#app-nutrition", "App Nutrition"], ["#modalidades", "Aulas"], ["#perguntas", "Perguntas"], ["#contactos", "Localização"]];
+  const nav: [string, string][] = [["#oferta", "A oferta"], ["#sessoes-pt", "PT grátis"], ["#app-nutrition", "App Nutrition"], ["#modalidades", "Aulas"], ["#horario", "Horário"], ["#perguntas", "Perguntas"], ["#contactos", "Localização"]];
   const logo = !s.logo_id ? html`<b>FitGroupStudio</b>` : html`<img src="${mediaUrl(s.logo_id)}&w=640" alt="FitGroupStudio" width="121" height="46">`;
   return html`<!doctype html>
 <html lang="pt-PT">
@@ -185,6 +186,7 @@ ${o.open ? raw('<link rel="preload" as="image" type="image/avif" media="(min-wid
 ${o.open ? html`<aside class="p-bar" data-bar aria-label="Inscrição e contacto">${join(ctx, "Aproveitar promoção", "p-btn-s")}${talk(ctx, "WhatsApp", "p-btn-s")}</aside>
 <dialog class="p-dlg" id="wa-menu" aria-labelledby="wa-menu-t"><button type="button" data-wa-close aria-label="Fechar">${icon("x")}</button>${waMenu(ctx, "wa-menu-t")}</dialog>` : ""}
 ${t.any ? html`<section class="p-consent" data-consent hidden aria-label="Cookies"><p>Queremos usar cookies ${t.pixel && t.ga ? "da Meta e da Google" : t.pixel ? "da Meta" : "da Google"} para medir os resultados desta campanha. Só são ativados se aceitares. <a href="/cookies">Saber mais</a></p><div><button type="button" class="p-btn p-btn-s p-btn-line" data-consent-set="0">Recusar</button><button type="button" class="p-btn p-btn-s p-btn-line" data-consent-set="1">Aceitar</button></div></section>` : ""}
+${o.open ? html`<dialog class="p-zoom" id="zoom" aria-label="Horário das aulas ampliado"><button type="button" data-zoom-close aria-label="Fechar">${icon("x")}</button><div tabindex="0"></div></dialog>` : ""}
 ${videoDialog()}
 <script src="/js/promo.js?v=${V}" defer></script>
 </body>
@@ -217,17 +219,21 @@ const success = () => html`<div class="p-ok" tabindex="-1" data-ok>${icon("check
 export async function promoPage(ctx: Ctx, f: Form | null = null, e: Errors = {}, status = 200) {
   if (!isOpen(ctx)) return closedPage(ctx);
   const s = ctx.site.settings;
-  const [types, quotes] = await Promise.all([
+  const [types, quotes, sched] = await Promise.all([
     all<any>(ctx.env, `SELECT t.slug, t.name, t.summary, t.photo_id FROM class_types t WHERE t.active = 1 AND t.archived = 0
       AND EXISTS (SELECT 1 FROM class_schedules c WHERE c.class_type_id = t.id AND c.published = 1)
       ORDER BY (SELECT COUNT(*) FROM class_schedules c WHERE c.class_type_id = t.id AND c.published = 1) DESC, t.sort`),
     all<any>(ctx.env, "SELECT * FROM testimonials WHERE active = 1 AND consent_confirmed = 1 ORDER BY sort LIMIT 6"),
+    all<any>(ctx.env, "SELECT s.weekday, s.start_time, t.name FROM class_schedules s JOIN class_types t ON t.id = s.class_type_id AND t.active = 1 AND t.archived = 0 WHERE s.published = 1 ORDER BY s.weekday, s.start_time"),
   ]);
+  // Preços: os mesmos da página de planos (atual e a partir de 1 de fevereiro), sempre lidos da base de dados
+  const prices = ctx.site.plans.map((p) => ({ name: p.name, ...planPrice(p) })).filter((p) => p.future !== null);
   const geo = encodeURIComponent(`${s.lat},${s.lng}`);
   const sent = ctx.url.searchParams.get("enviado") === "1";
   const reviews = /^https:\/\/[^\s"<>]+$/.test(s.google_reviews_url || "") ? s.google_reviews_url : "";
-  for (const t of types) t.name = NAMES[t.slug] || t.name;
-  const questions = faq(types.map((t) => t.name));
+  // Nos cartões usa-se o nome da Regybox; quando o mapa de aulas usa outro, aparecem os dois
+  for (const t of types) if (NAMES[t.slug]) { t.map = t.name; t.name = NAMES[t.slug]; }
+  const questions = faq(types.map((t) => (t.map ? `${t.name} (${t.map})` : t.name)));
   const ticks = (xs: string[], cls = "") => html`<ul class="p-ticks ${cls}">${xs.map((x) => html`<li>${icon("check")}${x}</li>`)}</ul>`;
 
   const body = html`
@@ -272,8 +278,13 @@ export async function promoPage(ctx: Ctx, f: Form | null = null, e: Errors = {},
 
 <section class="p-last" aria-labelledby="last-t"><div class="p-wrap">
   <h2 id="last-t">Janeiro é a tua última oportunidade para garantir os preços atuais!</h2>
-  <div class="p-last-t"><p><strong>Se estás a pensar começar a treinar, este é o momento certo.</strong></p><p>Janeiro será o último mês em que poderás inscrever-te com os valores atuais das mensalidades. A partir de 1 de fevereiro de 2027, os preços vão aumentar.</p><p>Aproveita a campanha de janeiro, garante as condições atuais e começa o ano a cuidar de ti.</p></div>
+  <div class="p-last-t"><p><strong>Se estás a pensar começar a treinar, este é o momento certo.</strong></p><p>Janeiro será o último mês em que poderás inscrever-te com os valores atuais das mensalidades. <strong>A partir de 1 de fevereiro de 2027, os preços para as novas inscrições vão aumentar.</strong></p><p>Aproveita a campanha de janeiro, garante as condições atuais e começa o ano a cuidar de ti.</p></div>
   <div class="p-last-c">${countdown(ctx)}<p class="p-stamp">Inscrições com os valores atuais até 31 de janeiro de 2027.</p></div>
+  ${prices.length ? html`<div class="p-prices"><table>
+    <caption>Mensalidades para novas inscrições</caption>
+    <thead><tr><th scope="col">Plano</th><th scope="col">Se te inscreveres até 31 de janeiro</th><th scope="col">A partir de 1 de fevereiro</th><th scope="col">Aumento</th></tr></thead>
+    <tbody>${prices.map((p) => html`<tr><th scope="row">${p.name}</th><td class="is-now" data-l="Até 31 jan.">${euro(p.current)}<small>/mês</small></td><td data-l="Desde 1 fev.">${euro(p.future)}<small>/mês</small></td><td data-l="Aumento">+${euro(p.diff)}<small>/mês</small></td></tr>`)}</tbody></table>
+    ${pair(ctx, "Quero garantir o preço atual")}</div>` : ""}
   <p class="p-members">${icon("heart")}<span>Campanha exclusiva para novas inscrições. <strong>Os atuais sócios mantêm as suas mensalidades e condições atuais.</strong></span></p>
 </div></section>
 
@@ -310,8 +321,15 @@ export async function promoPage(ctx: Ctx, f: Form | null = null, e: Errors = {},
 </div></section>
 
 <section class="p-sec p-dark" id="modalidades" aria-labelledby="mod-t"><div class="p-wrap"><h2 id="mod-t" class="p-title">Encontra o treino que te motiva.</h2></div>
-<ul class="p-mods" tabindex="0" aria-label="Modalidades do FitGroupStudio">${types.map((t) => html`<li class="m-${t.slug}${t.photo_id ? "" : " is-type"}">${t.photo_id ? pic(t.photo_id, "", 480, 640, "(min-width: 1000px) 200px, 45vw", 720) : ""}<div><h3>${t.name}</h3><p>${t.summary}</p></div>${CLASS_VIDEOS[t.slug] ? html`<button type="button" data-video="${videoSrc(t.slug)}" data-poster="${posterSrc(t.slug)}" data-title="Aula de ${t.name}" aria-label="Ver vídeo da aula de ${t.name}">${icon("play")}</button>` : ""}</li>`)}</ul>
+<ul class="p-mods" tabindex="0" aria-label="Modalidades do FitGroupStudio">${types.map((t) => html`<li class="m-${t.slug}${t.photo_id ? "" : " is-type"}">${t.photo_id ? pic(t.photo_id, "", 480, 640, "(min-width: 1000px) 200px, 45vw", 720) : ""}<div><h3>${t.name}</h3>${t.map ? html`<p class="p-map-name">No mapa: ${t.map}</p>` : ""}<p>${t.summary}</p></div>${CLASS_VIDEOS[t.slug] ? html`<button type="button" data-video="${videoSrc(t.slug)}" data-poster="${posterSrc(t.slug)}" data-title="Aula de ${t.name}" aria-label="Ver vídeo da aula de ${t.name}">${icon("play")}</button>` : ""}</li>`)}</ul>
 <div class="p-wrap"><div class="p-ctas">${join(ctx, "Aproveitar promoção")}${ask(ctx, "aulas", "Quero conhecer as aulas")}</div></div></section>
+
+<section class="p-sec p-paper" id="horario" aria-labelledby="hor-t"><div class="p-wrap">
+  <h2 id="hor-t" class="p-title">O nosso horário a partir de 4 de janeiro de 2027.</h2>
+  <a class="p-sched" href="/img/promo/horario-jan-2027.webp" target="_blank" data-zoom><picture><source type="image/avif" srcset="/img/promo/horario-jan-2027.avif"><img src="/img/promo/horario-jan-2027.webp" alt="Mapa semanal de aulas do FitGroupStudio a partir de 4 de janeiro de 2027. O mesmo horário está em texto, por dia, a seguir à imagem." width="1254" height="1060" loading="lazy" decoding="async"></picture><span>Ampliar horário</span></a>
+  <div class="p-days">${[1, 2, 3, 4, 5, 6, 7].map((d) => html`<details><summary>${WEEKDAYS[d]}<i aria-hidden="true"></i></summary><ul>${sched.filter((x) => x.weekday === d).map((x) => html`<li><time>${x.start_time}</time>${x.name}</li>`)}</ul></details>`)}</div>
+  ${pair(ctx)}
+</div></section>
 
 <section class="p-sec" id="treino-personalizado" aria-labelledby="types-t"><div class="p-wrap">
   <h2 id="types-t" class="p-title">Acompanhamento à medida dos teus objetivos.</h2>
