@@ -3842,7 +3842,7 @@ var WA_QS = [
 var WA_DIRECT = "Ol\xE1! Gostaria de falar com a equipa FitGroupStudio sobre a campanha de janeiro.";
 var WA_ASSESS = "Ol\xE1! Gostaria de marcar uma avalia\xE7\xE3o com um instrutor para personalizar o meu planeamento alimentar na FitGroupStudio Nutrition.";
 var NAMES = { "abs-bracos": "Core & Arms", gluteo: "Full Booty", "gluteo-abs": "Booty & Abs", bracos: "Upper Crush" };
-var V = "2";
+var V = "3";
 var DEADLINE = lisbonLocalToIso(PROMO.endLocal);
 function clock(ctx) {
   const t = ["localhost", "127.0.0.1"].includes(ctx.url.hostname) ? Date.parse(ctx.url.searchParams.get("agora") || "") : NaN;
@@ -3878,16 +3878,18 @@ var IMG = {
   grupo: "5cdce5bef803e52977b54f7b730df6d28bb9bc8af919caee4d215ce2a7b9a72c",
   equipa: "5ffc6d8603dd4b9cacae6dee7c75735339ca7369808799c393de82b7efcd179d",
   bola: "8b1a0da6e4ee46c93e860bbfca62301525d4833abc3377d500a63312cefcdffd",
-  pt: "061777a462f1e0e83511b609b2398052fe86f04e9da1402c15bc81cc0562eb8d",
-  individual: "5676afbc0e747fd0fb07277c99eb57881884aec98a177fc5b33d0b7f3087f710",
-  duo: "e07d27921ac06e3a7f63a42478a85ce2c220056ad9e8b233e7685bbc65f857ba",
   step: "e1f324156fade8c0ffb8989a9f7f6fad5d36d251ede97daf8b8a4daf325b7f75",
   zumba: "80b09809b3ddfa06c71dc7370c9483a2f44f8d579c68e9ec957a458bdfac8d04",
-  funcional: "fb172824406d2fc1423c4501de8cec288a4566f4140cf7753a3fde85bab0f687",
   neon: "fc8a46fb4ad82c5aa3346921ed7ee32f2ef5aea11d659b4126dd5462222034fb",
   sala: "eb0b8b680c69907fcb0cceb1e9d0f18fe6686f243a476c8754575a52617492e3"
 };
 var pic = /* @__PURE__ */ __name((id, alt, w, h, sizes, full = 1200) => html`<img src="${mediaUrl(id)}&w=640" srcset="${mediaUrl(id)}&w=640 640w, ${mediaUrl(id)} ${full}w" sizes="${sizes}" alt="${alt}" width="${w}" height="${h}" loading="lazy" decoding="async">`, "pic");
+var PT_PICS = { sala: ["pt-sala", 960, 1280], treino: ["pt-treino", 723, 1280] };
+var ptPic = /* @__PURE__ */ __name((k, alt, sizes) => {
+  const [n, w, h] = PT_PICS[k];
+  const set = /* @__PURE__ */ __name((e) => `/img/promo/${n}-640.${e} 640w, /img/promo/${n}.${e} ${w}w`, "set");
+  return html`<picture><source type="image/avif" srcset="${set("avif")}" sizes="${sizes}"><img src="/img/promo/${n}-640.webp" srcset="${set("webp")}" sizes="${sizes}" alt="${alt}" width="${w}" height="${h}" loading="lazy" decoding="async"></picture>`;
+}, "ptPic");
 var ART = {
   shirt: '<path d="M23 10 8 18l5 13 7-3v26h24V28l7 3 5-13-15-8c-1.500 5-5 7-9 7s-7.500-2-9-7Z"/>',
   bag: '<path d="M8 27h48v22a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5V27Z"/><path d="M21 34v-12a11 11 0 0 1 22 0v12M8 40h48M28 37h8v6h-8z"/>',
@@ -4003,7 +4005,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
     <article class="l-half"><div><h3>Março</h3><p>50% de desconto: pagas metade da mensalidade.</p></div><b aria-hidden="true">−50%</b></article>
   </div>
   <div class="p-prem">
-    <article class="b-pt">${pic(IMG.pt, "Treino acompanhado no est\xFAdio do FitGroupStudio", 720, 900, "(min-width: 1000px) 600px, 92vw", 720)}<div>
+    <article class="b-pt">${ptPic("sala", "Sala de treino personalizado do FitGroupStudio", "(min-width: 1000px) 600px, 92vw")}<div>
       <h3>2 sessões de PT totalmente grátis!</h3>
       <p><strong>Não vais começar sozinho!</strong> Com a tua inscrição recebes duas sessões de treino personalizado totalmente gratuitas para conheceres melhor o teu corpo, os teus objetivos e a forma como podemos ajudar-te a evoluir.</p>
       ${ticks(["Duas sess\xF5es inclu\xEDdas", "Acompanhamento por um instrutor", "Orienta\xE7\xE3o individual", "Apoio no in\xEDcio do percurso"], "is-2")}
@@ -4027,7 +4029,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
 </div></section>
 
 <section class="p-sec" id="sessoes-pt" aria-labelledby="pt-t"><div class="p-wrap p-split">
-  <figure class="p-photo">${pic(IMG.funcional, "Treino funcional no FitGroupStudio, com barra, step e remo", 720, 540, "(min-width: 1000px) 560px, 92vw", 720)}<figcaption><b>2</b> sessões grátis com a tua inscrição</figcaption></figure>
+  <figure class="p-photo">${ptPic("treino", "Treino personalizado no FitGroupStudio", "(min-width: 1000px) 560px, 92vw")}<figcaption><b>2</b> sessões grátis com a tua inscrição</figcaption></figure>
   <div><h2 id="pt-t">Não começas sozinho. Começas acompanhado!</h2>
     <p class="p-lead">Com a tua inscrição recebes duas sessões de treino personalizado gratuitas.</p>
     ${ticks(["Conheces melhor os teus objetivos", "Recebes orienta\xE7\xE3o profissional", "Inicias o treino com acompanhamento", "Tens ajuda para come\xE7ar de forma adequada"], "is-big")}
@@ -4065,8 +4067,8 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
 <section class="p-sec" id="treino-personalizado" aria-labelledby="types-t"><div class="p-wrap">
   <h2 id="types-t" class="p-title">Acompanhamento à medida dos teus objetivos.</h2>
   <div class="p-types">
-    <article>${pic(IMG.individual, "Treino com kettlebell no est\xFAdio", 720, 540, "(min-width: 800px) 600px, 92vw", 720)}<div><h3>PT Individual</h3><p>Treino individual, com acompanhamento exclusivo de um instrutor.</p></div></article>
-    <article>${pic(IMG.duo, "Treino com bola medicinal no FitGroupStudio", 720, 540, "(min-width: 800px) 600px, 92vw", 720)}<div><h3>PT Duo</h3><p>Treino personalizado para duas pessoas, acompanhado por um instrutor.</p></div></article>
+    <article>${ptPic("treino", "Treino personalizado no FitGroupStudio", "(min-width: 800px) 600px, 92vw")}<div><h3>PT Individual</h3><p>Treino individual, com acompanhamento exclusivo de um instrutor.</p></div></article>
+    <article>${ptPic("sala", "Sala de treino personalizado do FitGroupStudio", "(min-width: 800px) 600px, 92vw")}<div><h3>PT Duo</h3><p>Treino personalizado para duas pessoas, acompanhado por um instrutor.</p></div></article>
   </div>
   <p class="p-note"><strong>Na campanha de janeiro tens 2 sessões de treino personalizado grátis.</strong> ${join(ctx, "Aproveitar promo\xE7\xE3o", "p-btn-dark p-btn-s")}</p>
 </div></section>
