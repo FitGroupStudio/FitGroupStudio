@@ -37,7 +37,7 @@ async function hit(req: Request, env: Env, url: URL) {
 }
 
 // Eventos de conversão: só o nome do evento e a página (sem cookies, IP ou identificadores)
-const EVENTS = new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email", "play_video", "promo_view", "promo_cta"]);
+const EVENTS = new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email", "play_video", "promo_view", "promo_cta", "promo_regybox", "promo_trial", "promo_wa_promocao", "promo_wa_aulas", "promo_wa_pt", "promo_wa_app", "promo_wa_visita", "promo_wa_avaliacao", "promo_wa_direto"]);
 async function ev(req: Request, env: Env, url: URL) {
   try {
     const origin = req.headers.get("Origin");

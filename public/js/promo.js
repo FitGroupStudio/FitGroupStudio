@@ -64,6 +64,8 @@
   }
 
   // 4. Cliques: CTA, WhatsApp e telefone
+  var ask = $("#wa-menu");
+  if (ask) ask.addEventListener("click", function (ev) { if (ev.target === ask || ev.target.closest("[data-wa-close]")) ask.close(); });
   var menu = $(".p-menu"), wide = window.matchMedia("(min-width: 1100px)");
   function syncMenu() { if (menu) menu.open = wide.matches; }
   syncMenu(); if (wide.addEventListener) wide.addEventListener("change", syncMenu);
@@ -72,12 +74,19 @@
     if (menu && menu.open && !wide.matches && (!menu.contains(t) || t.closest(".p-menu a"))) menu.open = false;
     var a = t.closest("a[href]"); if (!a) return;
     var h = a.getAttribute("href");
-    if (/wa\.me\//.test(h)) { count("click_whatsapp"); track("Contact", "click_whatsapp", { method: "WhatsApp" }); return; }
+    if (a.hasAttribute("data-wa-open") && ask && ask.showModal) { ev.preventDefault(); ask.showModal(); return; }
+    if (/wa\.me\//.test(h)) {
+      var qk = a.getAttribute("data-wa") || "";
+      count("click_whatsapp"); if (qk) count("promo_wa_" + qk);
+      track("Contact", "click_whatsapp", { method: "WhatsApp", pergunta: qk || "geral" });
+      if (ask && ask.open) ask.close();
+      return;
+    }
+    if (a.hasAttribute("data-join")) { count("promo_regybox"); track("InitiateCheckout", "click_regybox", { content_name: "Inscrição na Regybox" }); return; }
     if (/^tel:/.test(h)) { count("click_phone"); track("Contact", "click_phone"); return; }
     if (a.hasAttribute("data-cta")) {
       count("promo_cta"); track("", "click_cta", { label: a.textContent.trim().slice(0, 80) });
       if (form) {
-        var g = a.getAttribute("data-goal"); if (g) form.elements.goal.value = g;
         if (a.hasAttribute("data-trial")) form.elements.trial.checked = true;
       }
     }
@@ -89,7 +98,7 @@
     var paused = false, seen = true;
     var play = function () { if (paused || !seen) { hv.pause(); return; } var p = hv.play(); if (p && p.catch) p.catch(function () {}); };
     var load = function () {
-      hv.src = hv.getAttribute(window.innerWidth < 1000 ? "data-src-m" : "data-src");
+      hv.src = hv.getAttribute(window.innerWidth < 800 ? "data-src-m" : "data-src");
       hv.addEventListener("playing", function () { hv.classList.add("is-on"); ht.hidden = false; }, { once: true });
       if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; play(); }).observe(hv);
       play();
@@ -98,17 +107,15 @@
     ht.addEventListener("click", function () { paused = !paused; ht.classList.toggle("is-paused", paused); ht.setAttribute("aria-label", paused ? "Reproduzir vídeo" : "Pausar vídeo"); play(); });
   }
 
-  // 6. Contador real (instante do fim definido pelo servidor, hora de Lisboa)
-  var cd = $("[data-countdown]");
-  if (cd) {
-    var end = Date.parse(cd.getAttribute("data-countdown")), part = {}, two = function (n) { return n < 10 ? "0" + n : String(n); };
-    $$("[data-cd]", cd).forEach(function (b) { part[b.getAttribute("data-cd")] = b; });
-    var set = function (k, v) { if (part[k].textContent !== v) part[k].textContent = v; };
-    var timer = 0, tick = function () {
+  // 6. Contadores reais (instante do fim definido pelo servidor, hora de Lisboa)
+  var boxes = $$("[data-countdown]");
+  if (boxes.length) {
+    var end = Date.parse(boxes[0].getAttribute("data-countdown")), two = function (n) { return n < 10 ? "0" + n : String(n); }, timer = 0;
+    var tick = function () {
       var left = end - Date.now();
       if (left <= 0) { clearInterval(timer); location.replace(location.pathname + "?fim=" + Date.now()); return; }
-      var s = Math.floor(left / 1000);
-      set("d", String(Math.floor(s / 86400))); set("h", two(Math.floor(s / 3600) % 24)); set("m", two(Math.floor(s / 60) % 60)); set("s", two(s % 60));
+      var s = Math.floor(left / 1000), v = { d: String(Math.floor(s / 86400)), h: two(Math.floor(s / 3600) % 24), m: two(Math.floor(s / 60) % 60), s: two(s % 60) };
+      boxes.forEach(function (box) { $$("[data-cd]", box).forEach(function (b) { var x = v[b.getAttribute("data-cd")]; if (b.textContent !== x) b.textContent = x; }); });
     };
     // Um relógio de telemóvel adiantado não pode criar recarregamentos em ciclo
     if (end - Date.now() > 0) { timer = setInterval(tick, 1000); tick(); }
@@ -117,20 +124,17 @@
   // 7. Entradas suaves
   if ("IntersectionObserver" in window && !still) {
     var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { rootMargin: "0px 0px -10% 0px" });
-    $$(".p-bento > *, .p-price, .p-diff figure, .p-pt figure, .p-nut .p-phone, .p-steps, .p-people figure, .p-months.is-wide").forEach(function (el) {
+    $$(".p-line.is-wide, .p-prem > *, .p-extra, .p-how li, .p-photo, .p-nut .p-phone, .p-flow li, .p-people figure, .p-types > *").forEach(function (el) {
       if (el.getBoundingClientRect().top > window.innerHeight) { el.classList.add("rv"); io.observe(el); }
     });
   }
 
-  // 8. Barra inferior no telemóvel: aparece depois do topo, esconde-se junto ao formulário, pode ser fechada
-  var bar = $("[data-bar]"), hero = $(".p-hero"), sign = $("#inscricao");
-  if (bar && hero && sign && "IntersectionObserver" in window) {
-    var closed = false, vis = { h: true, f: false };
-    try { closed = sessionStorage.getItem("fgs_bar") === "0"; } catch (e) { closed = false; }
-    var paint = function () { var show = !closed && !vis.h && !vis.f; bar.hidden = !show; doc.body.classList.toggle("has-bar", show); };
-    new IntersectionObserver(function (es) { vis.h = es[0].isIntersecting; paint(); }).observe(hero);
-    new IntersectionObserver(function (es) { vis.f = es[0].isIntersecting; paint(); }).observe(sign);
-    $("[data-bar-close]").addEventListener("click", function () { closed = true; try { sessionStorage.setItem("fgs_bar", "0"); } catch (e) { /* só nesta página */ } paint(); });
+  // 8. Barra inferior no telemóvel: aparece quando os botões do topo saem do ecrã e sai da frente enquanto se escreve no formulário
+  var bar = $("[data-bar]"), top = $(".p-hero .p-ctas");
+  if (bar && top && "IntersectionObserver" in window) {
+    var vis = { t: true, f: false }, paint = function () { doc.body.classList.toggle("has-bar", !vis.t && !vis.f); };
+    new IntersectionObserver(function (es) { vis.t = es[0].isIntersecting; paint(); }).observe(top);
+    if (form) new IntersectionObserver(function (es) { vis.f = es[0].isIntersecting; paint(); }, { rootMargin: "-30% 0px -30% 0px" }).observe(form);
   }
 
   // 9. Vídeos das modalidades e mapa: só quando pedidos
