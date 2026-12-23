@@ -130,8 +130,8 @@ const faq = (names: string[], plans: string): [string, string][] => [
 // ---------- Estrutura da página ----------
 function shell(ctx: Ctx, o: { title: string; desc: string; body: Raw; open: boolean; jsonLd?: object[]; noindex?: boolean }) {
   const s = ctx.site.settings;
-  // A página vive num endereço próprio, separado do site: partilhas e endereço oficial usam o domínio onde está a ser servida
-  const canonical = `${ctx.url.origin}${PROMO.path}`;
+  // Endereço oficial: o do site. A imagem de partilha usa o domínio onde a página está a ser servida.
+  const canonical = `${ctx.base}${PROMO.path}`;
   const wa = waLink(s.whatsapp, o.open ? PROMO.wa : s.whatsapp_default_msg);
   const t = tracking(ctx);
   const nav: [string, string][] = [["#oferta", "A oferta"], ["#estudio", "O estúdio"], ["#modalidades", "As aulas"], ["#whatsapp", "Dúvidas"]];
@@ -380,7 +380,7 @@ export async function promoPage(ctx: Ctx, f: Form | null = null, e: Errors = {},
     desc: "Começa a treinar no FitGroupStudio em Rio Maior. Inscrição e seguro por 25€, janeiro e fevereiro sem mensalidade, março com 50% de desconto e duas sessões de PT grátis.",
     open: true, body,
     jsonLd: [
-      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.url.origin}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscrições", url: `${ctx.url.origin}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", priceValidUntil: "2027-01-31", availabilityEnds: DEADLINE, description: "Inscrição e seguro por 25€, com janeiro e fevereiro sem mensalidade e março com 50% de desconto.", eligibleCustomerType: "Novas inscrições", offeredBy: { "@id": `${ctx.base}/#estudio` } },
+      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.base}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscrições", url: `${ctx.base}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", priceValidUntil: "2027-01-31", availabilityEnds: DEADLINE, description: "Inscrição e seguro por 25€, com janeiro e fevereiro sem mensalidade e março com 50% de desconto.", eligibleCustomerType: "Novas inscrições", offeredBy: { "@id": `${ctx.base}/#estudio` } },
       { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: questions.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) },
     ],
   }), { status, csp: csp(ctx), headers: { "Cache-Control": status === 200 && !sent ? "public, max-age=60" : "no-store" } });

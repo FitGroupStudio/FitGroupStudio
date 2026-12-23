@@ -3962,7 +3962,7 @@ var faq2 = /* @__PURE__ */ __name((names, plans2) => [
 var _a3;
 function shell(ctx, o) {
   const s = ctx.site.settings;
-  const canonical = `${ctx.url.origin}${PROMO.path}`;
+  const canonical = `${ctx.base}${PROMO.path}`;
   const wa2 = waLink(s.whatsapp, o.open ? PROMO.wa : s.whatsapp_default_msg);
   const t = tracking(ctx);
   const nav = [["#oferta", "A oferta"], ["#estudio", "O est\xFAdio"], ["#modalidades", "As aulas"], ["#whatsapp", "D\xFAvidas"]];
@@ -4168,7 +4168,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
     open: true,
     body,
     jsonLd: [
-      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.url.origin}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscri\xE7\xF5es", url: `${ctx.url.origin}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", priceValidUntil: "2027-01-31", availabilityEnds: DEADLINE, description: "Inscri\xE7\xE3o e seguro por 25\u20AC, com janeiro e fevereiro sem mensalidade e mar\xE7o com 50% de desconto.", eligibleCustomerType: "Novas inscri\xE7\xF5es", offeredBy: { "@id": `${ctx.base}/#estudio` } },
+      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.base}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscri\xE7\xF5es", url: `${ctx.base}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", priceValidUntil: "2027-01-31", availabilityEnds: DEADLINE, description: "Inscri\xE7\xE3o e seguro por 25\u20AC, com janeiro e fevereiro sem mensalidade e mar\xE7o com 50% de desconto.", eligibleCustomerType: "Novas inscri\xE7\xF5es", offeredBy: { "@id": `${ctx.base}/#estudio` } },
       { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: questions.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }
     ]
   }), { status, csp: csp(ctx), headers: { "Cache-Control": status === 200 && !sent ? "public, max-age=60" : "no-store" } });
