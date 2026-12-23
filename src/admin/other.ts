@@ -120,6 +120,8 @@ const SETTINGS: [string, string, "text" | "image" | "textarea" | "color" | "chec
   ["seo_title", "SEO — título da página inicial", "text"], ["seo_description", "SEO — descrição", "textarea"], ["og_image_id", "Imagem para partilhas (1200×630)", "image"],
   ["hero_image_id", "Imagem de fundo da página inicial", "image"], ["brand_color", "Cor de destaque", "color"],
   ["google_site_verification", "Google Search Console — código de verificação (meta tag)", "text"],
+  ["meta_pixel_id", "Meta Pixel: ID (só na página da promoção, com consentimento)", "text"], ["ga4_id", "Google Analytics 4: ID, ex.: G-XXXXXXX (só na página da promoção, com consentimento)", "text"],
+  ["google_reviews_url", "Ligação para as avaliações no Google (página da promoção)", "text"],
   ["policy_version", "Versão da política de privacidade em vigor", "text"],
   ["retention_months_lost", "Retenção de leads não convertidos (meses sem atividade)", "text"], ["retention_months_contact", "Retenção de pedidos de contacto (meses)", "text"],
 ];
@@ -149,7 +151,9 @@ export async function settingsSave(ctx: ACtx) {
   checkCsrf(ctx.req, ctx.url, ctx.user, f);
   const val = (k: string) => (f.get(k) || "").trim().slice(0, 2000);
   try { JSON.parse(val("opening_hours") || "[]"); } catch { return settingsPage(ctx, "O horário de funcionamento não está num formato válido."); }
-  for (const k of ["instagram", "facebook", "youtube", "regybox_url", "nutrition_app_url"]) if (val(k) && !/^https:\/\/[^\s"<>]+$/.test(val(k))) return settingsPage(ctx, `O endereço em "${k}" tem de começar por https://`);
+  for (const k of ["instagram", "facebook", "youtube", "regybox_url", "nutrition_app_url", "google_reviews_url"]) if (val(k) && !/^https:\/\/[^\s"<>]+$/.test(val(k))) return settingsPage(ctx, `O endereço em "${k}" tem de começar por https://`);
+  if (val("meta_pixel_id") && !/^\d{10,20}$/.test(val("meta_pixel_id"))) return settingsPage(ctx, "O ID do Meta Pixel só tem algarismos.");
+  if (val("ga4_id") && !/^G-[A-Z0-9]{6,14}$/.test(val("ga4_id"))) return settingsPage(ctx, "O ID do Google Analytics 4 tem o formato G-XXXXXXX.");
   if (val("email") && !isEmail(val("email"))) return settingsPage(ctx, "Email inválido.");
   if (val("whatsapp") && !/^\d{9,15}$/.test(val("whatsapp").replace(/\D/g, ""))) return settingsPage(ctx, "Número de WhatsApp inválido.");
   for (const k of ["logo_id", "og_image_id", "hero_image_id"]) if (val(k) && !/^[a-f0-9]{64}$/.test(val(k))) f.set(k, "");

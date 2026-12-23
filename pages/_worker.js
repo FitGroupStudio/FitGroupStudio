@@ -145,8 +145,8 @@ function detectChannel(utmSource, referrerHost) {
   const s = (utmSource || "").toLowerCase();
   const r = (referrerHost || "").toLowerCase();
   const hit2 = /* @__PURE__ */ __name((x) => s.includes(x) || r.includes(x), "hit");
-  if (hit2("instagram")) return "instagram";
-  if (hit2("facebook") || r === "fb.com" || r.endsWith(".fb.com") || r === "l.facebook.com") return "facebook";
+  if (hit2("instagram") || s === "ig") return "instagram";
+  if (hit2("facebook") || s === "fb" || s === "meta" || r === "fb.com" || r.endsWith(".fb.com") || r === "l.facebook.com") return "facebook";
   if (hit2("tiktok")) return "tiktok";
   if (hit2("whatsapp")) return "whatsapp";
   if (hit2("google")) return "google";
@@ -886,10 +886,10 @@ async function leadCreate(ctx) {
   const f = await readForm(ctx.req);
   checkCsrf(ctx.req, ctx.url, ctx.user, f);
   const name = str(f, "name", 120);
-  const phone = normalizePhone(str(f, "phone", 30));
+  const phone2 = normalizePhone(str(f, "phone", 30));
   const email = str(f, "email", 200).toLowerCase() || null;
-  if (name.length < 2 || !phone || email && !isEmail(email)) return leadNewForm(ctx, "Verifique o nome, o telem\xF3vel e o email.");
-  const dup = await first(ctx.env, "SELECT id FROM leads WHERE phone = ? AND anonymized_at IS NULL AND status NOT IN ('convertido','nao_convertido')", phone);
+  if (name.length < 2 || !phone2 || email && !isEmail(email)) return leadNewForm(ctx, "Verifique o nome, o telem\xF3vel e o email.");
+  const dup = await first(ctx.env, "SELECT id FROM leads WHERE phone = ? AND anonymized_at IS NULL AND status NOT IN ('convertido','nao_convertido')", phone2);
   if (dup) return redirect(`/admin/leads/${dup.id}?ok=${encodeURIComponent("J\xE1 existia um lead em aberto com este telem\xF3vel.")}`);
   const ch = str(f, "channel", 30);
   const id = crypto.randomUUID();
@@ -898,7 +898,7 @@ async function leadCreate(ctx) {
   const pt = PREFERRED_TIME[str(f, "preferred_time", 30)] ? str(f, "preferred_time", 30) : null;
   await ctx.env.DB.batch([
     ctx.env.DB.prepare(`INSERT INTO leads (id, name, phone, email, goal, experience, class_type_id, preferred_time, form, channel, internal_notes, owner_id)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?, ?, ?)`).bind(id, name, phone, email, goal, exp, intOrNull(f.get("class_type_id")), pt, CHANNELS[ch] ? ch : "outro", str(f, "internal_notes", 4e3) || null, ctx.user.id),
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'manual', ?, ?, ?)`).bind(id, name, phone2, email, goal, exp, intOrNull(f.get("class_type_id")), pt, CHANNELS[ch] ? ch : "outro", str(f, "internal_notes", 4e3) || null, ctx.user.id),
     ctx.env.DB.prepare("INSERT INTO lead_status_history (lead_id, from_status, to_status, user_id) VALUES (?, NULL, 'novo', ?)").bind(id, ctx.user.id)
   ]);
   await audit(ctx.env, ctx.user.id, "criar", "leads", id);
@@ -1315,17 +1315,17 @@ async function dashboard(ctx) {
   const env = ctx.env;
   const p = period(ctx.url);
   const now = nowIso();
-  const months = [];
+  const months2 = [];
   const t = lisbonParts();
   for (let i = 11; i >= 0; i--) {
     const d = new Date(Date.UTC(Number(t.day.slice(0, 4)), Number(t.day.slice(5, 7)) - 1 - i, 1));
-    months.push(d.toISOString().slice(0, 7));
+    months2.push(d.toISOString().slice(0, 7));
   }
   const [f, pipeline, monthlyLeads, monthlyConv, overdue, upcoming, newCount, contacts] = await Promise.all([
     funnel(ctx, p.fromIso, p.toIso, p.from, p.to),
     all(env, "SELECT status, COUNT(*) AS n FROM leads WHERE anonymized_at IS NULL GROUP BY status"),
-    all(env, "SELECT substr(created_at, 1, 7) AS m, COUNT(*) AS n FROM leads WHERE created_at >= ? GROUP BY m", months[0] + "-01"),
-    all(env, "SELECT substr(converted_at, 1, 7) AS m, COUNT(*) AS n FROM leads WHERE status = 'convertido' AND converted_at >= ? GROUP BY m", months[0] + "-01"),
+    all(env, "SELECT substr(created_at, 1, 7) AS m, COUNT(*) AS n FROM leads WHERE created_at >= ? GROUP BY m", months2[0] + "-01"),
+    all(env, "SELECT substr(converted_at, 1, 7) AS m, COUNT(*) AS n FROM leads WHERE status = 'convertido' AND converted_at >= ? GROUP BY m", months2[0] + "-01"),
     first(env, "SELECT COUNT(*) AS n FROM leads WHERE anonymized_at IS NULL AND status NOT IN ('convertido','nao_convertido') AND next_contact_at < ?", now),
     all(env, `SELECT b.scheduled_at, l.id, l.name, t.name AS tname FROM booking_requests b JOIN leads l ON l.id = b.lead_id LEFT JOIN class_types t ON t.id = b.class_type_id
       WHERE b.status = 'agendada' AND b.scheduled_at >= ? ORDER BY b.scheduled_at LIMIT 6`, new Date(Date.now() - 3 * 36e5).toISOString()),
@@ -1362,7 +1362,7 @@ ${(newCount?.n || 0) + (contacts?.n || 0) + (overdue?.n || 0) ? html`<div class=
 </section>
 </div>
 <section class="card"><h2>Evolução mensal (últimos 12 meses)</h2>
-  ${bars(months.map((m) => ({ label: `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`, a: ml[m] || 0, b: mc[m] || 0 })), "leads", "novos s\xF3cios")}
+  ${bars(months2.map((m) => ({ label: `${MON[Number(m.slice(5, 7)) - 1]} ${m.slice(2, 4)}`, a: ml[m] || 0, b: mc[m] || 0 })), "leads", "novos s\xF3cios")}
 </section>
 <section class="card"><h2>Próximas aulas experimentais</h2>
   ${upcoming.length ? html`<ul class="tasks">${upcoming.map((u) => html`<li><span><a href="/admin/leads/${u.id}"><strong>${u.name}</strong></a><br><span class="small">${u.tname || "\u2014"}</span></span><time>${fmtDate(u.scheduled_at, true)}</time></li>`)}</ul>` : html`<p class="empty">Sem aulas experimentais agendadas.</p>`}
@@ -1374,12 +1374,15 @@ async function funnelPage(ctx) {
   const f = await funnel(ctx, p.fromIso, p.toIso, p.from, p.to);
   const [evs, evPages] = await Promise.all([
     all(ctx.env, "SELECT event, SUM(count) AS n FROM events_daily WHERE day >= ? AND day <= ? GROUP BY event", p.from, p.to),
-    all(ctx.env, "SELECT event, path, SUM(count) AS n FROM events_daily WHERE day >= ? AND day <= ? AND event IN ('click_whatsapp','click_experimental_class','form_submit') GROUP BY event, path ORDER BY n DESC LIMIT 12", p.from, p.to)
+    all(ctx.env, "SELECT event, path, SUM(count) AS n FROM events_daily WHERE day >= ? AND day <= ? AND event IN ('click_whatsapp','click_experimental_class','form_submit','promo_view','promo_cta','promo_submit') GROUP BY event, path ORDER BY n DESC LIMIT 12", p.from, p.to)
   ]);
   const EV = [
     ["click_experimental_class", "Cliques em \xABMarcar aula experimental\xBB"],
     ["form_start", "Formul\xE1rios come\xE7ados"],
     ["form_submit", "Pedidos de aula experimental enviados"],
+    ["promo_view", "Promo\xE7\xE3o de janeiro: visitas \xE0 p\xE1gina"],
+    ["promo_cta", "Promo\xE7\xE3o de janeiro: cliques nos bot\xF5es"],
+    ["promo_submit", "Promo\xE7\xE3o de janeiro: pedidos guardados"],
     ["click_whatsapp", "Cliques no WhatsApp"],
     ["click_phone", "Cliques para telefonar"],
     ["click_email", "Cliques no email"],
@@ -2115,6 +2118,9 @@ var SETTINGS = [
   ["hero_image_id", "Imagem de fundo da p\xE1gina inicial", "image"],
   ["brand_color", "Cor de destaque", "color"],
   ["google_site_verification", "Google Search Console \u2014 c\xF3digo de verifica\xE7\xE3o (meta tag)", "text"],
+  ["meta_pixel_id", "Meta Pixel: ID (s\xF3 na p\xE1gina da promo\xE7\xE3o, com consentimento)", "text"],
+  ["ga4_id", "Google Analytics 4: ID, ex.: G-XXXXXXX (s\xF3 na p\xE1gina da promo\xE7\xE3o, com consentimento)", "text"],
+  ["google_reviews_url", "Liga\xE7\xE3o para as avalia\xE7\xF5es no Google (p\xE1gina da promo\xE7\xE3o)", "text"],
   ["policy_version", "Vers\xE3o da pol\xEDtica de privacidade em vigor", "text"],
   ["retention_months_lost", "Reten\xE7\xE3o de leads n\xE3o convertidos (meses sem atividade)", "text"],
   ["retention_months_contact", "Reten\xE7\xE3o de pedidos de contacto (meses)", "text"]
@@ -2144,7 +2150,9 @@ async function settingsSave(ctx) {
   } catch {
     return settingsPage(ctx, "O hor\xE1rio de funcionamento n\xE3o est\xE1 num formato v\xE1lido.");
   }
-  for (const k of ["instagram", "facebook", "youtube", "regybox_url", "nutrition_app_url"]) if (val(k) && !/^https:\/\/[^\s"<>]+$/.test(val(k))) return settingsPage(ctx, `O endere\xE7o em "${k}" tem de come\xE7ar por https://`);
+  for (const k of ["instagram", "facebook", "youtube", "regybox_url", "nutrition_app_url", "google_reviews_url"]) if (val(k) && !/^https:\/\/[^\s"<>]+$/.test(val(k))) return settingsPage(ctx, `O endere\xE7o em "${k}" tem de come\xE7ar por https://`);
+  if (val("meta_pixel_id") && !/^\d{10,20}$/.test(val("meta_pixel_id"))) return settingsPage(ctx, "O ID do Meta Pixel s\xF3 tem algarismos.");
+  if (val("ga4_id") && !/^G-[A-Z0-9]{6,14}$/.test(val("ga4_id"))) return settingsPage(ctx, "O ID do Google Analytics 4 tem o formato G-XXXXXXX.");
   if (val("email") && !isEmail(val("email"))) return settingsPage(ctx, "Email inv\xE1lido.");
   if (val("whatsapp") && !/^\d{9,15}$/.test(val("whatsapp").replace(/\D/g, ""))) return settingsPage(ctx, "N\xFAmero de WhatsApp inv\xE1lido.");
   for (const k of ["logo_id", "og_image_id", "hero_image_id"]) if (val(k) && !/^[a-f0-9]{64}$/.test(val(k))) f.set(k, "");
@@ -2478,7 +2486,7 @@ async function handleAdmin(req, env, url, base) {
 __name(handleAdmin, "handleAdmin");
 
 // src/lib/guard.ts
-async function guardPublicForm(req, env, form, kind) {
+async function guardPublicForm(req, env, form, kind, perHour = 6) {
   if ((form.get("website") || "").trim() !== "") throw new HttpError(400, "Pedido inv\xE1lido.");
   const t = Number(form.get("_t") || "0");
   if (!t || Date.now() - t < 3e3 || Date.now() - t > 6 * 36e5) throw new HttpError(400, "Por favor, volte a submeter o formul\xE1rio.");
@@ -2487,7 +2495,7 @@ async function guardPublicForm(req, env, form, kind) {
   const salt = env.HASH_SALT || (await first(env, "SELECT value FROM settings WHERE key = 'hash_salt'"))?.value || "fgs";
   const key = await sha256(`${salt}|${kind}|${ip}|${hour}`);
   const row = await first(env, "SELECT count FROM rate_limits WHERE key = ?", key);
-  if (row && row.count >= 6) throw new HttpError(429, "Recebemos v\xE1rios pedidos seguidos. Tente mais tarde ou fale connosco pelo WhatsApp.");
+  if (row && row.count >= perHour) throw new HttpError(429, "Recebemos v\xE1rios pedidos seguidos. Tente mais tarde ou fale connosco pelo WhatsApp.");
   await run(env, "INSERT INTO rate_limits (key, count, expires_at) VALUES (?, 1, ?) ON CONFLICT(key) DO UPDATE SET count = count + 1", key, new Date(Date.now() + 36e5).toISOString());
   if (env.TURNSTILE_SECRET) {
     const token = form.get("cf-turnstile-response") || "";
@@ -2797,13 +2805,13 @@ __name(attribution, "attribution");
 function validateContact(f, e, emailRequired = false) {
   const name = str(f, "name", 120);
   if (name.length < 2) e.name = "Indica o teu nome.";
-  const phone = normalizePhone(str(f, "phone", 30));
-  if (!phone) e.phone = "Indica um n\xFAmero de telem\xF3vel v\xE1lido (ex.: 912 345 678).";
+  const phone2 = normalizePhone(str(f, "phone", 30));
+  if (!phone2) e.phone = "Indica um n\xFAmero de telem\xF3vel v\xE1lido (ex.: 912 345 678).";
   const email = str(f, "email", 200).toLowerCase();
   if (email && !isEmail(email)) e.email = "O email n\xE3o parece v\xE1lido.";
   if (emailRequired && !email) e.email = "Indica o teu email.";
   if (f.get("consent_info") !== "1") e.consent_info = "Precisamos da tua confirma\xE7\xE3o para podermos responder ao pedido.";
-  return { name, phone, email: email || null };
+  return { name, phone: phone2, email: email || null };
 }
 __name(validateContact, "validateContact");
 async function recordConsents(ctx, type, id, f, sourcePage) {
@@ -3804,6 +3812,350 @@ function errorPage(ctx, title, msg) {
 }
 __name(errorPage, "errorPage");
 
+// src/site/promo.ts
+var PROMO = {
+  path: "/promocao-janeiro",
+  code: "promocao-janeiro-2027",
+  name: "Promo\xE7\xE3o de janeiro 2027",
+  endLocal: "2027-02-01T00:00",
+  // hora de Lisboa: termina no fim do dia 31 de janeiro
+  wa: "Ol\xE1! Vi a promo\xE7\xE3o de janeiro do FitGroupStudio e gostaria de saber mais informa\xE7\xF5es sobre a inscri\xE7\xE3o e as condi\xE7\xF5es da campanha."
+};
+var V = "1";
+var DEADLINE = lisbonLocalToIso(PROMO.endLocal);
+function clock(ctx) {
+  const t = ["localhost", "127.0.0.1"].includes(ctx.url.hostname) ? Date.parse(ctx.url.searchParams.get("agora") || "") : NaN;
+  return isNaN(t) ? Date.now() : t;
+}
+__name(clock, "clock");
+var isOpen = /* @__PURE__ */ __name((ctx) => clock(ctx) < Date.parse(DEADLINE), "isOpen");
+var PROMO_GOALS = {
+  perder_peso: ["Perder peso", "perder_peso"],
+  tonificar: ["Tonificar o corpo", "tonificar"],
+  saude: ["Melhorar a sa\xFAde", "condicao_fisica"],
+  condicao_fisica: ["Ganhar condi\xE7\xE3o f\xEDsica", "condicao_fisica"],
+  mobilidade: ["Melhorar a postura e mobilidade", "mobilidade"],
+  comecar: ["Come\xE7ar a praticar exerc\xEDcio", "comecar"],
+  outro: ["Outro", "outro"]
+};
+function tracking(ctx) {
+  const s = ctx.site.settings;
+  const pixel = /^\d{10,20}$/.test(s.meta_pixel_id || "") ? s.meta_pixel_id : "";
+  const ga = /^G-[A-Z0-9]{6,14}$/.test(s.ga4_id || "") ? s.ga4_id : "";
+  return { pixel, ga, any: !!(pixel || ga) };
+}
+__name(tracking, "tracking");
+function csp(ctx) {
+  const t = tracking(ctx);
+  if (!t.any) return void 0;
+  const fb = t.pixel ? " https://www.facebook.com" : "", ga = t.ga ? " https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com" : "";
+  return `default-src 'self'; img-src 'self' data:${fb}${ga}; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com${t.pixel ? " https://connect.facebook.net" : ""}${t.ga ? " https://www.googletagmanager.com" : ""}; frame-src https://www.google.com https://challenges.cloudflare.com; connect-src 'self'${fb}${t.pixel ? " https://connect.facebook.net" : ""}${ga}; form-action 'self'${fb}; base-uri 'self'; frame-ancestors 'none'`;
+}
+__name(csp, "csp");
+var ext2 = raw(' rel="noopener" target="_blank"');
+var IMG = {
+  grupo: "5cdce5bef803e52977b54f7b730df6d28bb9bc8af919caee4d215ce2a7b9a72c",
+  equipa: "5ffc6d8603dd4b9cacae6dee7c75735339ca7369808799c393de82b7efcd179d",
+  bola: "8b1a0da6e4ee46c93e860bbfca62301525d4833abc3377d500a63312cefcdffd",
+  pt: "e07d27921ac06e3a7f63a42478a85ce2c220056ad9e8b233e7685bbc65f857ba",
+  step: "e1f324156fade8c0ffb8989a9f7f6fad5d36d251ede97daf8b8a4daf325b7f75",
+  zumba: "80b09809b3ddfa06c71dc7370c9483a2f44f8d579c68e9ec957a458bdfac8d04",
+  remo: "bac62d70c47f050dda3f428adea9ce3184321f9c7f2cb527fd775fa6774af88a",
+  neon: "fc8a46fb4ad82c5aa3346921ed7ee32f2ef5aea11d659b4126dd5462222034fb",
+  sala: "eb0b8b680c69907fcb0cceb1e9d0f18fe6686f243a476c8754575a52617492e3"
+};
+var pic = /* @__PURE__ */ __name((id, alt, w, h, sizes, full = 1200) => html`<img src="${mediaUrl(id)}&w=640" srcset="${mediaUrl(id)}&w=640 640w, ${mediaUrl(id)} ${full}w" sizes="${sizes}" alt="${alt}" width="${w}" height="${h}" loading="lazy" decoding="async">`, "pic");
+var ART = {
+  shirt: '<path d="M23 10 8 18l5 13 7-3v26h24V28l7 3 5-13-15-8c-1.500 5-5 7-9 7s-7.500-2-9-7Z"/>',
+  bag: '<path d="M8 27h48v22a5 5 0 0 1-5 5H13a5 5 0 0 1-5-5V27Z"/><path d="M21 34v-12a11 11 0 0 1 22 0v12M8 40h48M28 37h8v6h-8z"/>',
+  dumbbell: '<path d="M22 32h20M16 20v24M10 25v14M48 20v24M54 25v14M22 24v16M42 24v16"/>',
+  gift: '<path d="M9 24h46v10H9zM13 34h38v20H13zM32 24v30M32 24c-5 0-13-2-13-8 0-7 11-6 13 8Zm0 0c5 0 13-2 13-8 0-7-11-6-13 8Z"/>',
+  half: '<circle cx="32" cy="32" r="22"/><path d="M32 10a22 22 0 0 1 0 44Z" fill="currentColor"/>',
+  app: '<rect x="18" y="7" width="28" height="50" rx="6"/><path d="M28 13h8M25 41c0-9 5-15 15-16-1 11-6 16-15 16Zm0 6 8-12"/>'
+};
+var art = /* @__PURE__ */ __name((n) => raw(`<svg class="p-art" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[n]}</svg>`), "art");
+var months = /* @__PURE__ */ __name((cls = "") => html`<ul class="p-months ${cls}" aria-label="Oferta das mensalidades">
+  <li class="is-full"><span>Janeiro</span><b>Oferta</b></li>
+  <li class="is-full"><span>Fevereiro</span><b>Oferta</b></li>
+  <li class="is-half"><span>Março</span><b><span class="sr-only">50% de desconto</span><span aria-hidden="true">−50%</span></b></li>
+</ul>`, "months");
+var cta = /* @__PURE__ */ __name((label, cls = "p-btn", more = "") => html`<a class="${cls}" href="#inscricao" data-cta${raw(more)}>${label}</a>`, "cta");
+var phone = /* @__PURE__ */ __name((cls = "") => html`<div class="p-phone ${cls}"><img src="/img/promo/app-entrada.webp" width="484" height="984" loading="lazy" decoding="async" alt="Ecrã de entrada da aplicação FitGroupStudio Nutrition: o teu plano alimentar, incluído na tua inscrição"></div>`, "phone");
+function countdown2(ctx) {
+  const s = Math.max(0, Math.floor((Date.parse(DEADLINE) - clock(ctx)) / 1e3));
+  const p = /* @__PURE__ */ __name((n) => String(n).padStart(2, "0"), "p");
+  return html`<div class="p-count" data-countdown="${DEADLINE}" role="timer" aria-label="Tempo que falta até ao fim da promoção">
+  <div><b data-cd="d">${Math.floor(s / 86400)}</b><span>dias</span></div><div><b data-cd="h">${p(Math.floor(s / 3600) % 24)}</b><span>horas</span></div><div><b data-cd="m">${p(Math.floor(s / 60) % 60)}</b><span>minutos</span></div><div><b data-cd="s">${p(s % 60)}</b><span>segundos</span></div>
+</div>`;
+}
+__name(countdown2, "countdown");
+var FAQ = [
+  ["Preciso de experi\xEAncia para come\xE7ar a treinar?", "N\xE3o. No FitGroupStudio podes come\xE7ar mesmo sem experi\xEAncia. As aulas s\xE3o acompanhadas por instrutores que te ajudam a adaptar o treino ao teu n\xEDvel."],
+  ["Tenho de estar em forma para frequentar as aulas?", "N\xE3o. O objetivo \xE9 precisamente ajudar-te a melhorar a tua condi\xE7\xE3o f\xEDsica."],
+  ["As aulas s\xE3o acompanhadas por instrutores?", "Sim. As nossas aulas de grupo s\xE3o acompanhadas por instrutores."],
+  ["O que inclui a promo\xE7\xE3o de janeiro?", "Inclui janeiro e fevereiro sem mensalidade, mar\xE7o com 50% de desconto, duas sess\xF5es de treino personalizado gratuitas, acesso \xE0 aplica\xE7\xE3o exclusiva de planeamento alimentar, uma T-shirt e um saco FitGroupStudio."],
+  ["Quanto custa a inscri\xE7\xE3o?", "A inscri\xE7\xE3o e o seguro t\xEAm o valor total de 25\u20AC."],
+  ["Tenho de pagar mensalidade em janeiro e fevereiro?", "N\xE3o. A campanha oferece os dois meses de mensalidade."],
+  ["Tenho desconto em mar\xE7o?", "Sim. Beneficias de 50% de desconto na mensalidade de mar\xE7o."],
+  ["O que s\xE3o as duas sess\xF5es de treino personalizado?", "S\xE3o duas sess\xF5es gratuitas para conheceres o acompanhamento individual e iniciares o teu percurso com orienta\xE7\xE3o profissional."],
+  ["A aplica\xE7\xE3o de planeamento alimentar est\xE1 inclu\xEDda?", "Sim. A campanha inclui acesso \xE0 aplica\xE7\xE3o exclusiva FitGroupStudio Nutrition, destinada aos nossos s\xF3cios."],
+  ["Posso escolher os hor\xE1rios das aulas?", "Existem diferentes per\xEDodos de treino e modalidades. A equipa pode ajudar-te a encontrar as op\xE7\xF5es adequadas \xE0 tua disponibilidade."],
+  ["Os atuais s\xF3cios tamb\xE9m beneficiam desta promo\xE7\xE3o?", "N\xE3o. Esta campanha \xE9 exclusiva para novas inscri\xE7\xF5es. Os atuais s\xF3cios mant\xEAm as suas condi\xE7\xF5es e mensalidades atuais."],
+  ["Os pre\xE7os v\xE3o aumentar em fevereiro?", "Sim. A partir de fevereiro de 2027, os valores das mensalidades para novas inscri\xE7\xF5es ser\xE3o atualizados."],
+  ["Onde fica o FitGroupStudio?", "Estamos no Pavilh\xE3o Multiusos de Rio Maior, Sala 31, com estacionamento \xE0 porta."]
+];
+var _a3;
+function shell(ctx, o) {
+  const s = ctx.site.settings;
+  const canonical = `${ctx.base}${PROMO.path}`;
+  const wa2 = waLink(s.whatsapp, o.open ? PROMO.wa : s.whatsapp_default_msg);
+  const t = tracking(ctx);
+  const nav = [["#conceito", "Conceito"], ["#modalidades", "Modalidades"], ["#treino-personalizado", "Treino personalizado"], ["#app-nutrition", "App Nutrition"], ["#contactos", "Contactos"]];
+  const logo2 = !s.logo_id ? html`<b>FitGroupStudio</b>` : html`<img src="${mediaUrl(s.logo_id)}&w=640" alt="FitGroupStudio" width="121" height="46">`;
+  return html(_a3 || (_a3 = __template(['<!doctype html>\n<html lang="pt-PT">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<title>', '</title>\n<meta name="description" content="', '">\n<link rel="canonical" href="', '">\n', '\n<meta property="og:type" content="website"><meta property="og:locale" content="pt_PT"><meta property="og:site_name" content="FitGroupStudio">\n<meta property="og:title" content="', '"><meta property="og:description" content="', '"><meta property="og:url" content="', '">\n<meta property="og:image" content="', "/img/promo/og.jpg?v=", '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Campanha de janeiro de 2027 do FitGroupStudio, em Rio Maior">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="theme-color" content="#070707">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">\n<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>\n', '\n<link rel="stylesheet" href="/css/promo.css?v=', '">\n<script type="application/ld+json">', "<\/script>\n</head>\n<body", '>\n<a class="p-skip" href="#conteudo">Saltar para o conte\xFAdo</a>\n<header class="p-header"><div class="p-wrap">\n  <a class="p-logo" href="/" aria-label="FitGroupStudio, p\xE1gina inicial">', "</a>\n  ", '\n</div></header>\n<main id="conteudo">', '</main>\n<footer class="p-footer"><div class="p-wrap">\n  <div class="p-foot-top">', '<ul><li><a href="/">fitgroupstudio.pt</a></li>', "", "", '</ul></div>\n  <ul class="p-legal"><li>\xA9 ', ' FitGroupStudio, Rio Maior</li><li><a href="/privacidade">Privacidade</a></li><li><a href="/cookies">Cookies</a></li><li><a href="/tratamento-de-dados">Tratamento de dados</a></li><li><a href="/termos">Termos</a></li><li><a href="https://www.livroreclamacoes.pt"', ">Livro de Reclama\xE7\xF5es</a></li>", '</ul>\n</div></footer>\n<aside aria-label="Contacto r\xE1pido"><a class="p-wa" href="', '"', ' aria-label="Falar connosco pelo WhatsApp">', "</a></aside>\n", "\n", "\n", '\n<script src="/js/promo.js?v=', '" defer><\/script>\n</body>\n</html>'])), o.title, o.desc, canonical, o.noindex ? raw('<meta name="robots" content="noindex">') : raw('<meta name="robots" content="index,follow,max-image-preview:large">'), o.title, o.desc, canonical, ctx.base, V, o.open ? raw('<link rel="preload" as="image" type="image/avif" imagesrcset="/img/promo/hero-480.avif 480w, /img/promo/hero.avif 720w" imagesizes="(min-width: 1000px) 44vw, 100vw" fetchpriority="high">') : "", V, raw(JSON.stringify([gymJsonLd(ctx), ...o.jsonLd || []]).replace(/</g, "\\u003c")), t.any ? html` data-pixel="${t.pixel}" data-ga="${t.ga}"` : "", logo2, o.open ? html`<nav aria-label="Secções da página"><details class="p-menu"><summary aria-label="Menu"><i></i><i></i></summary><ul>${nav.map(([h, l]) => html`<li><a href="${h}">${l}</a></li>`)}</ul></details></nav>
+  ${cta("Aproveitar promo\xE7\xE3o", "p-btn p-btn-s")}` : "", o.body, logo2, s.instagram ? html`<li><a href="${s.instagram}"${ext2}>Instagram</a></li>` : "", s.facebook ? html`<li><a href="${s.facebook}"${ext2}>Facebook</a></li>` : "", s.mobile ? html`<li><a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a></li>` : "", lisbonParts().day.slice(0, 4), ext2, t.any ? html`<li><button type="button" data-consent-open>Preferências de cookies</button></li>` : "", wa2, ext2, waIcon(), o.open ? html`<aside class="p-bar" data-bar hidden aria-label="Promoção de janeiro"><p>Promoção de janeiro</p>${cta("Quero inscrever-me", "p-btn p-btn-s")}<button type="button" data-bar-close aria-label="Fechar barra">${icon("x")}</button></aside>` : "", t.any ? html`<section class="p-consent" data-consent hidden aria-label="Cookies"><p>Queremos usar cookies ${t.pixel && t.ga ? "da Meta e da Google" : t.pixel ? "da Meta" : "da Google"} para medir os resultados desta campanha. Só são ativados se aceitares. <a href="/cookies">Saber mais</a></p><div><button type="button" class="p-btn p-btn-s p-btn-line" data-consent-set="0">Recusar</button><button type="button" class="p-btn p-btn-s p-btn-line" data-consent-set="1">Aceitar</button></div></section>` : "", videoDialog(), V);
+}
+__name(shell, "shell");
+function leadForm(ctx, f, e) {
+  const v = /* @__PURE__ */ __name((k) => f?.get(k) || "", "v");
+  const inv2 = /* @__PURE__ */ __name((k) => raw(` aria-describedby="e-${k}"${e[k] ? ' aria-invalid="true"' : ""}`), "inv");
+  const err2 = /* @__PURE__ */ __name((k) => html`<p class="p-err" id="e-${k}">${e[k] || ""}</p>`, "err");
+  return html`<form class="p-form" method="post" action="${PROMO.path}#inscricao" novalidate data-lead>
+  <p class="p-alert" role="alert" data-alert${Object.keys(e).length ? "" : raw(" hidden")}>${e._form || (Object.keys(e).length ? "Falta corrigir os campos assinalados." : "")}</p>
+  <div class="p-field"><label for="name">Nome</label><input id="name" name="name" autocomplete="name" required maxlength="120" value="${v("name")}"${inv2("name")}>${err2("name")}</div>
+  <div class="p-field"><label for="phone">Número de telemóvel</label><input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" required maxlength="20" value="${v("phone")}"${inv2("phone")}>${err2("phone")}</div>
+  <div class="p-field"><label for="email">Email <span>(opcional)</span></label><input id="email" name="email" type="email" inputmode="email" autocomplete="email" maxlength="200" value="${v("email")}"${inv2("email")}>${err2("email")}</div>
+  <div class="p-field"><label for="goal">Qual é o teu principal objetivo?</label><select id="goal" name="goal" required${inv2("goal")}><option value="">Escolhe uma opção</option>${Object.entries(PROMO_GOALS).map(([k, [l]]) => html`<option value="${k}"${v("goal") === k ? raw(" selected") : ""}>${l}</option>`)}</select>${err2("goal")}</div>
+  <div class="p-field p-wide"><label for="message">Mensagem <span>(opcional)</span></label><textarea id="message" name="message" rows="2" maxlength="1000" aria-describedby="h-message">${v("message")}</textarea><p class="p-hint" id="h-message">Não incluas informação de saúde.</p></div>
+  <label class="p-check p-wide"><input type="checkbox" name="trial" value="1"${v("trial") === "1" ? raw(" checked") : ""}><span>Quero marcar uma aula experimental</span></label>
+  <div class="p-wide">${consentBlock(ctx, f, e)}</div>
+  ${attributionFields(ctx.url, PROMO.path)}
+  <div class="p-wide">${turnstile(ctx)}</div>
+  <button class="p-btn p-btn-dark p-wide" type="submit">Quero garantir a minha promoção!</button>
+</form>`;
+}
+__name(leadForm, "leadForm");
+var success = /* @__PURE__ */ __name(() => html`<div class="p-ok" tabindex="-1" data-ok>${icon("check", "p-ok-ic")}<h3>Obrigado pelo teu interesse!</h3><p>Recebemos os teus dados. A equipa FitGroupStudio entrará em contacto contigo para te ajudar a dar o primeiro passo.</p></div>`, "success");
+async function promoPage(ctx, f = null, e = {}, status = 200) {
+  if (!isOpen(ctx)) return closedPage(ctx);
+  const s = ctx.site.settings;
+  const [types, quotes] = await Promise.all([
+    all(ctx.env, `SELECT t.slug, t.name, t.summary, t.photo_id FROM class_types t WHERE t.active = 1 AND t.archived = 0
+      AND EXISTS (SELECT 1 FROM class_schedules c WHERE c.class_type_id = t.id AND c.published = 1)
+      ORDER BY (SELECT COUNT(*) FROM class_schedules c WHERE c.class_type_id = t.id AND c.published = 1) DESC, t.sort`),
+    all(ctx.env, "SELECT * FROM testimonials WHERE active = 1 AND consent_confirmed = 1 ORDER BY sort LIMIT 6")
+  ]);
+  const wa2 = waLink(s.whatsapp, PROMO.wa);
+  const geo = encodeURIComponent(`${s.lat},${s.lng}`);
+  const sent = ctx.url.searchParams.get("enviado") === "1";
+  const reviews = /^https:\/\/[^\s"<>]+$/.test(s.google_reviews_url || "") ? s.google_reviews_url : "";
+  const goalRow = /* @__PURE__ */ __name((goal, q) => html`<li><a href="#inscricao" data-cta data-goal="${goal}">${q}${icon("arrow")}</a></li>`, "goalRow");
+  const body = html`
+<section class="p-hero" aria-labelledby="hero-t">
+  <div class="p-hero-media">
+    <picture><source type="image/avif" srcset="/img/promo/hero-480.avif 480w, /img/promo/hero.avif 720w" sizes="(min-width: 1000px) 44vw, 100vw"><img src="/img/promo/hero.webp" srcset="/img/promo/hero-480.webp 480w, /img/promo/hero.webp 720w" sizes="(min-width: 1000px) 44vw, 100vw" alt="Aula de Bike no FitGroupStudio, em Rio Maior" width="720" height="900" fetchpriority="high"></picture>
+    <video muted loop playsinline preload="none" data-hero data-src="${MONTAGE.src}" data-src-m="/video/promo-hero-m.mp4?v=${V}" aria-hidden="true" tabindex="-1"></video>
+    <button type="button" class="p-pause" data-hero-toggle hidden aria-label="Pausar vídeo">${icon("pause")}</button>
+  </div>
+  <div class="p-wrap p-hero-in">
+    <h1 id="hero-t">2027 começa com uma decisão. A tua!</h1>
+    <p class="p-lead">Este ano, coloca a tua saúde em primeiro lugar. Treina acompanhado, encontra a tua motivação e começa a alcançar os teus objetivos.</p>
+    <div class="p-deal">
+      ${months()}
+      <ul class="p-extras"><li>${icon("check")}2 sessões de treino personalizado grátis</li><li>${icon("check")}Acesso à app exclusiva de planeamento alimentar</li></ul>
+    </div>
+    <div class="p-ctas">${cta("Quero aproveitar a promo\xE7\xE3o")}<a class="p-btn p-btn-line" href="${wa2}"${ext2}>${waIcon()}Falar pelo WhatsApp</a></div>
+    <p class="p-fine">Promoção válida para novas inscrições até 31 de janeiro de 2027.</p>
+  </div>
+  <a class="p-down" href="#oferta" aria-label="Ver tudo o que inclui a promoção">${raw('<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M6 13l6 6 6-6"/></svg>')}</a>
+</section>
+
+<section class="p-sec p-paper" id="oferta" aria-labelledby="oferta-t"><div class="p-wrap">
+  <div class="p-head"><h2 id="oferta-t">Mais do que uma inscrição. Um novo começo.</h2><p>Preparamos uma campanha especial para começares 2027 com todas as condições para dar o primeiro passo.</p></div>
+  <div class="p-bento">
+    <article class="b-free">${art("gift")}<div><h3>Janeiro + fevereiro sem mensalidade</h3><p>Não pagas mensalidade durante os dois primeiros meses do ano.</p></div><p class="b-big" aria-hidden="true">2 meses</p></article>
+    <article class="b-half">${art("half")}<div class="b-half-t"><h3>Março com 50% de desconto</h3><p>Pagas metade do valor da mensalidade.</p></div><p class="b-big" aria-hidden="true">50%</p></article>
+    <article class="b-app"><div class="b-app-t">${art("app")}<h3>Acesso à app exclusiva de planeamento alimentar</h3><p>A FitGroupStudio Nutrition ajuda-te a organizar a alimentação com um plano criado para ti. Só para sócios, incluída na campanha.</p><a class="p-link" href="#app-nutrition">Conhecer a app ${icon("arrow")}</a></div>${phone()}</article>
+    <article class="b-pt">${pic(IMG.pt, "Treino com bola medicinal no FitGroupStudio", 720, 540, "(min-width: 900px) 500px, 92vw", 720)}<div>${art("dumbbell")}<h3>2 sessões de PT grátis</h3><p>Conhece o acompanhamento individual e começa com orientação profissional.</p></div></article>
+    <article class="b-gift">${art("shirt")}<h3>T-shirt FitGroupStudio</h3><p>A T-shirt oficial da marca, para estreares no treino.</p></article>
+    <article class="b-gift">${art("bag")}<h3>Saco de treino FitGroupStudio</h3><p>O saco oficial da marca, para levares contigo para a aula.</p></article>
+  </div>
+  <div class="p-price"><p class="p-price-n"><b>25€</b><span>Inscrição e seguro</span></p><div><h3>Tudo isto por apenas 25€ de inscrição e seguro.</h3>${cta("Quero garantir a minha promo\xE7\xE3o")}</div></div>
+</div></section>
+
+<section class="p-last" aria-labelledby="last-t"><div class="p-wrap">
+  <h2 id="last-t">Janeiro é a tua última oportunidade!</h2>
+  <div class="p-last-t"><p><strong>Se estás a pensar começar a treinar, este é o momento certo.</strong></p><p>Janeiro será o último mês para te inscreveres com os valores atuais das mensalidades. A partir de fevereiro de 2027, os preços vão aumentar.</p><p>Aproveita a campanha de janeiro, garante as condições atuais e começa a cuidar de ti.</p></div>
+  <p class="p-stamp">Inscrições com os preços atuais apenas até 31 de janeiro.</p>
+</div></section>
+
+<section class="p-sec" id="conceito" aria-labelledby="conceito-t"><div class="p-wrap">
+  <div class="p-concept">
+    <h2 id="conceito-t">Esquece os ginásios tradicionais. Treina de forma diferente.</h2>
+    <div class="p-copy"><p>No FitGroupStudio encontras um conceito diferente.</p><p>Aqui treinas em grupo, com instrutores presentes, acompanhamento profissional e um ambiente onde todos são bem-vindos.</p><p>Não precisas de experiência. Não precisas de estar em forma. Não precisas de saber por onde começar.</p><p>A nossa equipa ajuda-te a dar os primeiros passos e a construir uma rotina de exercício adequada aos teus objetivos.</p></div>
+  </div>
+  <div class="p-diff">
+    <figure>${pic(IMG.grupo, "Grupo de s\xF3cios e instrutores do FitGroupStudio depois de uma aula", 1280, 1024, "(min-width: 1000px) 740px, 100vw", 1280)}</figure>
+    <ul>${["Todas as aulas s\xE3o acompanhadas por instrutores", "Ambiente pr\xF3ximo e familiar", "Acompanhamento profissional", "Diferentes modalidades", "Treinos adaptados a diferentes n\xEDveis de condi\xE7\xE3o f\xEDsica", "Avalia\xE7\xF5es f\xEDsicas", "Acompanhamento personalizado"].map((x) => html`<li>${icon("check")}${x}</li>`)}</ul>
+  </div>
+</div></section>
+
+<section class="p-sec p-dark" id="modalidades" aria-labelledby="mod-t"><div class="p-wrap">
+  <div class="p-head"><h2 id="mod-t">Encontra o treino que te motiva.</h2><p>${String(types.length)} modalidades, de segunda a domingo, sempre com um instrutor presente.</p></div>
+</div>
+<ul class="p-mods" tabindex="0" aria-label="Modalidades do FitGroupStudio">${types.map((t) => html`<li class="${t.photo_id ? "" : "is-type"}">${t.photo_id ? pic(t.photo_id, "", 480, 640, "(min-width: 1000px) 200px, 45vw", 720) : ""}<div><h3>${t.name}</h3><p>${t.summary}</p></div>${CLASS_VIDEOS[t.slug] ? html`<button type="button" data-video="${videoSrc(t.slug)}" data-poster="${posterSrc(t.slug)}" data-title="Aula de ${t.name}" aria-label="Ver vídeo da aula de ${t.name}">${icon("play")}</button>` : ""}</li>`)}</ul>
+<div class="p-wrap p-center">${cta("Quero experimentar uma aula", "p-btn", " data-trial")}</div></section>
+
+<section class="p-sec p-paper" id="treino-personalizado" aria-labelledby="pt-t"><div class="p-wrap p-pt">
+  <figure>${pic(IMG.remo, "Treino em pequeno grupo no est\xFAdio do FitGroupStudio", 720, 900, "(min-width: 1000px) 520px, 92vw", 720)}<figcaption><b>2</b> sessões de treino personalizado grátis na campanha de janeiro</figcaption></figure>
+  <div>
+    <h2 id="pt-t">O acompanhamento que te ajuda a ir mais longe.</h2>
+    <p class="p-copy">Se procuras um acompanhamento mais individualizado, também temos soluções de treino personalizado.</p>
+    <p class="p-copy">Trabalhamos contigo, tendo em conta os teus objetivos, necessidades e condição física.</p>
+    <dl class="p-pt-list"><div><dt>Treino individual</dt><dd>Só tu e o instrutor.</dd></div><div><dt>Treino em dupla</dt><dd>Partilhas a sessão com outra pessoa.</dd></div><div><dt>Treino em pequenos grupos</dt><dd>Acompanhamento próximo, com a energia do grupo.</dd></div></dl>
+    <ul class="p-ticks"><li>${icon("check")}Avaliação física inicial</li><li>${icon("check")}Reavaliações</li><li>${icon("check")}Orientação profissional</li></ul>
+    ${cta("Quero as minhas 2 sess\xF5es gr\xE1tis", "p-btn p-btn-dark")}
+  </div>
+</div></section>
+
+<section class="p-sec p-dark p-nut" id="app-nutrition" aria-labelledby="nut-t"><div class="p-wrap">
+  <div class="p-nut-top">
+    <div>
+      <p class="p-tag">Acesso exclusivo para sócios FitGroupStudio</p>
+      <h2 id="nut-t">O teu treino não termina no estúdio!</h2>
+      <p class="p-lead">Treino e alimentação trabalham juntos. Agora tens uma ferramenta exclusiva para te ajudar a organizar também a tua alimentação.</p>
+      <p class="p-copy">A <strong>FitGroupStudio Nutrition</strong> é a nossa aplicação de planeamento e acompanhamento alimentar. Ajuda-te a criar hábitos mais saudáveis e a complementar o exercício físico. O acesso está incluído na campanha de janeiro.</p>
+      ${cta("Quero acesso \xE0 app")}
+    </div>
+    ${phone("is-lg")}
+  </div>
+  <ul class="p-feats">
+    <li>${icon("target")}<h3>Planeamento alimentar personalizado</h3><p>Um plano feito a partir do que respondes: objetivo, gostos, alergias, orçamento e tempo para cozinhar.</p></li>
+    <li>${icon("calendar")}<h3>Organização das refeições</h3><p>Quatro opções por refeição, plano da semana e lista de compras.</p></li>
+    <li>${icon("chart")}<h3>Objetivos alimentares definidos</h3><p>Perder gordura, manter o peso ou ganhar massa, com metas diárias de calorias e macronutrientes.</p></li>
+    <li>${icon("pulse")}<h3>Acompanhamento nutricional</h3><p>Diário de refeições e água, leitura de códigos de barras e registo da evolução.</p></li>
+    <li>${icon("clock")}<h3>Mais consistência</h3><p>Lembretes, desafios e resumo semanal para manteres o ritmo.</p></li>
+    <li>${icon("users")}<h3>Ligada ao teu treino</h3><p>As avaliações físicas feitas no estúdio atualizam o teu histórico e o teu plano, com o teu consentimento.</p></li>
+  </ul>
+  <div class="p-steps"><h3>Como crias o teu plano</h3><ol><li><b>Sobre ti</b><span>Idade, altura, peso e nível de atividade.</span></li><li><b>Corpo e objetivo</b><span>O que queres alcançar e quanto tempo tens para cozinhar.</span></li><li><b>Gostos</b><span>O que preferes, o que evitas e as tuas alergias.</span></li><li><b>Metas opcionais</b><span>Se já tens valores definidos por um nutricionista.</span></li></ol></div>
+  <p class="p-shout">Treina connosco. Organiza a tua alimentação. Evolui todos os dias.</p>
+  <p class="p-fine">A aplicação é uma ferramenta de apoio, com valores aproximados. Não substitui a consulta com um médico ou nutricionista.</p>
+</div></section>
+
+<section class="p-sec" id="para-quem" aria-labelledby="quem-t"><div class="p-wrap p-who">
+  <div class="p-who-side"><h2 id="quem-t">Não importa onde estás. Importa onde queres chegar.</h2><figure>${pic(IMG.step, "Aula de Step com participantes de diferentes n\xEDveis", 720, 900, "(min-width: 1000px) 460px, 92vw", 720)}</figure></div>
+  <div><ul class="p-qs">${[["perder_peso", "Queres perder peso?"], ["tonificar", "Queres tonificar o corpo?"], ["saude", "Queres melhorar a tua sa\xFAde?"], ["saude", "Sentes falta de energia?"], ["comecar", "Tens dificuldade em manter a motiva\xE7\xE3o?"], ["comecar", "Nunca treinaste e n\xE3o sabes por onde come\xE7ar?"], ["comecar", "Tens receio de frequentar um gin\xE1sio?"], ["mobilidade", "Queres melhorar a postura e a mobilidade?"], ["comecar", "Procuras uma atividade acompanhada?"]].map(([g, q]) => goalRow(g, q))}</ul>
+  <p class="p-who-end">Não precisas de ser atleta. Não precisas de estar em forma. Só precisas de começar.</p></div>
+</div></section>
+
+<section class="p-sec p-paper" id="testemunhos" aria-labelledby="test-t"><div class="p-wrap">
+  <div class="p-head"><h2 id="test-t">Pessoas reais. Experiências reais.</h2><p>Momentos reais das aulas e da comunidade do FitGroupStudio, sem modelos nem imagens de banco.</p></div>
+  ${quotes.length ? html`<div class="p-quotes">${quotes.map((q) => html`<figure>${q.photo_id ? pic(q.photo_id, q.author, 96, 96, "96px", 720) : ""}<blockquote>${q.quote}</blockquote><figcaption><strong>${q.author}</strong>${q.detail ? html`<span>${q.detail}</span>` : ""}</figcaption></figure>`)}</div>` : ""}
+  <div class="p-people"><figure>${pic(IMG.equipa, "Grupo de s\xF3cias e instrutoras junto \xE0 bandeira do FitGroupStudio", 960, 1280, "(min-width: 800px) 400px, 92vw", 960)}</figure><figure>${pic(IMG.zumba, "Aula de dan\xE7a no est\xFAdio com luzes coloridas", 720, 900, "(min-width: 800px) 400px, 46vw", 720)}</figure><figure>${pic(IMG.bola, "Grupo de s\xF3cios com bolas e kettlebells depois do treino", 960, 1280, "(min-width: 800px) 400px, 46vw", 960)}</figure></div>
+  <p class="p-social">${reviews ? html`<a class="p-link" href="${reviews}"${ext2}>Ler avaliações no Google ${icon("arrow")}</a>` : ""}${s.instagram ? html`<a class="p-link" href="${s.instagram}"${ext2}>Ver o dia a dia no Instagram ${icon("arrow")}</a>` : ""}</p>
+</div></section>
+
+<section class="p-urg" id="urgencia" aria-labelledby="urg-t">${pic(IMG.neon, "", 725, 1280, "100vw", 725)}<div class="p-wrap">
+  <h2 id="urg-t">Não adies mais. Janeiro é o teu momento!</h2>
+  <div class="p-urg-grid"><div>${countdown2(ctx)}<p class="p-valid">Promoção válida até 31 de janeiro de 2027.</p></div>
+  <div><p>Janeiro é o último mês em que podes inscrever-te no FitGroupStudio com os valores atuais das mensalidades.</p><p>A partir de 1 de fevereiro de 2027, os preços vão aumentar.</p><p>Aproveita a campanha, garante as condições atuais e começa 2027 a cuidar de ti.</p>${cta("Quero aproveitar a promo\xE7\xE3o")}</div></div>
+  <p class="p-members">${icon("heart")}<span><strong>Já és sócio?</strong> Nada muda para ti: os atuais sócios mantêm os seus valores e condições atuais.</span></p>
+</div></section>
+
+<section class="p-sec p-yellow" id="inscricao" aria-labelledby="form-t"><div class="p-wrap p-signup">
+  <div>
+    <h2 id="form-t">O primeiro passo começa aqui!</h2>
+    <p class="p-lead">Preenche os teus dados e a nossa equipa entrará em contacto contigo para te explicar como podes aproveitar a promoção de janeiro.</p>
+    <ul class="p-ticks">${["Janeiro e fevereiro sem mensalidade", "Mar\xE7o com 50% de desconto", "2 sess\xF5es de treino personalizado", "App FitGroupStudio Nutrition", "T-shirt e saco FitGroupStudio", "25\u20AC de inscri\xE7\xE3o e seguro"].map((x) => html`<li>${icon("check")}${x}</li>`)}</ul>
+    <div class="p-talk"><p>Preferes falar já?</p><a class="p-btn p-btn-dark" href="${wa2}"${ext2}>${waIcon()}Falar com a nossa equipa</a></div>
+  </div>
+  <div class="p-card" data-form-box>${sent ? success() : leadForm(ctx, f, e)}</div>
+  ${sent ? "" : html`<template data-ok-tpl>${success()}</template>`}
+</div></section>
+
+<section class="p-sec" id="contactos" aria-labelledby="loc-t"><div class="p-wrap p-loc">
+  <div>
+    <h2 id="loc-t">O teu novo estúdio fica perto de ti!</h2>
+    <address><strong>FitGroupStudio</strong><br>Pavilhão Multiusos de Rio Maior<br>Sala 31<br><span>${s.address_line}<br>${s.postal_code} ${s.city}</span></address>
+    <p class="p-park">${icon("car")}Estacionamento à porta</p>
+    <div class="p-ctas"><a class="p-btn p-btn-dark" href="https://www.google.com/maps/dir/?api=1&destination=${geo}"${ext2}>${icon("pin")}Abrir direções</a></div>
+    <p class="p-social"><a class="p-link" href="/">Website</a>${s.instagram ? html`<a class="p-link" href="${s.instagram}"${ext2}>Instagram</a>` : ""}${s.facebook ? html`<a class="p-link" href="${s.facebook}"${ext2}>Facebook</a>` : ""}</p>
+  </div>
+  <div class="p-map" data-map="https://www.google.com/maps?q=${geo}&z=16&output=embed">${pic(IMG.sala, "Sala de treino do FitGroupStudio", 960, 1280, "(min-width: 1000px) 700px, 100vw", 960)}<div><button type="button" class="p-btn" data-map-load>Mostrar mapa</button><p>O mapa é da Google e só carrega se o pedires.</p></div></div>
+</div></section>
+
+<section class="p-sec p-paper" id="perguntas" aria-labelledby="faq-t"><div class="p-wrap p-faq"><h2 id="faq-t">Perguntas frequentes</h2><div>${FAQ.map(([q, a]) => html`<details name="faq"><summary>${q}<i aria-hidden="true"></i></summary><p>${a}</p></details>`)}</div></div></section>
+
+<section class="p-end" aria-labelledby="end-t"><div class="p-wrap">
+  <h2 id="end-t">Começa 2027 a cuidar de ti!</h2>
+  ${months("is-wide")}
+  <p>Mais duas sessões de treino personalizado grátis, acesso à nossa aplicação exclusiva de planeamento alimentar, T-shirt e saco FitGroupStudio. Tudo isto por apenas 25€ de inscrição e seguro.</p>
+  <p><strong>Não deixes para amanhã a mudança que podes começar hoje!</strong></p>
+  ${cta("Quero aproveitar a promo\xE7\xE3o")}
+</div></section>`;
+  return page(shell(ctx, {
+    title: "Promo\xE7\xE3o de janeiro 2027 | Est\xFAdio de treino em Rio Maior | FitGroupStudio",
+    desc: "Aulas de grupo e treino personalizado em Rio Maior: janeiro e fevereiro sem mensalidade, mar\xE7o a 50%, 2 sess\xF5es de PT e app de nutri\xE7\xE3o. Inscri\xE7\xE3o e seguro: 25\u20AC.",
+    open: true,
+    body,
+    jsonLd: [
+      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.base}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscri\xE7\xF5es", url: `${ctx.base}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", priceValidUntil: "2027-01-31", availabilityEnds: DEADLINE, description: "Inscri\xE7\xE3o e seguro por 25\u20AC, com janeiro e fevereiro sem mensalidade e mar\xE7o com 50% de desconto.", eligibleCustomerType: "Novas inscri\xE7\xF5es", offeredBy: { "@id": `${ctx.base}/#estudio` } },
+      { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }
+    ]
+  }), { status, csp: csp(ctx), headers: { "Cache-Control": status === 200 && !sent ? "public, max-age=60" : "no-store" } });
+}
+__name(promoPage, "promoPage");
+function closedPage(ctx, status = 200) {
+  const s = ctx.site.settings;
+  const body = html`<section class="p-closed"><div class="p-wrap"><h1>A promoção de janeiro terminou.</h1><p class="p-lead">As inscrições continuam abertas. Consulta os planos em vigor ou marca uma aula experimental para conheceres o estúdio.</p>
+  <div class="p-ctas"><a class="p-btn" href="/planos">Ver planos</a><a class="p-btn p-btn-line" href="/aula-experimental?from=${PROMO.path}">Marcar aula experimental</a><a class="p-btn p-btn-line" href="${waLink(s.whatsapp, s.whatsapp_default_msg)}"${ext2}>${waIcon()}Falar pelo WhatsApp</a></div></div></section>`;
+  return page(shell(ctx, { title: "A promo\xE7\xE3o de janeiro terminou | FitGroupStudio", desc: "A campanha de janeiro de 2027 do FitGroupStudio terminou. Consulta os planos em vigor.", open: false, noindex: true, body }), { status, headers: { "Cache-Control": "no-store" } });
+}
+__name(closedPage, "closedPage");
+async function submitPromo(ctx) {
+  const ajax = ctx.req.headers.get("X-Requested-With") === "fetch";
+  const fail = /* @__PURE__ */ __name((f2, e2, status) => ajax ? json({ ok: false, errors: e2 }, status) : promoPage(ctx, f2, e2, status), "fail");
+  const origin = ctx.req.headers.get("Origin");
+  if (origin && origin !== "null" && origin !== ctx.url.origin) throw new HttpError(403, "Pedido inv\xE1lido.");
+  if (!isOpen(ctx)) return ajax ? json({ ok: false, closed: true, errors: { _form: "A promo\xE7\xE3o de janeiro j\xE1 terminou." } }, 410) : closedPage(ctx, 410);
+  const f = await readForm(ctx.req);
+  const e = {};
+  const c = validateContact(f, e);
+  const goal = PROMO_GOALS[str(f, "goal", 30)];
+  if (!goal) e.goal = "Escolhe o teu principal objetivo.";
+  if (Object.keys(e).length) return fail(f, e, 422);
+  try {
+    await guardPublicForm(ctx.req, ctx.env, f, "promo", 30);
+  } catch (x) {
+    if (!(x instanceof HttpError)) throw x;
+    return fail(f, { _form: x.status === 429 ? "Recebemos v\xE1rios pedidos seguidos desta liga\xE7\xE3o. Tenta mais tarde ou fala connosco pelo WhatsApp." : "N\xE3o foi poss\xEDvel enviar. Espera uns segundos e tenta outra vez." }, x.status === 429 ? 429 : 422);
+  }
+  const done = /* @__PURE__ */ __name((created, trial2) => ajax ? json({ ok: true, created, trial: trial2 }) : redirect(`${PROMO.path}?enviado=1#inscricao`), "done");
+  const trial = f.get("trial") === "1";
+  const own = str(f, "message", 1e3);
+  const dup = await first(ctx.env, `SELECT l.id FROM leads l JOIN consent_records r ON r.subject_type = 'lead' AND r.subject_id = l.id
+    WHERE l.phone = ? AND l.anonymized_at IS NULL AND r.source_page = ? AND r.created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 minutes') LIMIT 1`, c.phone, PROMO.path);
+  const newTrial = trial && !!dup && !await first(ctx.env, "SELECT 1 AS x FROM booking_requests WHERE lead_id = ? AND status IN ('pedido','agendada')", dup.id);
+  if (dup && !own && !newTrial) return done(false, trial);
+  await run(ctx.env, "INSERT OR IGNORE INTO campaigns (name, code, description, starts_on, ends_on, active) VALUES (?, ?, ?, '2027-01-01', '2027-01-31', 1)", PROMO.name, PROMO.code, "Pedidos da p\xE1gina /promocao-janeiro");
+  const camp = await first(ctx.env, "SELECT id FROM campaigns WHERE code = ?", PROMO.code);
+  const attr = await attribution(ctx, f);
+  attr.source_page = PROMO.path;
+  attr.campaign_id = camp?.id ?? attr.campaign_id;
+  const message = [`[${PROMO.name}] Objetivo: ${goal[0]}.`, trial ? "Quer marcar aula experimental." : "", own ? `Mensagem: ${own}` : ""].filter(Boolean).join(" ");
+  const { id, stmts, reused } = await upsertLead(ctx, { ...c, goal: goal[1], message, form: trial ? "aula_experimental" : "adesao" }, attr, f, "promo\xE7\xE3o de janeiro");
+  if (reused) {
+    stmts.push(ctx.env.DB.prepare("UPDATE leads SET campaign_id = COALESCE(campaign_id, ?) WHERE id = ?").bind(attr.campaign_id, id));
+    stmts.push(taskStmt(ctx.env, id, AUTO.novo, inHours(24)));
+  }
+  if (trial) stmts.push(ctx.env.DB.prepare("INSERT INTO booking_requests (lead_id) SELECT ?1 WHERE NOT EXISTS (SELECT 1 FROM booking_requests WHERE lead_id = ?1 AND status IN ('pedido','agendada'))").bind(id));
+  if (!dup) stmts.push(ctx.env.DB.prepare("INSERT INTO events_daily (day, event, path, count) VALUES (?, 'promo_submit', ?, 1) ON CONFLICT(day, event, path) DO UPDATE SET count = count + 1").bind(lisbonParts().day, PROMO.path));
+  await ctx.env.DB.batch(stmts);
+  await notifyAdmin(ctx.env, ctx.base, "Novo pedido da promo\xE7\xE3o de janeiro.");
+  return done(!dup, trial);
+}
+__name(submitPromo, "submitPromo");
+
 // src/index.ts
 async function sitemap(ctx) {
   const types = await ctx.env.DB.prepare("SELECT slug FROM class_types WHERE active = 1 AND archived = 0").all();
@@ -3818,6 +4170,7 @@ async function sitemap(ctx) {
     "/contactos",
     "/perguntas-frequentes",
     "/aula-experimental",
+    ...lisbonParts().day <= "2027-01-31" ? [PROMO.path] : [],
     "/privacidade",
     "/cookies",
     "/tratamento-de-dados",
@@ -3860,7 +4213,7 @@ async function hit(req, env, url) {
   return new Response(null, { status: 204 });
 }
 __name(hit, "hit");
-var EVENTS = /* @__PURE__ */ new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email", "play_video"]);
+var EVENTS = /* @__PURE__ */ new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email", "play_video", "promo_view", "promo_cta"]);
 async function ev(req, env, url) {
   try {
     const origin = req.headers.get("Origin");
@@ -3883,6 +4236,7 @@ async function publicRoutes(ctx) {
     if (path === "/aderir") return submitInterest(ctx, "adesao");
     if (path === "/interesse") return submitInterest(ctx, "servico");
     if (path === "/contactos") return submitContact(ctx);
+    if (path === PROMO.path) return submitPromo(ctx);
     return null;
   }
   if (m !== "GET" && m !== "HEAD") return null;
@@ -3906,6 +4260,8 @@ async function publicRoutes(ctx) {
       return page(await about(ctx), cache);
     case "/perguntas-frequentes":
       return page(await faq(ctx), cache);
+    case PROMO.path:
+      return promoPage(ctx);
     case "/contactos":
       return contactPage(ctx);
     case "/aula-experimental":

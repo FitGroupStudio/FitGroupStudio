@@ -13,7 +13,7 @@ const err = (e: Errors, k: string) => (e[k] ? html`<p class="field-error" id="e-
 const inv = (e: Errors, k: string) => (e[k] ? raw(` aria-invalid="true" aria-describedby="e-${k}"`) : "");
 const sel = (a: string, b: string) => (a === b ? raw(" selected") : "");
 
-function consentBlock(ctx: Ctx, f: Form | null, e: Errors) {
+export function consentBlock(ctx: Ctx, f: Form | null, e: Errors) {
   return html`<fieldset class="consent">
   <legend class="sr-only">Proteção de dados</legend>
   <label class="check"><input type="checkbox" name="consent_info" value="1" required ${f?.get("consent_info") ? raw("checked") : ""}${inv(e, "consent_info")}>
@@ -76,7 +76,7 @@ export async function trialForm(ctx: Ctx, f: Form | null = null, e: Errors = {},
 }
 
 interface Attribution { channel: string; landing_page: string | null; source_page: string | null; referrer_host: string | null; utm_source: string | null; utm_medium: string | null; utm_campaign: string | null; campaign_id: number | null; }
-async function attribution(ctx: Ctx, f: Form): Promise<Attribution> {
+export async function attribution(ctx: Ctx, f: Form): Promise<Attribution> {
   const utm_source = str(f, "utm_source", 100) || null;
   const utm_medium = str(f, "utm_medium", 100) || null;
   const utm_campaign = str(f, "utm_campaign", 100) || null;
@@ -90,7 +90,7 @@ async function attribution(ctx: Ctx, f: Form): Promise<Attribution> {
   };
 }
 
-function validateContact(f: Form, e: Errors, emailRequired = false) {
+export function validateContact(f: Form, e: Errors, emailRequired = false) {
   const name = str(f, "name", 120);
   if (name.length < 2) e.name = "Indica o teu nome.";
   const phone = normalizePhone(str(f, "phone", 30));
@@ -102,7 +102,7 @@ function validateContact(f: Form, e: Errors, emailRequired = false) {
   return { name, phone, email: email || null };
 }
 
-async function recordConsents(ctx: Ctx, type: "lead" | "contacto", id: string, f: Form, sourcePage: string | null) {
+export async function recordConsents(ctx: Ctx, type: "lead" | "contacto", id: string, f: Form, sourcePage: string | null) {
   const v = ctx.site.settings.policy_version || "v1";
   const stmts = [
     ctx.env.DB.prepare("INSERT INTO consent_records (subject_type, subject_id, purpose, granted, policy_version, text_shown, source_page) VALUES (?, ?, 'tratamento_pedido', 1, ?, ?, ?)").bind(type, id, v, CONSENT_INFO_TEXT, sourcePage),
@@ -112,7 +112,7 @@ async function recordConsents(ctx: Ctx, type: "lead" | "contacto", id: string, f
 }
 
 // Cria ou reaproveita um lead aberto com o mesmo telemóvel (evita duplicados no CRM).
-async function upsertLead(ctx: Ctx, data: Record<string, any>, attr: Attribution, f: Form, note: string) {
+export async function upsertLead(ctx: Ctx, data: Record<string, any>, attr: Attribution, f: Form, note: string) {
   const env = ctx.env;
   const existing = await first<any>(env,
     "SELECT id, status FROM leads WHERE phone = ? AND anonymized_at IS NULL AND status NOT IN ('convertido','nao_convertido') ORDER BY created_at DESC LIMIT 1", data.phone);

@@ -9,11 +9,12 @@ import { detectChannel, Env, HttpError, lisbonParts, page, redirect, SECURITY_HE
 import { contactPage, interestForm, submitContact, submitInterest, submitTrial, thanks, trialForm } from "./site/forms";
 import { Ctx } from "./site/layout";
 import * as P from "./site/pages";
+import { PROMO, promoPage, submitPromo } from "./site/promo";
 
 async function sitemap(ctx: Ctx) {
   const types = await ctx.env.DB.prepare("SELECT slug FROM class_types WHERE active = 1 AND archived = 0").all<any>();
   const paths = ["/", "/aulas-de-grupo", "/horarios", "/treino-personalizado", "/nutricao", "/planos", "/sobre-nos", "/contactos", "/perguntas-frequentes", "/aula-experimental",
-    "/privacidade", "/cookies", "/tratamento-de-dados", "/termos", ...(types.results || []).map((t) => `/aulas-de-grupo/${t.slug}`)];
+    ...(lisbonParts().day <= "2027-01-31" ? [PROMO.path] : []), "/privacidade", "/cookies", "/tratamento-de-dados", "/termos", ...(types.results || []).map((t) => `/aulas-de-grupo/${t.slug}`)];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${ctx.base}${p}</loc></url>`).join("\n")}\n</urlset>`;
   return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
 }
@@ -36,7 +37,7 @@ async function hit(req: Request, env: Env, url: URL) {
 }
 
 // Eventos de conversão: só o nome do evento e a página (sem cookies, IP ou identificadores)
-const EVENTS = new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email", "play_video"]);
+const EVENTS = new Set(["click_whatsapp", "click_experimental_class", "form_start", "click_membership", "click_personal_training", "click_nutrition", "click_schedule", "click_phone", "click_email", "play_video", "promo_view", "promo_cta"]);
 async function ev(req: Request, env: Env, url: URL) {
   try {
     const origin = req.headers.get("Origin");
@@ -58,6 +59,7 @@ async function publicRoutes(ctx: Ctx): Promise<Response | null> {
     if (path === "/aderir") return submitInterest(ctx, "adesao");
     if (path === "/interesse") return submitInterest(ctx, "servico");
     if (path === "/contactos") return submitContact(ctx);
+    if (path === PROMO.path) return submitPromo(ctx);
     return null;
   }
   if (m !== "GET" && m !== "HEAD") return null;
@@ -72,6 +74,7 @@ async function publicRoutes(ctx: Ctx): Promise<Response | null> {
     case "/planos": return page(await P.plans(ctx), cache);
     case "/sobre-nos": return page(await P.about(ctx), cache);
     case "/perguntas-frequentes": return page(await P.faq(ctx), cache);
+    case PROMO.path: return promoPage(ctx);
     case "/contactos": return contactPage(ctx);
     case "/aula-experimental": return trialForm(ctx);
     case "/aderir": return interestForm(ctx, "adesao");

@@ -1,0 +1,194 @@
+// Landing page da campanha de janeiro. A página funciona sem JavaScript; isto só a melhora.
+(function () {
+  "use strict";
+  var doc = document, $ = function (s, r) { return (r || doc).querySelector(s); }, $$ = function (s, r) { return Array.prototype.slice.call((r || doc).querySelectorAll(s)); };
+  var still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  doc.documentElement.classList.add("js");
+
+  // 1. Medição própria: contagens anónimas, sem cookies
+  function beacon(url, data) {
+    try {
+      var b = JSON.stringify(data);
+      if (!(navigator.sendBeacon && navigator.sendBeacon(url, new Blob([b], { type: "application/json" })))) fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: b, keepalive: true });
+    } catch (e) { /* a medição nunca interfere */ }
+  }
+  function count(e) { beacon("/api/ev", { e: e, p: location.pathname }); }
+
+  // 2. Origem da visita (UTM, clique de anúncio Google, referência)
+  var q = new URLSearchParams(location.search), ref = "";
+  try { ref = doc.referrer ? new URL(doc.referrer).hostname : ""; } catch (e) { ref = ""; }
+  var external = ref && ref !== location.hostname;
+  var form = $("[data-lead]");
+  function put(n, v) { var i = form && form.elements[n]; if (i && !i.value && v) i.value = String(v).slice(0, 120); }
+  if (external) put("o", ref);
+  if (!q.get("utm_source") && (q.get("gclid") || q.get("gbraid") || q.get("wbraid"))) { put("utm_source", "google"); put("utm_medium", "cpc"); }
+  if (external || q.get("utm_source") || q.get("gclid")) put("lp", location.pathname);
+  if (!doc.referrer || external) { beacon("/api/hit", { r: doc.referrer || "", u: q.get("utm_source") || (q.get("gclid") ? "google" : "") }); count("promo_view"); }
+
+  // 3. Meta Pixel e GA4: só com IDs configurados e depois de aceitar
+  var pixel = doc.body.getAttribute("data-pixel"), ga = doc.body.getAttribute("data-ga"), on = false, box = $("[data-consent]");
+  function script(src) { var s = doc.createElement("script"); s.async = true; s.src = src; doc.head.appendChild(s); }
+  function start() {
+    if (on) return; on = true;
+    if (pixel) {
+      var n = window.fbq = function () { if (n.callMethod) n.callMethod.apply(n, arguments); else n.queue.push(arguments); };
+      window._fbq = n; n.push = n; n.loaded = true; n.version = "2.0"; n.queue = [];
+      script("https://connect.facebook.net/pt_PT/fbevents.js");
+      window.fbq("init", pixel); window.fbq("track", "PageView");
+      window.fbq("track", "ViewContent", { content_name: "Promoção de janeiro 2027" });
+    }
+    if (ga) {
+      window.dataLayer = window.dataLayer || [];
+      window.gtag = function () { window.dataLayer.push(arguments); };
+      window.gtag("js", new Date()); window.gtag("config", ga);
+      script("https://www.googletagmanager.com/gtag/js?id=" + ga);
+    }
+  }
+  function track(meta, gaName, params, id) {
+    if (!on) return;
+    if (pixel && meta) window.fbq("track", meta, params || {}, id ? { eventID: id } : undefined);
+    if (ga && gaName) window.gtag("event", gaName, params || {});
+  }
+  if (box) {
+    var saved = null; try { saved = localStorage.getItem("fgs_consent"); } catch (e) { saved = null; }
+    if (saved === "1") start(); else if (saved !== "0") box.hidden = false;
+    $$("[data-consent-set]").forEach(function (b) {
+      b.addEventListener("click", function () {
+        var v = b.getAttribute("data-consent-set");
+        try { localStorage.setItem("fgs_consent", v); } catch (e) { /* fica só nesta visita */ }
+        box.hidden = true;
+        if (v === "1") start(); else if (on) location.reload();
+      });
+    });
+    var reopen = $("[data-consent-open]"); if (reopen) reopen.addEventListener("click", function () { box.hidden = false; });
+  }
+
+  // 4. Cliques: CTA, WhatsApp e telefone
+  var menu = $(".p-menu"), wide = window.matchMedia("(min-width: 1100px)");
+  function syncMenu() { if (menu) menu.open = wide.matches; }
+  syncMenu(); if (wide.addEventListener) wide.addEventListener("change", syncMenu);
+  doc.addEventListener("click", function (ev) {
+    var t = ev.target;
+    if (menu && menu.open && !wide.matches && (!menu.contains(t) || t.closest(".p-menu a"))) menu.open = false;
+    var a = t.closest("a[href]"); if (!a) return;
+    var h = a.getAttribute("href");
+    if (/wa\.me\//.test(h)) { count("click_whatsapp"); track("Contact", "click_whatsapp", { method: "WhatsApp" }); return; }
+    if (/^tel:/.test(h)) { count("click_phone"); track("Contact", "click_phone"); return; }
+    if (a.hasAttribute("data-cta")) {
+      count("promo_cta"); track("", "click_cta", { label: a.textContent.trim().slice(0, 80) });
+      if (form) {
+        var g = a.getAttribute("data-goal"); if (g) form.elements.goal.value = g;
+        if (a.hasAttribute("data-trial")) form.elements.trial.checked = true;
+      }
+    }
+  });
+
+  // 5. Vídeo do topo: carrega depois da página, respeita "reduzir movimento" e poupança de dados
+  var hv = $("[data-hero]"), ht = $("[data-hero-toggle]"), conn = navigator.connection || {};
+  if (hv && !still && !conn.saveData && !/2g/.test(conn.effectiveType || "")) {
+    var paused = false, seen = true;
+    var play = function () { if (paused || !seen) { hv.pause(); return; } var p = hv.play(); if (p && p.catch) p.catch(function () {}); };
+    var load = function () {
+      hv.src = hv.getAttribute(window.innerWidth < 1000 ? "data-src-m" : "data-src");
+      hv.addEventListener("playing", function () { hv.classList.add("is-on"); ht.hidden = false; }, { once: true });
+      if ("IntersectionObserver" in window) new IntersectionObserver(function (es) { seen = es[0].isIntersecting; play(); }).observe(hv);
+      play();
+    };
+    if (doc.readyState === "complete") setTimeout(load, 200); else window.addEventListener("load", function () { setTimeout(load, 200); });
+    ht.addEventListener("click", function () { paused = !paused; ht.classList.toggle("is-paused", paused); ht.setAttribute("aria-label", paused ? "Reproduzir vídeo" : "Pausar vídeo"); play(); });
+  }
+
+  // 6. Contador real (instante do fim definido pelo servidor, hora de Lisboa)
+  var cd = $("[data-countdown]");
+  if (cd) {
+    var end = Date.parse(cd.getAttribute("data-countdown")), part = {}, two = function (n) { return n < 10 ? "0" + n : String(n); };
+    $$("[data-cd]", cd).forEach(function (b) { part[b.getAttribute("data-cd")] = b; });
+    var set = function (k, v) { if (part[k].textContent !== v) part[k].textContent = v; };
+    var timer = 0, tick = function () {
+      var left = end - Date.now();
+      if (left <= 0) { clearInterval(timer); location.replace(location.pathname + "?fim=" + Date.now()); return; }
+      var s = Math.floor(left / 1000);
+      set("d", String(Math.floor(s / 86400))); set("h", two(Math.floor(s / 3600) % 24)); set("m", two(Math.floor(s / 60) % 60)); set("s", two(s % 60));
+    };
+    // Um relógio de telemóvel adiantado não pode criar recarregamentos em ciclo
+    if (end - Date.now() > 0) { timer = setInterval(tick, 1000); tick(); }
+  }
+
+  // 7. Entradas suaves
+  if ("IntersectionObserver" in window && !still) {
+    var io = new IntersectionObserver(function (es) { es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } }); }, { rootMargin: "0px 0px -10% 0px" });
+    $$(".p-bento > *, .p-price, .p-diff figure, .p-pt figure, .p-nut .p-phone, .p-steps, .p-people figure, .p-months.is-wide").forEach(function (el) {
+      if (el.getBoundingClientRect().top > window.innerHeight) { el.classList.add("rv"); io.observe(el); }
+    });
+  }
+
+  // 8. Barra inferior no telemóvel: aparece depois do topo, esconde-se junto ao formulário, pode ser fechada
+  var bar = $("[data-bar]"), hero = $(".p-hero"), sign = $("#inscricao");
+  if (bar && hero && sign && "IntersectionObserver" in window) {
+    var closed = false, vis = { h: true, f: false };
+    try { closed = sessionStorage.getItem("fgs_bar") === "0"; } catch (e) { closed = false; }
+    var paint = function () { var show = !closed && !vis.h && !vis.f; bar.hidden = !show; doc.body.classList.toggle("has-bar", show); };
+    new IntersectionObserver(function (es) { vis.h = es[0].isIntersecting; paint(); }).observe(hero);
+    new IntersectionObserver(function (es) { vis.f = es[0].isIntersecting; paint(); }).observe(sign);
+    $("[data-bar-close]").addEventListener("click", function () { closed = true; try { sessionStorage.setItem("fgs_bar", "0"); } catch (e) { /* só nesta página */ } paint(); });
+  }
+
+  // 9. Vídeos das modalidades e mapa: só quando pedidos
+  var dlg = $("#video-dlg");
+  if (dlg && dlg.showModal) {
+    var dv = $("video", dlg);
+    doc.addEventListener("click", function (ev) {
+      var b = ev.target.closest("[data-video]");
+      if (b) {
+        $("#video-dlg-t").textContent = b.getAttribute("data-title"); dv.poster = b.getAttribute("data-poster"); dv.src = b.getAttribute("data-video"); dv.muted = true;
+        dlg.showModal(); var p = dv.play(); if (p && p.catch) p.catch(function () {}); count("play_video");
+      } else if (ev.target === dlg || ev.target.closest("[data-close]")) dlg.close();
+    });
+    dlg.addEventListener("close", function () { dv.pause(); dv.removeAttribute("src"); dv.load(); });
+  }
+  var mb = $("[data-map-load]");
+  if (mb) mb.addEventListener("click", function () {
+    var m = mb.closest("[data-map]"), f = doc.createElement("iframe");
+    f.src = m.getAttribute("data-map"); f.title = "Mapa com a localização do FitGroupStudio"; f.referrerPolicy = "no-referrer-when-downgrade";
+    m.innerHTML = ""; m.appendChild(f);
+  });
+
+  // 10. Formulário: envia sem recarregar; o sucesso só aparece depois de o servidor confirmar que guardou
+  if (form && window.fetch && window.FormData) {
+    var btn = $("button[type=submit]", form), label = btn.textContent, alertBox = $("[data-alert]", form), busy = false;
+    form.addEventListener("focusin", function () { count("form_start"); track("", "form_start"); }, { once: true });
+    var show = function (errs) {
+      $$(".p-err, .field-error", form).forEach(function (p) { p.textContent = ""; });
+      $$("[aria-invalid]", form).forEach(function (i) { i.removeAttribute("aria-invalid"); });
+      var firstBad = null;
+      Object.keys(errs).forEach(function (k) {
+        if (k === "_form") return;
+        var i = form.elements[k], p = doc.getElementById("e-" + k);
+        if (!p && i) { p = doc.createElement("p"); p.className = "field-error"; p.id = "e-" + k; i.closest("label").insertAdjacentElement("afterend", p); i.setAttribute("aria-describedby", p.id); }
+        if (p) p.textContent = errs[k];
+        if (i) { i.setAttribute("aria-invalid", "true"); firstBad = firstBad || i; }
+      });
+      alertBox.textContent = errs._form || "Falta corrigir os campos assinalados."; alertBox.hidden = false;
+      if (firstBad) firstBad.focus(); else alertBox.scrollIntoView({ block: "center" });
+    };
+    form.addEventListener("submit", function (ev) {
+      ev.preventDefault();
+      if (busy) return; busy = true;
+      btn.disabled = true; btn.textContent = "A enviar…"; alertBox.hidden = true;
+      var reset = function () { busy = false; btn.disabled = false; btn.textContent = label; if (window.turnstile) { try { window.turnstile.reset(); } catch (e) { /* sem widget */ } } };
+      fetch(location.pathname + (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? location.search : ""), { method: "POST", body: new FormData(form), headers: { "X-Requested-With": "fetch" } })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d.ok) { reset(); show(d.errors || {}); return; }
+          if (d.created) {
+            var id = "fgs-" + Date.now() + "-" + Math.random().toString(36).slice(2, 8);
+            track("Lead", "generate_lead", { content_name: "Promoção de janeiro 2027" }, id);
+            if (d.trial) track("CompleteRegistration", "pedido_aula_experimental", { content_name: "Aula experimental" }, id + "-t");
+          }
+          var card = $("[data-form-box]"); card.innerHTML = $("[data-ok-tpl]").innerHTML;
+          var ok = $("[data-ok]", card); ok.focus({ preventScroll: true }); ok.scrollIntoView({ block: "center", behavior: still ? "auto" : "smooth" });
+        })
+        .catch(function () { reset(); show({ _form: "Não foi possível enviar. Verifica a ligação à internet e tenta outra vez, ou fala connosco pelo WhatsApp." }); });
+    });
+  }
+})();

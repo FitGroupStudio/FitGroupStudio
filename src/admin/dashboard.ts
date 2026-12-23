@@ -125,9 +125,10 @@ export async function funnelPage(ctx: ACtx) {
   const f = await funnel(ctx, p.fromIso, p.toIso, p.from, p.to);
   const [evs, evPages] = await Promise.all([
     all(ctx.env, "SELECT event, SUM(count) AS n FROM events_daily WHERE day >= ? AND day <= ? GROUP BY event", p.from, p.to),
-    all(ctx.env, "SELECT event, path, SUM(count) AS n FROM events_daily WHERE day >= ? AND day <= ? AND event IN ('click_whatsapp','click_experimental_class','form_submit') GROUP BY event, path ORDER BY n DESC LIMIT 12", p.from, p.to),
+    all(ctx.env, "SELECT event, path, SUM(count) AS n FROM events_daily WHERE day >= ? AND day <= ? AND event IN ('click_whatsapp','click_experimental_class','form_submit','promo_view','promo_cta','promo_submit') GROUP BY event, path ORDER BY n DESC LIMIT 12", p.from, p.to),
   ]);
   const EV: [string, string][] = [["click_experimental_class", "Cliques em «Marcar aula experimental»"], ["form_start", "Formulários começados"], ["form_submit", "Pedidos de aula experimental enviados"],
+    ["promo_view", "Promoção de janeiro: visitas à página"], ["promo_cta", "Promoção de janeiro: cliques nos botões"], ["promo_submit", "Promoção de janeiro: pedidos guardados"],
     ["click_whatsapp", "Cliques no WhatsApp"], ["click_phone", "Cliques para telefonar"], ["click_email", "Cliques no email"], ["play_video", "Vídeos das aulas vistos"], ["click_membership", "Cliques em planos / adesão"],
     ["click_schedule", "Cliques nos horários"], ["click_personal_training", "Cliques no treino personalizado"], ["click_nutrition", "Cliques na Nutrition"]];
   const evN = (k: string) => Number(evs.find((r: any) => r.event === k)?.n || 0);

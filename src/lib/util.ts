@@ -126,8 +126,8 @@ export function detectChannel(utmSource: string, referrerHost: string): string {
   const s = (utmSource || "").toLowerCase();
   const r = (referrerHost || "").toLowerCase();
   const hit = (x: string) => s.includes(x) || r.includes(x);
-  if (hit("instagram")) return "instagram";
-  if (hit("facebook") || r === "fb.com" || r.endsWith(".fb.com") || r === "l.facebook.com") return "facebook";
+  if (hit("instagram") || s === "ig") return "instagram";
+  if (hit("facebook") || s === "fb" || s === "meta" || r === "fb.com" || r.endsWith(".fb.com") || r === "l.facebook.com") return "facebook";
   if (hit("tiktok")) return "tiktok";
   if (hit("whatsapp")) return "whatsapp";
   if (hit("google")) return "google";
