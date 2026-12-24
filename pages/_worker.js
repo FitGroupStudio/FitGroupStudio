@@ -2716,7 +2716,7 @@ function layout(ctx, o) {
   const ld = [gymJsonLd(ctx), ...o.jsonLd || []];
   const current = /* @__PURE__ */ __name((href) => o.path === href || href !== "/" && o.path.startsWith(href + "/") ? raw(' aria-current="page"') : "", "current");
   const pc = priceCampaign(ctx.site.plans, s);
-  const promo = lisbonParts().day <= "2027-01-31" ? html`<aside class="promo-bar" aria-label="Promoção de janeiro"><p><span class="dot" aria-hidden="true"></span>Promoção de janeiro${lisbonParts().day < "2026-12-27" ? ", a partir de 27 de dezembro" : ""}: inscrição e seguro por 25€, janeiro e fevereiro sem mensalidade. <a href="/promocao-janeiro">Ver a promoção</a></p></aside>` : pc ? html`<aside class="promo-bar" aria-label="Aviso sobre preços"><p><span class="dot" aria-hidden="true"></span>Os preços mudam a ${pc.changeLabel}. Inscreve-te até ${pc.lastDayLabel} e garante o valor atual. <a href="/planos#comparacao">Ver planos</a></p></aside>` : camp ? html`<aside class="promo-bar" aria-label="Campanha"><p><span class="dot" aria-hidden="true"></span>${camp.banner_text} <a href="/planos?utm_campaign=${encodeURIComponent(camp.code)}">Saber mais</a></p></aside>` : "";
+  const promo = lisbonParts().day <= "2027-01-30" ? html`<aside class="promo-bar" aria-label="Promoção de janeiro"><p><span class="dot" aria-hidden="true"></span>Promoção de janeiro${lisbonParts().day < "2026-12-27" ? ", a partir de 27 de dezembro" : ""}: inscrição e seguro por 25€, janeiro e fevereiro sem mensalidade. <a href="/promocao-janeiro">Ver a promoção</a></p></aside>` : pc ? html`<aside class="promo-bar" aria-label="Aviso sobre preços"><p><span class="dot" aria-hidden="true"></span>Os preços mudam a ${pc.changeLabel}. Inscreve-te até ${pc.lastDayLabel} e garante o valor atual. <a href="/planos#comparacao">Ver planos</a></p></aside>` : camp ? html`<aside class="promo-bar" aria-label="Campanha"><p><span class="dot" aria-hidden="true"></span>${camp.banner_text} <a href="/planos?utm_campaign=${encodeURIComponent(camp.code)}">Saber mais</a></p></aside>` : "";
   return html(_a2 || (_a2 = __template(['<!doctype html>\n<html lang="pt-PT">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>', '</title>\n<meta name="description" content="', '">\n<link rel="canonical" href="', '">\n', "\n", '\n<meta property="og:type" content="website">\n<meta property="og:locale" content="pt_PT">\n<meta property="og:site_name" content="', '">\n<meta property="og:title" content="', '">\n<meta property="og:description" content="', '">\n<meta property="og:url" content="', '">\n<meta property="og:image" content="', '">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="theme-color" content="#0b0b0b">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">\n<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="stylesheet" href="/css/site.css?v=7">\n<style>:root{--accent:', '}</style>\n<script type="application/ld+json">', '<\/script>\n</head>\n<body class="', "", '">\n<a class="skip" href="#conteudo">Saltar para o conte\xFAdo</a>\n', '\n<header class="site-header">\n  <div class="wrap header-row">\n    <a href="/" class="brand" aria-label="', ' \u2014 p\xE1gina inicial">', '</a>\n    <nav class="main-nav" aria-label="Principal">\n      <details class="nav-toggle">\n        <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>\n        <ul>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-accent btn-block" href="/aula-experimental">Marcar aula experimental</a></li>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-ghost btn-block" href="', '" rel="noopener" target="_blank">', " Falar no WhatsApp</a></li>\n        </ul>\n      </details>\n    </nav>\n    ", '\n    <a class="btn btn-accent header-cta" href="/aula-experimental"><span class="long">Marcar aula experimental</span><span class="short">Aula experimental</span></a>\n  </div>\n</header>\n<main id="conteudo">\n', '\n</main>\n<footer class="site-footer">\n  <div class="wrap footer-grid">\n    <div class="footer-col-brand">\n      <p class="footer-brand">', '</p>\n      <p class="footer-tag">Treina acompanhado. Evolui ao teu ritmo.</p>\n      <p class="footer-about">Est\xFAdio de aulas de grupo, treino personalizado e acompanhamento nutricional no Pavilh\xE3o Multiusos de Rio Maior. N\xE3o \xE9 um gin\xE1sio tradicional: aqui ningu\xE9m treina sozinho.</p>\n      <p class="footer-social">\n        ', "\n        ", "\n        ", '\n      </p>\n    </div>\n    <div>\n      <h2 class="footer-h">Explorar</h2>\n      <ul class="footer-links">', '<li><a href="/perguntas-frequentes">Perguntas frequentes</a></li></ul>\n    </div>\n    <div>\n      <h2 class="footer-h">Contactos</h2>\n      <ul class="footer-links">\n        ', "\n        ", "\n        ", '\n        <li><a href="', '" rel="noopener" target="_blank">WhatsApp</a></li>\n      </ul>\n      <h2 class="footer-h">Onde estamos</h2>\n      <address>', "<br>", " ", '</address>\n      <p><a href="/contactos#mapa">Ver no mapa</a></p>\n    </div>\n    <div>\n      <h2 class="footer-h">Hor\xE1rio</h2>\n      ', '\n      <h2 class="footer-h">S\xF3cios</h2>\n      <ul class="footer-links">\n        ', "\n        <li>", '</li>\n      </ul>\n      <a class="btn btn-accent" href="/aula-experimental">Marcar aula experimental</a>\n    </div>\n  </div>\n  <div class="wrap footer-legal">\n    <p>\xA9 ', " ", ' \xB7 Rio Maior</p>\n    <ul>\n      <li><a href="/privacidade">Privacidade</a></li>\n      <li><a href="/cookies">Cookies</a></li>\n      <li><a href="/tratamento-de-dados">Tratamento de dados</a></li>\n      <li><a href="/termos">Termos</a></li>\n      <li><a href="https://www.livroreclamacoes.pt" rel="noopener" target="_blank">Livro de Reclama\xE7\xF5es</a></li>\n    </ul>\n  </div>\n</footer>\n<aside aria-label="Contacto r\xE1pido"><a class="wa-float" href="', '" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">', "</a></aside>\n", '\n<script src="/js/site.js?v=6" defer><\/script>\n</body>\n</html>'])), title, desc, canonical, o.noindex ? raw('<meta name="robots" content="noindex">') : "", s.google_site_verification ? html`<meta name="google-site-verification" content="${s.google_site_verification}">` : "", s.studio_name, title, desc, canonical, og, raw(brand), raw(JSON.stringify(ld).replace(/</g, "\\u003c")), o.bodyClass || "", pc ? " has-promo" : "", promo, s.studio_name, logo(ctx), NAV2.map(([href, label]) => html`<li><a href="${href}"${current(href)}>${label}</a></li>`), s.nutrition_app_url ? html`<li class="nav-member"><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">Plataforma Nutrition · sócios ↗</a></li>` : "", wa2, waIcon(), s.nutrition_app_url ? html`<a class="header-member" href="${s.nutrition_app_url}" rel="noopener" target="_blank">Área de sócios</a>` : "", o.body, logo(ctx), s.instagram ? html`<a href="${s.instagram}" rel="noopener" target="_blank">Instagram</a>` : "", s.facebook ? html`<a href="${s.facebook}" rel="noopener" target="_blank">Facebook</a>` : "", s.youtube ? html`<a href="${s.youtube}" rel="noopener" target="_blank">YouTube</a>` : "", NAV2.slice(1).map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`), s.mobile ? html`<li><a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a></li>` : "", s.phone ? html`<li><a href="tel:+351${s.phone.replace(/\D/g, "")}">${s.phone}</a></li>` : "", s.email ? html`<li><a href="mailto:${s.email}">${s.email}</a></li>` : "", wa2, s.address_line, s.postal_code, s.city, openingHours(ctx), s.nutrition_app_url ? html`<li><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">FitGroupStudio Nutrition ↗</a></li>` : "", s.regybox_url ? html`<a href="${s.regybox_url}" rel="noopener" target="_blank">Reservar aulas na Regybox ↗</a>` : html`<span>Reservas de aulas na app Regybox</span>`, (/* @__PURE__ */ new Date()).getFullYear(), s.studio_name, wa2, waIcon(), videoDialog());
 }
 __name(layout, "layout");
@@ -3864,9 +3864,9 @@ var PROMO = {
   code: "promocao-janeiro-2027",
   name: "Promo\xE7\xE3o de janeiro 2027",
   startDay: "2026-12-27",
-  // primeiro dia da campanha (inscrições de 27 a 31 de dezembro: última semana de dezembro oferecida)
-  endLocal: "2027-02-01T00:00",
-  // hora de Lisboa: termina no fim do dia 31 de janeiro
+  // primeiro dia da campanha (quem se inscreve ainda em dezembro fica logo com a campanha de janeiro; dezembro não tem oferta própria)
+  endLocal: "2027-01-31T00:00",
+  // hora de Lisboa: termina no fim do dia 30 de janeiro
   wa: "Ol\xE1! Vi a campanha de janeiro do FitGroupStudio e gostaria de saber mais informa\xE7\xF5es.",
   // Formulário oficial de inscrição na Regybox (o mesmo que a equipa envia por mensagem). Pode ser mudado em Painel > Configurações.
   regybox: "https://www.regyfit.com/admin2/modulos/crm/site_integrations/novo_registo.php?id_box=2025&id_int=2&acs=0bd8a456de2c02389801337d77857e89&lang=pt&site=nh"
@@ -3950,10 +3950,10 @@ var list = /* @__PURE__ */ __name((xs) => xs.length < 2 ? xs.join("") : `${xs.sl
 var faq2 = /* @__PURE__ */ __name((names, plans2, december) => [
   ["Quanto custa a inscri\xE7\xE3o?", "25\u20AC no total: 10\u20AC de seguro anual e 15\u20AC de taxa de inscri\xE7\xE3o, paga uma \xFAnica vez. O pagamento \xE9 feito por MB WAY."],
   ["O que inclui a promo\xE7\xE3o?", "Janeiro e fevereiro sem mensalidade, mar\xE7o com 50% de desconto, duas sess\xF5es de treino personalizado, acesso \xE0 FitGroupStudio Nutrition, T-shirt e saco FitGroupStudio."],
-  ["Quando \xE9 v\xE1lida a campanha?", "De 27 de dezembro de 2026 a 31 de janeiro de 2027, para novas inscri\xE7\xF5es."],
-  ...december ? [["Posso inscrever-me j\xE1 em dezembro?", "Sim, a partir de 27 de dezembro. A \xFAltima semana de dezembro \xE9 oferta e tens direito a toda a promo\xE7\xE3o: janeiro e fevereiro sem mensalidade e mar\xE7o com 50% de desconto."]] : [],
+  ["Quando \xE9 v\xE1lida a campanha?", "De 27 de dezembro de 2026 a 30 de janeiro de 2027, para novas inscri\xE7\xF5es."],
+  ...december ? [["Posso inscrever-me j\xE1 em dezembro?", "Sim, a partir de 27 de dezembro. Pagas s\xF3 os 25\u20AC da inscri\xE7\xE3o e do seguro e ficas logo com toda a campanha: janeiro e fevereiro sem mensalidade e mar\xE7o com 50% de desconto."]] : [],
   ["Quando come\xE7o a pagar mensalidade?", "Em mar\xE7o, com 50% de desconto. As mensalidades s\xE3o cobradas por d\xE9bito direto entre os dias 1 e 3 de cada m\xEAs."],
-  ["A partir de abril, quanto vou pagar?", `A mensalidade do plano que escolheres.${plans2 ? ` Para quem se inscreve at\xE9 31 de janeiro: ${plans2}.` : ""} N\xE3o h\xE1 fideliza\xE7\xE3o.`],
+  ["A partir de abril, quanto vou pagar?", `A mensalidade do plano que escolheres.${plans2 ? ` Para quem se inscreve at\xE9 30 de janeiro: ${plans2}.` : ""} N\xE3o h\xE1 fideliza\xE7\xE3o.`],
   ["Preciso de experi\xEAncia para come\xE7ar?", "N\xE3o. Podes come\xE7ar sem experi\xEAncia e sem estar em forma. A equipa acompanha-te desde o in\xEDcio."],
   ["As aulas s\xE3o acompanhadas?", "Sim. Todas as aulas de grupo s\xE3o acompanhadas por instrutor."],
   ["Que modalidades existem?", `${list(names)}.`],
@@ -4042,7 +4042,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
       <ul class="p-plus" aria-label="Também incluído"><li>${art("pt")}<span><b>2 sessões de PT</b> grátis</span></li><li>${art("app")}<span>App <b>Nutrition</b></span></li><li>${art("shirt")}<span>T-shirt</span></li><li>${art("bag")}<span>Saco</span></li></ul>
     </div>
     <div class="p-hero-c"><div class="p-ctas">${join(ctx, "Quero aproveitar a promo\xE7\xE3o")}${talk(ctx, "Tenho d\xFAvidas. Falar pelo WhatsApp")}</div>
-    <p class="p-fine">Exclusiva para novas inscrições, de 27/12/2026 a 31/01/2027.</p></div>
+    <p class="p-fine">Exclusiva para novas inscrições, de 27/12/2026 a 30/01/2027.</p></div>
   </div>
 </section>
 
@@ -4058,7 +4058,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
     <article class="c-gift">${art("shirt")}<h3>T-shirt oficial</h3></article>
     <article class="c-gift">${art("bag")}<h3>Saco oficial</h3></article>
   </div>
-  ${inDecember(ctx) ? html`<p class="p-after"><strong>Inscreve-te entre 27 e 31 de dezembro e a última semana de dezembro é oferta.</strong></p>` : ""}
+  ${inDecember(ctx) ? html`<p class="p-after"><strong>Inscreve-te entre 27 e 31 de dezembro: pagas só a inscrição e o seguro e ficas logo com a campanha de janeiro.</strong></p>` : ""}
   <p class="p-after">A partir de abril aplica-se a mensalidade normal do plano escolhido. Sem fidelização.</p>
 </div></section>
 
@@ -4132,7 +4132,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
 
 <section class="p-sec p-last" id="urgencia" aria-labelledby="last-t"><div class="p-wrap">
   <div><h2 id="last-t">Janeiro é o último mês para garantir os valores atuais!</h2>
-    <p class="p-lead">A campanha é exclusiva para novas inscrições e decorre de 27 de dezembro de 2026 a 31 de janeiro de 2027. <strong>A partir de 1 de fevereiro, as mensalidades para novas inscrições vão aumentar.</strong> Os atuais sócios mantêm as condições atuais.</p></div>
+    <p class="p-lead">A campanha é exclusiva para novas inscrições e decorre de 27 de dezembro de 2026 a 30 de janeiro de 2027. <strong>A partir de 1 de fevereiro, as mensalidades para novas inscrições vão aumentar.</strong> Os atuais sócios mantêm as condições atuais.</p></div>
   <div class="p-last-c">${countdown2(ctx)}
     <ul class="p-recap">${["25\u20AC inscri\xE7\xE3o + seguro", "Janeiro sem mensalidade", "Fevereiro sem mensalidade", "Mar\xE7o com 50% de desconto", "2 sess\xF5es de PT gr\xE1tis", "App Nutrition", "T-shirt", "Saco"].map((x) => html`<li>${icon("check")}${x}</li>`)}</ul>
     ${join(ctx, "Garantir a minha promo\xE7\xE3o", "p-btn-dark p-btn-l")}</div>
@@ -4174,7 +4174,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
     open: true,
     body,
     jsonLd: [
-      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.base}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscri\xE7\xF5es", url: `${ctx.base}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", validFrom: PROMO.startDay, priceValidUntil: "2027-01-31", availabilityEnds: DEADLINE, description: "Inscri\xE7\xE3o e seguro por 25\u20AC, com janeiro e fevereiro sem mensalidade e mar\xE7o com 50% de desconto.", eligibleCustomerType: "Novas inscri\xE7\xF5es", offeredBy: { "@id": `${ctx.base}/#estudio` } },
+      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.base}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscri\xE7\xF5es", url: `${ctx.base}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", validFrom: PROMO.startDay, priceValidUntil: "2027-01-30", availabilityEnds: DEADLINE, description: "Inscri\xE7\xE3o e seguro por 25\u20AC, com janeiro e fevereiro sem mensalidade e mar\xE7o com 50% de desconto.", eligibleCustomerType: "Novas inscri\xE7\xF5es", offeredBy: { "@id": `${ctx.base}/#estudio` } },
       { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: questions.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }
     ]
   }), { status, csp: csp(ctx), headers: { "Cache-Control": status === 200 && !sent ? "public, max-age=60" : "no-store" } });
@@ -4212,7 +4212,7 @@ async function submitPromo(ctx) {
     WHERE l.phone = ? AND l.anonymized_at IS NULL AND r.source_page = ? AND r.created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 minutes') LIMIT 1`, c.phone, PROMO.path);
   const newTrial = trial && !!dup && !await first(ctx.env, "SELECT 1 AS x FROM booking_requests WHERE lead_id = ? AND status IN ('pedido','agendada')", dup.id);
   if (dup && !own && !newTrial) return done(false, trial);
-  await run(ctx.env, "INSERT OR IGNORE INTO campaigns (name, code, description, starts_on, ends_on, active) VALUES (?, ?, ?, '2026-12-27', '2027-01-31', 1)", PROMO.name, PROMO.code, "Pedidos da p\xE1gina /promocao-janeiro");
+  await run(ctx.env, "INSERT OR IGNORE INTO campaigns (name, code, description, starts_on, ends_on, active) VALUES (?, ?, ?, '2026-12-27', '2027-01-30', 1)", PROMO.name, PROMO.code, "Pedidos da p\xE1gina /promocao-janeiro");
   const camp = await first(ctx.env, "SELECT id FROM campaigns WHERE code = ?", PROMO.code);
   const attr = await attribution(ctx, f);
   attr.source_page = PROMO.path;
@@ -4247,7 +4247,7 @@ async function sitemap(ctx) {
     "/contactos",
     "/perguntas-frequentes",
     "/aula-experimental",
-    ...lisbonParts().day <= "2027-01-31" ? [PROMO.path] : [],
+    ...lisbonParts().day <= "2027-01-30" ? [PROMO.path] : [],
     "/privacidade",
     "/cookies",
     "/tratamento-de-dados",

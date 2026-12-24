@@ -14,7 +14,7 @@ import { PROMO, promoPage, submitPromo } from "./site/promo";
 async function sitemap(ctx: Ctx) {
   const types = await ctx.env.DB.prepare("SELECT slug FROM class_types WHERE active = 1 AND archived = 0").all<any>();
   const paths = ["/", "/aulas-de-grupo", "/horarios", "/treino-personalizado", "/nutricao", "/planos", "/sobre-nos", "/contactos", "/perguntas-frequentes", "/aula-experimental",
-    ...(lisbonParts().day <= "2027-01-31" ? [PROMO.path] : []), "/privacidade", "/cookies", "/tratamento-de-dados", "/termos", ...(types.results || []).map((t) => `/aulas-de-grupo/${t.slug}`)];
+    ...(lisbonParts().day <= "2027-01-30" ? [PROMO.path] : []), "/privacidade", "/cookies", "/tratamento-de-dados", "/termos", ...(types.results || []).map((t) => `/aulas-de-grupo/${t.slug}`)];
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${paths.map((p) => `  <url><loc>${ctx.base}${p}</loc></url>`).join("\n")}\n</urlset>`;
   return new Response(xml, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=3600" } });
 }

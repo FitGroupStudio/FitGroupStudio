@@ -108,8 +108,8 @@ export function layout(ctx: Ctx, o: PageOpts) {
   const ld = [gymJsonLd(ctx), ...(o.jsonLd || [])];
   const current = (href: string) => (o.path === href || (href !== "/" && o.path.startsWith(href + "/")) ? raw(' aria-current="page"') : "");
   const pc = priceCampaign(ctx.site.plans, s);
-  // Campanha de janeiro: faixa no topo até ao fim de 31/01/2027 (hora de Lisboa); depois volta o aviso habitual
-  const promo = lisbonParts().day <= "2027-01-31"
+  // Campanha de janeiro: faixa no topo até ao fim de 30/01/2027 (hora de Lisboa); depois volta o aviso habitual
+  const promo = lisbonParts().day <= "2027-01-30"
     ? html`<aside class="promo-bar" aria-label="Promoção de janeiro"><p><span class="dot" aria-hidden="true"></span>Promoção de janeiro${lisbonParts().day < "2026-12-27" ? ", a partir de 27 de dezembro" : ""}: inscrição e seguro por 25€, janeiro e fevereiro sem mensalidade. <a href="/promocao-janeiro">Ver a promoção</a></p></aside>`
     : pc
     ? html`<aside class="promo-bar" aria-label="Aviso sobre preços"><p><span class="dot" aria-hidden="true"></span>Os preços mudam a ${pc.changeLabel}. Inscreve-te até ${pc.lastDayLabel} e garante o valor atual. <a href="/planos#comparacao">Ver planos</a></p></aside>`

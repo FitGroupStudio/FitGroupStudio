@@ -82,7 +82,7 @@ docs/ARQUITETURA.md   decisões, ferramentas, limites, plano
 
 ## Página da campanha de janeiro 2027
 - Endereço: `/promocao-janeiro`. Código: `src/site/promo.ts`, `public/css/promo.css`, `public/js/promo.js`. Ao mudar o CSS ou o JS, aumentar `V` em `promo.ts`.
-- Termina sozinha às 00:00 de 01/02/2027 (hora de Lisboa): passa a mostrar que a promoção acabou, recusa pedidos e sai do sitemap. Teste local: `?agora=2027-02-01T00:00:00Z`.
+- Termina sozinha às 00:00 de 31/01/2027 (hora de Lisboa): passa a mostrar que a promoção acabou, recusa pedidos e sai do sitemap. Teste local: `?agora=2027-01-31T00:00:00Z`.
 - Inscrição: todos os botões de inscrição abrem o formulário oficial da Regybox (`PROMO.regybox`, ou *Configurações > Formulário de inscrição na Regybox*). O texto desse formulário edita-se na Regybox.
 - WhatsApp: menu com 5 perguntas rápidas (`WA_QS`). Cada pergunta é contada em separado no Funil.
 - Os pedidos de contacto entram na tabela `leads` (campanha `promocao-janeiro-2027`) e são recolhidos pelo CRM central (`fgs-ai`).
