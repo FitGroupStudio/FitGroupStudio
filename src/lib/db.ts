@@ -3,7 +3,22 @@ import type { Env } from "./util";
 export type Settings = Record<string, string>;
 export interface SiteData { settings: Settings; blocks: Record<string, string>; activeCampaign: any | null; plans: any[]; }
 
+// Dados gerais do site guardados em memória por 60 s (poupa leituras D1); se a D1 falhar, usa a última cópia.
+let siteMemo: { at: number; data: SiteData } | null = null;
 export async function loadSite(env: Env): Promise<SiteData> {
+  if (siteMemo && Date.now() - siteMemo.at < 60_000) return siteMemo.data;
+  try {
+    const data = await loadSiteFresh(env);
+    siteMemo = { at: Date.now(), data };
+    return data;
+  } catch (e) {
+    if (siteMemo) return siteMemo.data;
+    throw e;
+  }
+}
+export function forgetSite() { siteMemo = null; }
+
+async function loadSiteFresh(env: Env): Promise<SiteData> {
   const today = new Date().toISOString().slice(0, 10);
   const [s, b, c, pl] = await env.DB.batch([
     env.DB.prepare("SELECT key, value FROM settings"),

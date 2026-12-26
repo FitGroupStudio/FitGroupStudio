@@ -4,7 +4,20 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 var __template = (cooked, raw2) => __freeze(__defProp(cooked, "raw", { value: __freeze(raw2 || cooked.slice()) }));
 
 // src/lib/db.ts
+var siteMemo = null;
 async function loadSite(env) {
+  if (siteMemo && Date.now() - siteMemo.at < 6e4) return siteMemo.data;
+  try {
+    const data = await loadSiteFresh(env);
+    siteMemo = { at: Date.now(), data };
+    return data;
+  } catch (e) {
+    if (siteMemo) return siteMemo.data;
+    throw e;
+  }
+}
+__name(loadSite, "loadSite");
+async function loadSiteFresh(env) {
   const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
   const [s, b, c, pl] = await env.DB.batch([
     env.DB.prepare("SELECT key, value FROM settings"),
@@ -20,7 +33,7 @@ async function loadSite(env) {
   for (const r of b.results || []) blocks[r.key] = r.value;
   return { settings, blocks, activeCampaign: (c.results || [])[0] || null, plans: pl.results || [] };
 }
-__name(loadSite, "loadSite");
+__name(loadSiteFresh, "loadSiteFresh");
 async function all(env, sql, ...binds) {
   const r = await env.DB.prepare(sql).bind(...binds).all();
   return r.results || [];
@@ -2408,9 +2421,20 @@ async function mediaUpload(ctx) {
 __name(mediaUpload, "mediaUpload");
 async function serveMedia(env, id, req) {
   if (!/^[a-f0-9]{64}$/.test(id)) return new Response("Not found", { status: 404 });
+  if (env.ASSETS && req) {
+    const probe = await env.ASSETS.fetch(new Request(new URL(`/img/${id}.webp`, req.url), { method: "HEAD" }));
+    if (probe.ok && (probe.headers.get("Content-Type") || "").includes("image")) return mediaFromAssets(env, id, req);
+  }
   const r = await env.DB.prepare("SELECT mime, bytes, size FROM media WHERE id = ?").bind(id).first();
   if (!r) return new Response("Not found", { status: 404 });
-  if (r.size === 0 && env.ASSETS && req) {
+  if (r.size === 0 && env.ASSETS && req) return mediaFromAssets(env, id, req);
+  return new Response(new Uint8Array(r.bytes), {
+    headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" }
+  });
+}
+__name(serveMedia, "serveMedia");
+async function mediaFromAssets(env, id, req) {
+  {
     let a = null;
     if (new URL(req.url).searchParams.get("w") === "640") {
       a = await env.ASSETS.fetch(new Request(new URL(`/img/${id}-640.webp`, req.url)));
@@ -2428,11 +2452,8 @@ async function serveMedia(env, id, req) {
     if (!a.ok) return new Response("Not found", { status: 404 });
     return new Response(a.body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=31536000, immutable", "Vary": "Accept", "X-Content-Type-Options": "nosniff" } });
   }
-  return new Response(new Uint8Array(r.bytes), {
-    headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" }
-  });
 }
-__name(serveMedia, "serveMedia");
+__name(mediaFromAssets, "mediaFromAssets");
 async function retentionJob(env) {
   const s = Object.fromEntries((await all(env, "SELECT key, value FROM settings WHERE key LIKE 'retention_%'")).map((r) => [r.key, Number(r.value)]));
   const lostCut = new Date(Date.now() - (s.retention_months_lost || 24) * 30.44 * 864e5).toISOString();
@@ -4387,45 +4408,114 @@ var index_default = {
         return Response.redirect(`https://${url.hostname.replace(/^www\./, "")}${url.pathname}${url.search}`, 301);
       }
     }
-    try {
-      if (url.pathname === "/api/hit" && req.method === "POST") return hit(req, env, url);
-      if (url.pathname === "/api/ev" && req.method === "POST") return ev(req, env, url);
-      if (url.pathname.startsWith("/media/")) return serveMedia(env, url.pathname.slice(7), req);
-      if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(req, env, url, baseUrl(env, url));
-      const site = await loadSite(env);
-      const official = /^https:\/\/[a-z0-9.-]+$/i.test(site.settings.site_url || "") ? site.settings.site_url : "";
-      const base = (official || env.PUBLIC_BASE_URL || url.origin).replace(/\/$/, "");
-      const mainPagesHost = url.hostname.endsWith(".pages.dev") && url.hostname.split(".").length === 3;
-      if (site.settings.redirect_to_official === "1" && official && url.origin !== official && mainPagesHost && !local && req.method === "GET") {
-        return Response.redirect(official + url.pathname + url.search, 301);
-      }
-      if (url.pathname === "/robots.txt") return robots(base);
-      const today = lisbonParts().day;
-      if (site.settings.last_daily_run !== today) exec.waitUntil(runDaily(env, base, today));
-      const ctx = { env, req, url, site, base, wait: /* @__PURE__ */ __name((p) => exec.waitUntil(p), "wait") };
-      try {
-        const r = await publicRoutes(ctx);
-        if (r) return r;
-        return page(notFound(ctx), { status: 404 });
-      } catch (e) {
-        if (e instanceof HttpError) return page(errorPage(ctx, e.status === 429 ? "Demasiados pedidos" : "N\xE3o foi poss\xEDvel concluir o pedido", e.message), { status: e.status });
-        throw e;
-      }
-    } catch (e) {
-      if (e instanceof HttpError) {
-        return new Response(
-          `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/admin.css"><main class="login-box"><h1>${e.status}</h1><p>${e.message.replace(/</g, "&lt;")}</p><p><a href="javascript:history.back()">Voltar</a> \xB7 <a href="/admin">Painel</a></p></main>`,
-          { status: e.status, headers: { "Content-Type": "text/html; charset=utf-8", ...SECURITY_HEADERS, "X-Robots-Tag": "noindex" } }
-        );
-      }
-      console.error(e);
-      return new Response("Ocorreu um erro inesperado. Tente novamente dentro de momentos.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (req.method === "GET" && !local && !/^\/(admin|api|media)(\/|$)/.test(url.pathname)) {
+      return cachedPublic(req, env, exec, url, local);
     }
+    return handle(req, env, exec, url, local);
   },
   async scheduled(_c2, env, exec) {
     exec.waitUntil(runDaily(env, (env.PUBLIC_BASE_URL || "").replace(/\/$/, ""), lisbonParts().day));
   }
 };
+var NO_EDGE_CACHE = /^\/(contactos|aula-experimental|aderir|interesse|obrigado|promocao-janeiro)\/?$/;
+var FRESH_SECONDS = 300;
+var STALE_SECONDS = 30 * 24 * 3600;
+async function cachedPublic(req, env, exec, url, local) {
+  const cache = globalThis.caches?.default;
+  const freshKey = new Request(url.toString(), { method: "GET" });
+  const staleKey = new Request(`${url.origin}/__reserva${url.pathname}${url.search}`, { method: "GET" });
+  const edge = !NO_EDGE_CACHE.test(url.pathname);
+  if (cache && edge) {
+    const hitRes = await cache.match(freshKey).catch(() => void 0);
+    if (hitRes) return hitRes;
+  }
+  let res = null;
+  try {
+    res = await handle(req, env, exec, url, local);
+  } catch {
+    res = null;
+  }
+  if (res && res.status < 500) {
+    const ct = res.headers.get("Content-Type") || "";
+    if (cache && res.status === 200 && /text\/html|xml|text\/plain/.test(ct)) {
+      const body = await res.clone().arrayBuffer();
+      const store = /* @__PURE__ */ __name((s) => {
+        const h = new Headers(res.headers);
+        h.set("Cache-Control", `public, max-age=${s}`);
+        return new Response(body, { status: 200, headers: h });
+      }, "store");
+      if (edge) exec.waitUntil(cache.put(freshKey, store(FRESH_SECONDS)).catch(() => {
+      }));
+      exec.waitUntil(cache.put(staleKey, store(STALE_SECONDS)).catch(() => {
+      }));
+    }
+    return res;
+  }
+  if (cache) {
+    const old = await cache.match(staleKey).catch(() => void 0);
+    if (old) {
+      const h = new Headers(old.headers);
+      h.set("Cache-Control", "public, max-age=60");
+      h.set("X-FGS-Reserva", "cache");
+      return new Response(old.body, { status: 200, headers: h });
+    }
+  }
+  const snap = await snapshot(env, url);
+  if (snap) return snap;
+  return res || new Response("Ocorreu um erro inesperado. Tente novamente dentro de momentos.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+__name(cachedPublic, "cachedPublic");
+async function snapshot(env, url) {
+  if (!env.ASSETS) return null;
+  const p = url.pathname.replace(/\/+$/, "") || "/";
+  if (p === "/robots.txt") return robots((env.PUBLIC_BASE_URL || url.origin).replace(/\/$/, ""));
+  const asset = p === "/" ? "/_snap/" : p === "/sitemap.xml" ? "/_snap/sitemap.xml" : `/_snap${p}`;
+  if (!/^\/_snap(\/[a-z0-9-]+)*\/?(sitemap\.xml)?$/.test(asset)) return null;
+  const a = await env.ASSETS.fetch(new Request(new URL(asset, url.origin))).catch(() => null);
+  if (!a || !a.ok) return null;
+  const xml = asset.endsWith(".xml");
+  if (!xml && !(a.headers.get("Content-Type") || "").includes("text/html")) return null;
+  if (xml) return new Response(a.body, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300", "X-FGS-Reserva": "estatica" } });
+  return page(await a.text(), { headers: { "Cache-Control": "public, max-age=60", "X-FGS-Reserva": "estatica" } });
+}
+__name(snapshot, "snapshot");
+async function handle(req, env, exec, url, local) {
+  try {
+    if (url.pathname === "/api/hit" && req.method === "POST") return hit(req, env, url);
+    if (url.pathname === "/api/ev" && req.method === "POST") return ev(req, env, url);
+    if (url.pathname.startsWith("/media/")) return serveMedia(env, url.pathname.slice(7), req);
+    if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(req, env, url, baseUrl(env, url));
+    const site = await loadSite(env);
+    const official = /^https:\/\/[a-z0-9.-]+$/i.test(site.settings.site_url || "") ? site.settings.site_url : "";
+    const base = (official || env.PUBLIC_BASE_URL || url.origin).replace(/\/$/, "");
+    const mainPagesHost = url.hostname.endsWith(".pages.dev") && url.hostname.split(".").length === 3;
+    if (site.settings.redirect_to_official === "1" && official && url.origin !== official && mainPagesHost && !local && req.method === "GET") {
+      return Response.redirect(official + url.pathname + url.search, 301);
+    }
+    if (url.pathname === "/robots.txt") return robots(base);
+    const today = lisbonParts().day;
+    if (site.settings.last_daily_run !== today) exec.waitUntil(runDaily(env, base, today));
+    const ctx = { env, req, url, site, base, wait: /* @__PURE__ */ __name((p) => exec.waitUntil(p), "wait") };
+    try {
+      const r = await publicRoutes(ctx);
+      if (r) return r;
+      return page(notFound(ctx), { status: 404 });
+    } catch (e) {
+      if (e instanceof HttpError) return page(errorPage(ctx, e.status === 429 ? "Demasiados pedidos" : "N\xE3o foi poss\xEDvel concluir o pedido", e.message), { status: e.status });
+      throw e;
+    }
+  } catch (e) {
+    if (e instanceof HttpError) {
+      return new Response(
+        `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/admin.css"><main class="login-box"><h1>${e.status}</h1><p>${e.message.replace(/</g, "&lt;")}</p><p><a href="javascript:history.back()">Voltar</a> \xB7 <a href="/admin">Painel</a></p></main>`,
+        { status: e.status, headers: { "Content-Type": "text/html; charset=utf-8", ...SECURITY_HEADERS, "X-Robots-Tag": "noindex" } }
+      );
+    }
+    console.error(e);
+    return new Response("Ocorreu um erro inesperado. Tente novamente dentro de momentos.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+}
+__name(handle, "handle");
 export {
   index_default as default
 };

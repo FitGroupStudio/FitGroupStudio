@@ -333,10 +333,22 @@ export async function mediaUpload(ctx: ACtx) {
 
 export async function serveMedia(env: ACtx["env"], id: string, req?: Request) {
   if (!/^[a-f0-9]{64}$/.test(id)) return new Response("Not found", { status: 404 });
+  // Imagens publicadas com o site: servidas da pasta /img sem consultar a base de dados (poupa leituras D1)
+  if (env.ASSETS && req) {
+    const probe = await env.ASSETS.fetch(new Request(new URL(`/img/${id}.webp`, req.url), { method: "HEAD" }));
+    if (probe.ok && (probe.headers.get("Content-Type") || "").includes("image")) return mediaFromAssets(env, id, req);
+  }
   const r = await env.DB.prepare("SELECT mime, bytes, size FROM media WHERE id = ?").bind(id).first<any>();
   if (!r) return new Response("Not found", { status: 404 });
   // Imagens publicadas com o site (pasta /img): o registo em D1 é só uma referência (size = 0)
-  if (r.size === 0 && env.ASSETS && req) {
+  if (r.size === 0 && env.ASSETS && req) return mediaFromAssets(env, id, req);
+  return new Response(new Uint8Array(r.bytes as ArrayBuffer), {
+    headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" },
+  });
+}
+
+async function mediaFromAssets(env: ACtx["env"], id: string, req: Request) {
+  {
     // Versão de 640 px (para telemóvel e cartões), quando existe; senão a imagem completa
     let a: Response | null = null;
     if (new URL(req.url).searchParams.get("w") === "640") { a = await env.ASSETS.fetch(new Request(new URL(`/img/${id}-640.webp`, req.url))); if (!a.ok) a = null; }
@@ -350,9 +362,6 @@ export async function serveMedia(env: ACtx["env"], id: string, req?: Request) {
     if (!a.ok) return new Response("Not found", { status: 404 });
     return new Response(a.body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=31536000, immutable", "Vary": "Accept", "X-Content-Type-Options": "nosniff" } });
   }
-  return new Response(new Uint8Array(r.bytes as ArrayBuffer), {
-    headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" },
-  });
 }
 
 // ---------- Retenção automática (cron diário) ----------

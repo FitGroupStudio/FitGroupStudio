@@ -113,6 +113,69 @@ export default {
         return Response.redirect(`https://${url.hostname.replace(/^www\./, "")}${url.pathname}${url.search}`, 301);
       }
     }
+    // Páginas públicas (GET): cache na rede da Cloudflare + cópia de reserva, para o site nunca depender da base de dados estar disponível
+    if (req.method === "GET" && !local && !/^\/(admin|api|media)(\/|$)/.test(url.pathname)) {
+      return cachedPublic(req, env, exec, url, local);
+    }
+    return handle(req, env, exec, url, local);
+  },
+  async scheduled(_c: ScheduledController, env: Env, exec: ExecutionContext) {
+    exec.waitUntil(runDaily(env, (env.PUBLIC_BASE_URL || "").replace(/\/$/, ""), lisbonParts().day));
+  },
+} satisfies ExportedHandler<Env>;
+
+// Páginas com formulário não ficam em cache (o carimbo anti-spam tem de ser recente), mas têm cópia de reserva.
+const NO_EDGE_CACHE = /^\/(contactos|aula-experimental|aderir|interesse|obrigado|promocao-janeiro)\/?$/;
+const FRESH_SECONDS = 300;            // 5 minutos: alterações no painel aparecem no site em até 5 min
+const STALE_SECONDS = 30 * 24 * 3600; // cópia de reserva guardada 30 dias
+
+async function cachedPublic(req: Request, env: Env, exec: ExecutionContext, url: URL, local: boolean): Promise<Response> {
+  const cache = (globalThis as any).caches?.default as Cache | undefined;
+  const freshKey = new Request(url.toString(), { method: "GET" });
+  const staleKey = new Request(`${url.origin}/__reserva${url.pathname}${url.search}`, { method: "GET" });
+  const edge = !NO_EDGE_CACHE.test(url.pathname);
+  if (cache && edge) {
+    const hitRes = await cache.match(freshKey).catch(() => undefined);
+    if (hitRes) return hitRes;
+  }
+  let res: Response | null = null;
+  try { res = await handle(req, env, exec, url, local); } catch { res = null; }
+  if (res && res.status < 500) {
+    const ct = res.headers.get("Content-Type") || "";
+    if (cache && res.status === 200 && /text\/html|xml|text\/plain/.test(ct)) {
+      const body = await res.clone().arrayBuffer();
+      const store = (s: number) => { const h = new Headers(res!.headers); h.set("Cache-Control", `public, max-age=${s}`); return new Response(body, { status: 200, headers: h }); };
+      if (edge) exec.waitUntil(cache.put(freshKey, store(FRESH_SECONDS)).catch(() => {}));
+      exec.waitUntil(cache.put(staleKey, store(STALE_SECONDS)).catch(() => {}));
+    }
+    return res;
+  }
+  // A base de dados falhou (ex.: limite diário do plano gratuito): serve a última versão boa da página
+  if (cache) {
+    const old = await cache.match(staleKey).catch(() => undefined);
+    if (old) { const h = new Headers(old.headers); h.set("Cache-Control", "public, max-age=60"); h.set("X-FGS-Reserva", "cache"); return new Response(old.body, { status: 200, headers: h }); }
+  }
+  const snap = await snapshot(env, url);
+  if (snap) return snap;
+  return res || new Response("Ocorreu um erro inesperado. Tente novamente dentro de momentos.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+
+// Cópia estática das páginas (gerada na publicação, pasta public/_snap) — último recurso se a D1 estiver indisponível
+async function snapshot(env: Env, url: URL): Promise<Response | null> {
+  if (!env.ASSETS) return null;
+  const p = url.pathname.replace(/\/+$/, "") || "/";
+  if (p === "/robots.txt") return robots((env.PUBLIC_BASE_URL || url.origin).replace(/\/$/, ""));
+  const asset = p === "/" ? "/_snap/" : p === "/sitemap.xml" ? "/_snap/sitemap.xml" : `/_snap${p}`;
+  if (!/^\/_snap(\/[a-z0-9-]+)*\/?(sitemap\.xml)?$/.test(asset)) return null;
+  const a = await env.ASSETS.fetch(new Request(new URL(asset, url.origin))).catch(() => null);
+  if (!a || !a.ok) return null;
+  const xml = asset.endsWith(".xml");
+  if (!xml && !(a.headers.get("Content-Type") || "").includes("text/html")) return null;
+  if (xml) return new Response(a.body, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300", "X-FGS-Reserva": "estatica" } });
+  return page(await a.text(), { headers: { "Cache-Control": "public, max-age=60", "X-FGS-Reserva": "estatica" } });
+}
+
+async function handle(req: Request, env: Env, exec: ExecutionContext, url: URL, local: boolean): Promise<Response> {
     try {
       if (url.pathname === "/api/hit" && req.method === "POST") return hit(req, env, url);
       if (url.pathname === "/api/ev" && req.method === "POST") return ev(req, env, url);
@@ -149,8 +212,4 @@ export default {
       console.error(e);
       return new Response("Ocorreu um erro inesperado. Tente novamente dentro de momentos.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     }
-  },
-  async scheduled(_c: ScheduledController, env: Env, exec: ExecutionContext) {
-    exec.waitUntil(runDaily(env, (env.PUBLIC_BASE_URL || "").replace(/\/$/, ""), lisbonParts().day));
-  },
-} satisfies ExportedHandler<Env>;
+}
