@@ -242,3 +242,10 @@ Não é preciso reconstruir nada: adicionar o domínio na Cloudflare, ligá-lo a
 - Definições: `site_url = https://fitgroupstudio.pt`, `redirect_to_official = 1`; `PUBLIC_BASE_URL = https://fitgroupstudio.pt` (wrangler.jsonc).
 - Redirecionamentos 301: http→https e www→sem www (código); fitgroupstudio.pages.dev → fitgroupstudio.pt (só o endereço principal; as pré-visualizações xxx.fitgroupstudio.pages.dev não redirecionam).
 - Rollback do domínio: pôr `redirect_to_official = 0` (efeito imediato, sem deploy).
+
+## Resiliência sem custos (26 dez 2026)
+- O limite gratuito da D1 (5 milhões de leituras/dia) é da conta Cloudflare inteira, partilhado com os outros projetos (fgs-os, fgs-ai, gestão financeira). A 26/12 esgotou e o site deixou de abrir.
+- Agora: páginas públicas em cache na rede da Cloudflare (5 min); dados gerais em memória (60 s); imagens servidas de /img sem consultar a D1.
+- Se a D1 falhar: serve a última versão boa de cada página (cache de reserva, 30 dias) ou, em último caso, a cópia estática em public/_snap (gerar com `node scripts/snapshot.mjs http://127.0.0.1:8788` com a base local igual à de produção, antes de publicar).
+- Os formulários precisam da D1: durante uma falha, os pedidos seguem por WhatsApp/telefone.
+- Fotografias de 26/12: Glúteo (afundo na máquina), sala de treino personalizado (versão melhorada) e grupo com instrutor (topo de Sobre nós) — SQL em media-src/fotos_26dez.sql.

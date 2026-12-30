@@ -4,7 +4,20 @@ var __name = (target, value) => __defProp(target, "name", { value, configurable:
 var __template = (cooked, raw2) => __freeze(__defProp(cooked, "raw", { value: __freeze(raw2 || cooked.slice()) }));
 
 // src/lib/db.ts
+var siteMemo = null;
 async function loadSite(env) {
+  if (siteMemo && Date.now() - siteMemo.at < 6e4) return siteMemo.data;
+  try {
+    const data = await loadSiteFresh(env);
+    siteMemo = { at: Date.now(), data };
+    return data;
+  } catch (e) {
+    if (siteMemo) return siteMemo.data;
+    throw e;
+  }
+}
+__name(loadSite, "loadSite");
+async function loadSiteFresh(env) {
   const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
   const [s, b, c, pl] = await env.DB.batch([
     env.DB.prepare("SELECT key, value FROM settings"),
@@ -20,7 +33,7 @@ async function loadSite(env) {
   for (const r of b.results || []) blocks[r.key] = r.value;
   return { settings, blocks, activeCampaign: (c.results || [])[0] || null, plans: pl.results || [] };
 }
-__name(loadSite, "loadSite");
+__name(loadSiteFresh, "loadSiteFresh");
 async function all(env, sql, ...binds) {
   const r = await env.DB.prepare(sql).bind(...binds).all();
   return r.results || [];
@@ -2408,9 +2421,20 @@ async function mediaUpload(ctx) {
 __name(mediaUpload, "mediaUpload");
 async function serveMedia(env, id, req) {
   if (!/^[a-f0-9]{64}$/.test(id)) return new Response("Not found", { status: 404 });
+  if (env.ASSETS && req) {
+    const probe = await env.ASSETS.fetch(new Request(new URL(`/img/${id}.webp`, req.url), { method: "HEAD" }));
+    if (probe.ok && (probe.headers.get("Content-Type") || "").includes("image")) return mediaFromAssets(env, id, req);
+  }
   const r = await env.DB.prepare("SELECT mime, bytes, size FROM media WHERE id = ?").bind(id).first();
   if (!r) return new Response("Not found", { status: 404 });
-  if (r.size === 0 && env.ASSETS && req) {
+  if (r.size === 0 && env.ASSETS && req) return mediaFromAssets(env, id, req);
+  return new Response(new Uint8Array(r.bytes), {
+    headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" }
+  });
+}
+__name(serveMedia, "serveMedia");
+async function mediaFromAssets(env, id, req) {
+  {
     let a = null;
     if (new URL(req.url).searchParams.get("w") === "640") {
       a = await env.ASSETS.fetch(new Request(new URL(`/img/${id}-640.webp`, req.url)));
@@ -2428,11 +2452,8 @@ async function serveMedia(env, id, req) {
     if (!a.ok) return new Response("Not found", { status: 404 });
     return new Response(a.body, { headers: { "Content-Type": type, "Cache-Control": "public, max-age=31536000, immutable", "Vary": "Accept", "X-Content-Type-Options": "nosniff" } });
   }
-  return new Response(new Uint8Array(r.bytes), {
-    headers: { "Content-Type": r.mime, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" }
-  });
 }
-__name(serveMedia, "serveMedia");
+__name(mediaFromAssets, "mediaFromAssets");
 async function retentionJob(env) {
   const s = Object.fromEntries((await all(env, "SELECT key, value FROM settings WHERE key LIKE 'retention_%'")).map((r) => [r.key, Number(r.value)]));
   const lostCut = new Date(Date.now() - (s.retention_months_lost || 24) * 30.44 * 864e5).toISOString();
@@ -2718,7 +2739,7 @@ function layout(ctx, o) {
   const ld = [gymJsonLd(ctx), ...o.jsonLd || []];
   const current = /* @__PURE__ */ __name((href) => o.path === href || href !== "/" && o.path.startsWith(href + "/") ? raw(' aria-current="page"') : "", "current");
   const pc = priceCampaign(ctx.site.plans, s);
-  const promo = lisbonParts().day <= "2027-01-31" ? html`<aside class="promo-bar" aria-label="Promoção de janeiro"><p><span class="dot" aria-hidden="true"></span>Promoção de janeiro${lisbonParts().day < "2026-12-27" ? ", a partir de 27 de dezembro" : ""}: inscrição e seguro por 25€, janeiro e fevereiro sem mensalidade. <a href="/promocao-janeiro">Ver a promoção</a></p></aside>` : pc ? html`<aside class="promo-bar" aria-label="Aviso sobre preços"><p><span class="dot" aria-hidden="true"></span>Os preços mudam a ${pc.changeLabel}. Inscreve-te até ${pc.lastDayLabel} e garante o valor atual. <a href="/planos#comparacao">Ver planos</a></p></aside>` : camp ? html`<aside class="promo-bar" aria-label="Campanha"><p><span class="dot" aria-hidden="true"></span>${camp.banner_text} <a href="/planos?utm_campaign=${encodeURIComponent(camp.code)}">Saber mais</a></p></aside>` : "";
+  const promo = lisbonParts().day <= "2027-01-30" ? html`<aside class="promo-bar" aria-label="Promoção de janeiro"><p><span class="dot" aria-hidden="true"></span>Promoção de janeiro${lisbonParts().day < "2026-12-27" ? ", a partir de 27 de dezembro" : ""}: inscrição e seguro por 25€, janeiro e fevereiro sem mensalidade. <a href="/promocao-janeiro">Ver a promoção</a></p></aside>` : pc ? html`<aside class="promo-bar" aria-label="Aviso sobre preços"><p><span class="dot" aria-hidden="true"></span>Os preços mudam a ${pc.changeLabel}. Inscreve-te até ${pc.lastDayLabel} e garante o valor atual. <a href="/planos#comparacao">Ver planos</a></p></aside>` : camp ? html`<aside class="promo-bar" aria-label="Campanha"><p><span class="dot" aria-hidden="true"></span>${camp.banner_text} <a href="/planos?utm_campaign=${encodeURIComponent(camp.code)}">Saber mais</a></p></aside>` : "";
   return html(_a2 || (_a2 = __template(['<!doctype html>\n<html lang="pt-PT">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>', '</title>\n<meta name="description" content="', '">\n<link rel="canonical" href="', '">\n', "\n", '\n<meta property="og:type" content="website">\n<meta property="og:locale" content="pt_PT">\n<meta property="og:site_name" content="', '">\n<meta property="og:title" content="', '">\n<meta property="og:description" content="', '">\n<meta property="og:url" content="', '">\n<meta property="og:image" content="', '">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="theme-color" content="#0b0b0b">\n<link rel="icon" href="/favicon.svg" type="image/svg+xml"><link rel="icon" href="/favicon.png" sizes="64x64"><link rel="apple-touch-icon" href="/apple-touch-icon.png">\n<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>\n<link rel="stylesheet" href="/css/site.css?v=7">\n<style>:root{--accent:', '}</style>\n<script type="application/ld+json">', '<\/script>\n</head>\n<body class="', "", '">\n<a class="skip" href="#conteudo">Saltar para o conte\xFAdo</a>\n', '\n<header class="site-header">\n  <div class="wrap header-row">\n    <a href="/" class="brand" aria-label="', ' \u2014 p\xE1gina inicial">', '</a>\n    <nav class="main-nav" aria-label="Principal">\n      <details class="nav-toggle">\n        <summary aria-label="Abrir menu"><span></span><span></span><span></span></summary>\n        <ul>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-accent btn-block" href="/aula-experimental">Marcar aula experimental</a></li>\n          ', '\n          <li class="nav-cta-mobile"><a class="btn btn-ghost btn-block" href="', '" rel="noopener" target="_blank">', " Falar no WhatsApp</a></li>\n        </ul>\n      </details>\n    </nav>\n    ", '\n    <a class="btn btn-accent header-cta" href="/aula-experimental"><span class="long">Marcar aula experimental</span><span class="short">Aula experimental</span></a>\n  </div>\n</header>\n<main id="conteudo">\n', '\n</main>\n<footer class="site-footer">\n  <div class="wrap footer-grid">\n    <div class="footer-col-brand">\n      <p class="footer-brand">', '</p>\n      <p class="footer-tag">Treina acompanhado. Evolui ao teu ritmo.</p>\n      <p class="footer-about">Est\xFAdio de aulas de grupo, treino personalizado e acompanhamento nutricional no Pavilh\xE3o Multiusos de Rio Maior. N\xE3o \xE9 um gin\xE1sio tradicional: aqui ningu\xE9m treina sozinho.</p>\n      <p class="footer-social">\n        ', "\n        ", "\n        ", '\n      </p>\n    </div>\n    <div>\n      <h2 class="footer-h">Explorar</h2>\n      <ul class="footer-links">', '<li><a href="/perguntas-frequentes">Perguntas frequentes</a></li></ul>\n    </div>\n    <div>\n      <h2 class="footer-h">Contactos</h2>\n      <ul class="footer-links">\n        ', "\n        ", "\n        ", '\n        <li><a href="', '" rel="noopener" target="_blank">WhatsApp</a></li>\n      </ul>\n      <h2 class="footer-h">Onde estamos</h2>\n      <address>', "<br>", " ", '</address>\n      <p><a href="/contactos#mapa">Ver no mapa</a></p>\n    </div>\n    <div>\n      <h2 class="footer-h">Hor\xE1rio</h2>\n      ', '\n      <h2 class="footer-h">S\xF3cios</h2>\n      <ul class="footer-links">\n        ', "\n        <li>", '</li>\n      </ul>\n      <a class="btn btn-accent" href="/aula-experimental">Marcar aula experimental</a>\n    </div>\n  </div>\n  <div class="wrap footer-legal">\n    <p>\xA9 ', " ", ' \xB7 Rio Maior</p>\n    <ul>\n      <li><a href="/privacidade">Privacidade</a></li>\n      <li><a href="/cookies">Cookies</a></li>\n      <li><a href="/tratamento-de-dados">Tratamento de dados</a></li>\n      <li><a href="/termos">Termos</a></li>\n      <li><a href="https://www.livroreclamacoes.pt" rel="noopener" target="_blank">Livro de Reclama\xE7\xF5es</a></li>\n    </ul>\n  </div>\n</footer>\n<aside aria-label="Contacto r\xE1pido"><a class="wa-float" href="', '" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">', "</a></aside>\n", '\n<script src="/js/site.js?v=7" defer><\/script>\n</body>\n</html>'])), title, desc, canonical, o.noindex ? raw('<meta name="robots" content="noindex">') : "", s.google_site_verification ? html`<meta name="google-site-verification" content="${s.google_site_verification}">` : "", s.studio_name, title, desc, canonical, og, raw(brand), raw(JSON.stringify(ld).replace(/</g, "\\u003c")), o.bodyClass || "", pc ? " has-promo" : "", promo, s.studio_name, logo(ctx), NAV2.map(([href, label]) => html`<li><a href="${href}"${current(href)}>${label}</a></li>`), s.nutrition_app_url ? html`<li class="nav-member"><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">Plataforma Nutrition · sócios ↗</a></li>` : "", wa2, waIcon(), s.nutrition_app_url ? html`<a class="header-member" href="${s.nutrition_app_url}" rel="noopener" target="_blank">Área de sócios</a>` : "", o.body, logo(ctx), s.instagram ? html`<a href="${s.instagram}" rel="noopener" target="_blank">Instagram</a>` : "", s.facebook ? html`<a href="${s.facebook}" rel="noopener" target="_blank">Facebook</a>` : "", s.youtube ? html`<a href="${s.youtube}" rel="noopener" target="_blank">YouTube</a>` : "", NAV2.slice(1).map(([href, label]) => html`<li><a href="${href}">${label}</a></li>`), s.mobile ? html`<li><a href="tel:+351${s.mobile.replace(/\D/g, "")}">${s.mobile}</a></li>` : "", s.phone ? html`<li><a href="tel:+351${s.phone.replace(/\D/g, "")}">${s.phone}</a></li>` : "", s.email ? html`<li><a href="mailto:${s.email}">${s.email}</a></li>` : "", wa2, s.address_line, s.postal_code, s.city, openingHours(ctx), s.nutrition_app_url ? html`<li><a href="${s.nutrition_app_url}" rel="noopener" target="_blank">FitGroupStudio Nutrition ↗</a></li>` : "", s.regybox_url ? html`<a href="${s.regybox_url}" rel="noopener" target="_blank">Reservar aulas na Regybox ↗</a>` : html`<span>Reservas de aulas na app Regybox</span>`, (/* @__PURE__ */ new Date()).getFullYear(), s.studio_name, wa2, waIcon(), videoDialog());
 }
 __name(layout, "layout");
@@ -3866,9 +3887,9 @@ var PROMO = {
   code: "promocao-janeiro-2027",
   name: "Promo\xE7\xE3o de janeiro 2027",
   startDay: "2026-12-27",
-  // primeiro dia da campanha (inscrições de 27 a 31 de dezembro: última semana de dezembro oferecida)
-  endLocal: "2027-02-01T00:00",
-  // hora de Lisboa: termina no fim do dia 31 de janeiro
+  // primeiro dia da campanha (quem se inscreve ainda em dezembro fica logo com a campanha de janeiro; dezembro não tem oferta própria)
+  endLocal: "2027-01-31T00:00",
+  // hora de Lisboa: termina no fim do dia 30 de janeiro
   wa: "Ol\xE1! Vi a campanha de janeiro do FitGroupStudio e gostaria de saber mais informa\xE7\xF5es."
 };
 var WA_QS = [
@@ -3949,10 +3970,10 @@ var list = /* @__PURE__ */ __name((xs) => xs.length < 2 ? xs.join("") : `${xs.sl
 var faq2 = /* @__PURE__ */ __name((names, plans2, december) => [
   ["Quanto custa a inscri\xE7\xE3o?", "25\u20AC no total: 10\u20AC de seguro anual e 15\u20AC de taxa de inscri\xE7\xE3o, paga uma \xFAnica vez. O pagamento \xE9 feito por MB WAY."],
   ["O que inclui a promo\xE7\xE3o?", "Janeiro e fevereiro sem mensalidade, mar\xE7o com 50% de desconto, duas sess\xF5es de treino personalizado, acesso \xE0 FitGroupStudio Nutrition, T-shirt e saco FitGroupStudio."],
-  ["Quando \xE9 v\xE1lida a campanha?", "De 27 de dezembro de 2026 a 31 de janeiro de 2027, para novas inscri\xE7\xF5es."],
-  ...december ? [["Posso inscrever-me j\xE1 em dezembro?", "Sim, a partir de 27 de dezembro. A \xFAltima semana de dezembro \xE9 oferta e tens direito a toda a promo\xE7\xE3o: janeiro e fevereiro sem mensalidade e mar\xE7o com 50% de desconto."]] : [],
+  ["Quando \xE9 v\xE1lida a campanha?", "De 27 de dezembro de 2026 a 30 de janeiro de 2027, para novas inscri\xE7\xF5es."],
+  ...december ? [["Posso inscrever-me j\xE1 em dezembro?", "Sim, a partir de 27 de dezembro. Pagas s\xF3 os 25\u20AC da inscri\xE7\xE3o e do seguro e ficas logo com toda a campanha: janeiro e fevereiro sem mensalidade e mar\xE7o com 50% de desconto."]] : [],
   ["Quando come\xE7o a pagar mensalidade?", "Em mar\xE7o, com 50% de desconto. As mensalidades s\xE3o cobradas por d\xE9bito direto entre os dias 1 e 3 de cada m\xEAs."],
-  ["A partir de abril, quanto vou pagar?", `A mensalidade do plano que escolheres.${plans2 ? ` Para quem se inscreve at\xE9 31 de janeiro: ${plans2}.` : ""} N\xE3o h\xE1 fideliza\xE7\xE3o.`],
+  ["A partir de abril, quanto vou pagar?", `A mensalidade do plano que escolheres.${plans2 ? ` Para quem se inscreve at\xE9 30 de janeiro: ${plans2}.` : ""} N\xE3o h\xE1 fideliza\xE7\xE3o.`],
   ["Preciso de experi\xEAncia para come\xE7ar?", "N\xE3o. Podes come\xE7ar sem experi\xEAncia e sem estar em forma. A equipa acompanha-te desde o in\xEDcio."],
   ["As aulas s\xE3o acompanhadas?", "Sim. Todas as aulas de grupo s\xE3o acompanhadas por instrutor."],
   ["Que modalidades existem?", `${list(names)}.`],
@@ -4041,7 +4062,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
       <ul class="p-plus" aria-label="Também incluído"><li>${art("pt")}<span><b>2 sessões de PT</b> grátis</span></li><li>${art("app")}<span>App <b>Nutrition</b></span></li><li>${art("shirt")}<span>T-shirt</span></li><li>${art("bag")}<span>Saco</span></li></ul>
     </div>
     <div class="p-hero-c"><div class="p-ctas">${join(ctx, "Quero aproveitar a promo\xE7\xE3o")}${talk(ctx, "Tenho d\xFAvidas. Falar pelo WhatsApp")}</div>
-    <p class="p-fine">Exclusiva para novas inscrições, de 27/12/2026 a 31/01/2027.</p></div>
+    <p class="p-fine">Exclusiva para novas inscrições, de 27/12/2026 a 30/01/2027.</p></div>
   </div>
 </section>
 
@@ -4057,7 +4078,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
     <article class="c-gift">${art("shirt")}<h3>T-shirt oficial</h3></article>
     <article class="c-gift">${art("bag")}<h3>Saco oficial</h3></article>
   </div>
-  ${inDecember(ctx) ? html`<p class="p-after"><strong>Inscreve-te entre 27 e 31 de dezembro e a última semana de dezembro é oferta.</strong></p>` : ""}
+  ${inDecember(ctx) ? html`<p class="p-after"><strong>Inscreve-te entre 27 e 31 de dezembro: pagas só a inscrição e o seguro e ficas logo com a campanha de janeiro.</strong></p>` : ""}
   <p class="p-after">A partir de abril aplica-se a mensalidade normal do plano escolhido. Sem fidelização.</p>
 </div></section>
 
@@ -4131,7 +4152,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
 
 <section class="p-sec p-last" id="urgencia" aria-labelledby="last-t"><div class="p-wrap">
   <div><h2 id="last-t">Janeiro é o último mês para garantir os valores atuais!</h2>
-    <p class="p-lead">A campanha é exclusiva para novas inscrições e decorre de 27 de dezembro de 2026 a 31 de janeiro de 2027. <strong>A partir de 1 de fevereiro, as mensalidades para novas inscrições vão aumentar.</strong> Os atuais sócios mantêm as condições atuais.</p></div>
+    <p class="p-lead">A campanha é exclusiva para novas inscrições e decorre de 27 de dezembro de 2026 a 30 de janeiro de 2027. <strong>A partir de 1 de fevereiro, as mensalidades para novas inscrições vão aumentar.</strong> Os atuais sócios mantêm as condições atuais.</p></div>
   <div class="p-last-c">${countdown2(ctx)}
     <ul class="p-recap">${["25\u20AC inscri\xE7\xE3o + seguro", "Janeiro sem mensalidade", "Fevereiro sem mensalidade", "Mar\xE7o com 50% de desconto", "2 sess\xF5es de PT gr\xE1tis", "App Nutrition", "T-shirt", "Saco"].map((x) => html`<li>${icon("check")}${x}</li>`)}</ul>
     ${join(ctx, "Garantir a minha promo\xE7\xE3o", "p-btn-dark p-btn-l")}</div>
@@ -4173,7 +4194,7 @@ async function promoPage(ctx, f = null, e = {}, status = 200) {
     open: true,
     body,
     jsonLd: [
-      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.base}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscri\xE7\xF5es", url: `${ctx.base}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", validFrom: PROMO.startDay, priceValidUntil: "2027-01-31", availabilityEnds: DEADLINE, description: "Inscri\xE7\xE3o e seguro por 25\u20AC, com janeiro e fevereiro sem mensalidade e mar\xE7o com 50% de desconto.", eligibleCustomerType: "Novas inscri\xE7\xF5es", offeredBy: { "@id": `${ctx.base}/#estudio` } },
+      { "@context": "https://schema.org", "@type": "Offer", "@id": `${ctx.base}${PROMO.path}#oferta`, name: "Campanha de janeiro de 2027 para novas inscri\xE7\xF5es", url: `${ctx.base}${PROMO.path}`, price: "25.00", priceCurrency: "EUR", validFrom: PROMO.startDay, priceValidUntil: "2027-01-30", availabilityEnds: DEADLINE, description: "Inscri\xE7\xE3o e seguro por 25\u20AC, com janeiro e fevereiro sem mensalidade e mar\xE7o com 50% de desconto.", eligibleCustomerType: "Novas inscri\xE7\xF5es", offeredBy: { "@id": `${ctx.base}/#estudio` } },
       { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: questions.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) }
     ]
   }), { status, csp: csp(ctx), headers: { "Cache-Control": status === 200 && !sent ? "public, max-age=60" : "no-store" } });
@@ -4211,7 +4232,7 @@ async function submitPromo(ctx) {
     WHERE l.phone = ? AND l.anonymized_at IS NULL AND r.source_page = ? AND r.created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-30 minutes') LIMIT 1`, c.phone, PROMO.path);
   const newTrial = trial && !!dup && !await first(ctx.env, "SELECT 1 AS x FROM booking_requests WHERE lead_id = ? AND status IN ('pedido','agendada')", dup.id);
   if (dup && !own && !newTrial) return done(false, trial);
-  await run(ctx.env, "INSERT OR IGNORE INTO campaigns (name, code, description, starts_on, ends_on, active) VALUES (?, ?, ?, '2026-12-27', '2027-01-31', 1)", PROMO.name, PROMO.code, "Pedidos da p\xE1gina /promocao-janeiro");
+  await run(ctx.env, "INSERT OR IGNORE INTO campaigns (name, code, description, starts_on, ends_on, active) VALUES (?, ?, ?, '2026-12-27', '2027-01-30', 1)", PROMO.name, PROMO.code, "Pedidos da p\xE1gina /promocao-janeiro");
   const camp = await first(ctx.env, "SELECT id FROM campaigns WHERE code = ?", PROMO.code);
   const attr = await attribution(ctx, f);
   attr.source_page = PROMO.path;
@@ -4246,7 +4267,7 @@ async function sitemap(ctx) {
     "/contactos",
     "/perguntas-frequentes",
     "/aula-experimental",
-    ...lisbonParts().day <= "2027-01-31" ? [PROMO.path] : [],
+    ...lisbonParts().day <= "2027-01-30" ? [PROMO.path] : [],
     "/privacidade",
     "/cookies",
     "/tratamento-de-dados",
@@ -4386,45 +4407,114 @@ var index_default = {
         return Response.redirect(`https://${url.hostname.replace(/^www\./, "")}${url.pathname}${url.search}`, 301);
       }
     }
-    try {
-      if (url.pathname === "/api/hit" && req.method === "POST") return hit(req, env, url);
-      if (url.pathname === "/api/ev" && req.method === "POST") return ev(req, env, url);
-      if (url.pathname.startsWith("/media/")) return serveMedia(env, url.pathname.slice(7), req);
-      if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(req, env, url, baseUrl(env, url));
-      const site = await loadSite(env);
-      const official = /^https:\/\/[a-z0-9.-]+$/i.test(site.settings.site_url || "") ? site.settings.site_url : "";
-      const base = (official || env.PUBLIC_BASE_URL || url.origin).replace(/\/$/, "");
-      const mainPagesHost = url.hostname.endsWith(".pages.dev") && url.hostname.split(".").length === 3;
-      if (site.settings.redirect_to_official === "1" && official && url.origin !== official && mainPagesHost && !local && req.method === "GET") {
-        return Response.redirect(official + url.pathname + url.search, 301);
-      }
-      if (url.pathname === "/robots.txt") return robots(base);
-      const today = lisbonParts().day;
-      if (site.settings.last_daily_run !== today) exec.waitUntil(runDaily(env, base, today));
-      const ctx = { env, req, url, site, base, wait: /* @__PURE__ */ __name((p) => exec.waitUntil(p), "wait") };
-      try {
-        const r = await publicRoutes(ctx);
-        if (r) return r;
-        return page(notFound(ctx), { status: 404 });
-      } catch (e) {
-        if (e instanceof HttpError) return page(errorPage(ctx, e.status === 429 ? "Demasiados pedidos" : "N\xE3o foi poss\xEDvel concluir o pedido", e.message), { status: e.status });
-        throw e;
-      }
-    } catch (e) {
-      if (e instanceof HttpError) {
-        return new Response(
-          `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/admin.css"><main class="login-box"><h1>${e.status}</h1><p>${e.message.replace(/</g, "&lt;")}</p><p><a href="javascript:history.back()">Voltar</a> \xB7 <a href="/admin">Painel</a></p></main>`,
-          { status: e.status, headers: { "Content-Type": "text/html; charset=utf-8", ...SECURITY_HEADERS, "X-Robots-Tag": "noindex" } }
-        );
-      }
-      console.error(e);
-      return new Response("Ocorreu um erro inesperado. Tente novamente dentro de momentos.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    if (req.method === "GET" && !local && !/^\/(admin|api|media)(\/|$)/.test(url.pathname)) {
+      return cachedPublic(req, env, exec, url, local);
     }
+    return handle(req, env, exec, url, local);
   },
   async scheduled(_c2, env, exec) {
     exec.waitUntil(runDaily(env, (env.PUBLIC_BASE_URL || "").replace(/\/$/, ""), lisbonParts().day));
   }
 };
+var NO_EDGE_CACHE = /^\/(contactos|aula-experimental|aderir|interesse|obrigado|promocao-janeiro)\/?$/;
+var FRESH_SECONDS = 300;
+var STALE_SECONDS = 30 * 24 * 3600;
+async function cachedPublic(req, env, exec, url, local) {
+  const cache = globalThis.caches?.default;
+  const freshKey = new Request(url.toString(), { method: "GET" });
+  const staleKey = new Request(`${url.origin}/__reserva${url.pathname}${url.search}`, { method: "GET" });
+  const edge = !NO_EDGE_CACHE.test(url.pathname);
+  if (cache && edge) {
+    const hitRes = await cache.match(freshKey).catch(() => void 0);
+    if (hitRes) return hitRes;
+  }
+  let res = null;
+  try {
+    res = await handle(req, env, exec, url, local);
+  } catch {
+    res = null;
+  }
+  if (res && res.status < 500) {
+    const ct = res.headers.get("Content-Type") || "";
+    if (cache && res.status === 200 && /text\/html|xml|text\/plain/.test(ct)) {
+      const body = await res.clone().arrayBuffer();
+      const store = /* @__PURE__ */ __name((s) => {
+        const h = new Headers(res.headers);
+        h.set("Cache-Control", `public, max-age=${s}`);
+        return new Response(body, { status: 200, headers: h });
+      }, "store");
+      if (edge) exec.waitUntil(cache.put(freshKey, store(FRESH_SECONDS)).catch(() => {
+      }));
+      exec.waitUntil(cache.put(staleKey, store(STALE_SECONDS)).catch(() => {
+      }));
+    }
+    return res;
+  }
+  if (cache) {
+    const old = await cache.match(staleKey).catch(() => void 0);
+    if (old) {
+      const h = new Headers(old.headers);
+      h.set("Cache-Control", "public, max-age=60");
+      h.set("X-FGS-Reserva", "cache");
+      return new Response(old.body, { status: 200, headers: h });
+    }
+  }
+  const snap = await snapshot(env, url);
+  if (snap) return snap;
+  return res || new Response("Ocorreu um erro inesperado. Tente novamente dentro de momentos.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+__name(cachedPublic, "cachedPublic");
+async function snapshot(env, url) {
+  if (!env.ASSETS) return null;
+  const p = url.pathname.replace(/\/+$/, "") || "/";
+  if (p === "/robots.txt") return robots((env.PUBLIC_BASE_URL || url.origin).replace(/\/$/, ""));
+  const asset = p === "/" ? "/_snap/" : p === "/sitemap.xml" ? "/_snap/sitemap.xml" : `/_snap${p}`;
+  if (!/^\/_snap(\/[a-z0-9-]+)*\/?(sitemap\.xml)?$/.test(asset)) return null;
+  const a = await env.ASSETS.fetch(new Request(new URL(asset, url.origin))).catch(() => null);
+  if (!a || !a.ok) return null;
+  const xml = asset.endsWith(".xml");
+  if (!xml && !(a.headers.get("Content-Type") || "").includes("text/html")) return null;
+  if (xml) return new Response(a.body, { headers: { "Content-Type": "application/xml; charset=utf-8", "Cache-Control": "public, max-age=300", "X-FGS-Reserva": "estatica" } });
+  return page(await a.text(), { headers: { "Cache-Control": "public, max-age=60", "X-FGS-Reserva": "estatica" } });
+}
+__name(snapshot, "snapshot");
+async function handle(req, env, exec, url, local) {
+  try {
+    if (url.pathname === "/api/hit" && req.method === "POST") return hit(req, env, url);
+    if (url.pathname === "/api/ev" && req.method === "POST") return ev(req, env, url);
+    if (url.pathname.startsWith("/media/")) return serveMedia(env, url.pathname.slice(7), req);
+    if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return await handleAdmin(req, env, url, baseUrl(env, url));
+    const site = await loadSite(env);
+    const official = /^https:\/\/[a-z0-9.-]+$/i.test(site.settings.site_url || "") ? site.settings.site_url : "";
+    const base = (official || env.PUBLIC_BASE_URL || url.origin).replace(/\/$/, "");
+    const mainPagesHost = url.hostname.endsWith(".pages.dev") && url.hostname.split(".").length === 3;
+    if (site.settings.redirect_to_official === "1" && official && url.origin !== official && mainPagesHost && !local && req.method === "GET") {
+      return Response.redirect(official + url.pathname + url.search, 301);
+    }
+    if (url.pathname === "/robots.txt") return robots(base);
+    const today = lisbonParts().day;
+    if (site.settings.last_daily_run !== today) exec.waitUntil(runDaily(env, base, today));
+    const ctx = { env, req, url, site, base, wait: /* @__PURE__ */ __name((p) => exec.waitUntil(p), "wait") };
+    try {
+      const r = await publicRoutes(ctx);
+      if (r) return r;
+      return page(notFound(ctx), { status: 404 });
+    } catch (e) {
+      if (e instanceof HttpError) return page(errorPage(ctx, e.status === 429 ? "Demasiados pedidos" : "N\xE3o foi poss\xEDvel concluir o pedido", e.message), { status: e.status });
+      throw e;
+    }
+  } catch (e) {
+    if (e instanceof HttpError) {
+      return new Response(
+        `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><link rel="stylesheet" href="/css/admin.css"><main class="login-box"><h1>${e.status}</h1><p>${e.message.replace(/</g, "&lt;")}</p><p><a href="javascript:history.back()">Voltar</a> \xB7 <a href="/admin">Painel</a></p></main>`,
+        { status: e.status, headers: { "Content-Type": "text/html; charset=utf-8", ...SECURITY_HEADERS, "X-Robots-Tag": "noindex" } }
+      );
+    }
+    console.error(e);
+    return new Response("Ocorreu um erro inesperado. Tente novamente dentro de momentos.", { status: 500, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+  }
+}
+__name(handle, "handle");
 export {
   index_default as default
 };
