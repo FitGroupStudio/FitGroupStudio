@@ -165,7 +165,7 @@ export const EXPERIENCE: Record<string, string> = {
   regular: "Treino regularmente",
 };
 export const PREFERRED_TIME: Record<string, string> = {
-  manha: "Manhã (07:30–11:30)",
+  manha: "Manhã (07:00–11:00)",
   almoco: "Almoço (12:45–17:00)",
   final_dia: "Tarde (17:45–20:30)",
   fim_semana: "Fim de semana (manhã)",

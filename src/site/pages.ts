@@ -114,7 +114,7 @@ function campaignSection(ctx: Ctx, plans: any[], pc: PriceCampaign) {
 
 // Horário: grelha semanal (computador) e lista por dia (telemóvel) com os MESMOS dados.
 const PERIOD_OF = (t: string) => (t < "12:00" ? "manha" : t < "17:30" ? "almoco" : "tarde");
-const PERIOD_LABEL: Record<string, string> = { manha: "Manhã · 07:30–11:30", almoco: "Almoço · 12:45–17:00", tarde: "Tarde · 17:45–20:30" };
+const PERIOD_LABEL: Record<string, string> = { manha: "Manhã · 07:00–11:00", almoco: "Almoço · 12:45–17:00", tarde: "Tarde · 17:45–20:30" };
 function slotLink(r: any) {
   return html`<a class="cls cat-${r.category}" href="/aulas-de-grupo/${r.slug}" data-cat="${r.category}" data-slug="${r.slug}">${r.name}${r.duration_min ? html`<span class="dur">${r.duration_min} min</span>` : ""}</a>`;
 }
@@ -429,7 +429,7 @@ export async function schedule(ctx: Ctx) {
   </div>
 </div></section>
 ${finalCta(ctx, "/horarios")}`;
-  return layout(ctx, { title: "Horários das aulas", description: "Horário semanal das aulas de grupo do FitGroupStudio em Rio Maior: manhã (07:30–11:30), almoço (12:45–17:00), tarde (17:45–20:30) e fins de semana.", path: "/horarios", body });
+  return layout(ctx, { title: "Horários das aulas", description: "Horário semanal das aulas de grupo do FitGroupStudio em Rio Maior: manhã (07:00–11:00), almoço (12:45–17:00), tarde (17:45–20:30) e fins de semana.", path: "/horarios", body });
 }
 
 // ---------------- Treino personalizado (sem preços) ----------------

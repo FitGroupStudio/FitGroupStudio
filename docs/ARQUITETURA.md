@@ -160,7 +160,7 @@ Testado: o colaborador recebe "403" nas áreas reservadas; pedidos sem token CSR
 
 ## 9. Itens a validar antes de publicar
 
-1. **Horário de funcionamento:** o briefing indica 07:30–11:00, mas no Regybox as aulas começam às 07:00 e há aulas até às 11:30. O site usa os dados reais: 07:00–11:30, 12:45–17:00 e 17:45–20:30; fins de semana 10:00–11:15.
+1. **Horário de funcionamento:** o briefing indica 07:30–11:00, mas no Regybox as aulas começam às 07:00 e há aulas até às 11:30. Confirmado pelo estúdio em 30/12/2026: 07:00–11:00, 12:45–17:00 e 17:45–20:30; fins de semana 10:00–11:15.
 2. **Número de WhatsApp** (configurado provisoriamente com 937 114 805).
 3. **Link de reservas Regybox** e **link da app FitGroupStudio Nutrition** (vazios; o botão aparece quando forem preenchidos).
 4. **Textos legais:** denominação social, NIF, sede e prazos de retenção — validar juridicamente.

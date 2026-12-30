@@ -197,7 +197,7 @@ var EXPERIENCE = {
   regular: "Treino regularmente"
 };
 var PREFERRED_TIME = {
-  manha: "Manh\xE3 (07:30\u201311:30)",
+  manha: "Manh\xE3 (07:00\u201311:00)",
   almoco: "Almo\xE7o (12:45\u201317:00)",
   final_dia: "Tarde (17:45\u201320:30)",
   fim_semana: "Fim de semana (manh\xE3)",
@@ -3253,7 +3253,7 @@ function campaignSection(ctx, plans2, pc) {
 }
 __name(campaignSection, "campaignSection");
 var PERIOD_OF = /* @__PURE__ */ __name((t) => t < "12:00" ? "manha" : t < "17:30" ? "almoco" : "tarde", "PERIOD_OF");
-var PERIOD_LABEL = { manha: "Manh\xE3 \xB7 07:30\u201311:30", almoco: "Almo\xE7o \xB7 12:45\u201317:00", tarde: "Tarde \xB7 17:45\u201320:30" };
+var PERIOD_LABEL = { manha: "Manh\xE3 \xB7 07:00\u201311:00", almoco: "Almo\xE7o \xB7 12:45\u201317:00", tarde: "Tarde \xB7 17:45\u201320:30" };
 function slotLink(r) {
   return html`<a class="cls cat-${r.category}" href="/aulas-de-grupo/${r.slug}" data-cat="${r.category}" data-slug="${r.slug}">${r.name}${r.duration_min ? html`<span class="dur">${r.duration_min} min</span>` : ""}</a>`;
 }
@@ -3582,7 +3582,7 @@ async function schedule(ctx) {
   </div>
 </div></section>
 ${finalCta(ctx, "/horarios")}`;
-  return layout(ctx, { title: "Hor\xE1rios das aulas", description: "Hor\xE1rio semanal das aulas de grupo do FitGroupStudio em Rio Maior: manh\xE3 (07:30\u201311:30), almo\xE7o (12:45\u201317:00), tarde (17:45\u201320:30) e fins de semana.", path: "/horarios", body });
+  return layout(ctx, { title: "Hor\xE1rios das aulas", description: "Hor\xE1rio semanal das aulas de grupo do FitGroupStudio em Rio Maior: manh\xE3 (07:00\u201311:00), almo\xE7o (12:45\u201317:00), tarde (17:45\u201320:30) e fins de semana.", path: "/horarios", body });
 }
 __name(schedule, "schedule");
 async function personal(ctx) {
