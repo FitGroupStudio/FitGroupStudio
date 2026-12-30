@@ -8,7 +8,7 @@ import { html, raw, Raw } from "../lib/html";
 import { planPrice } from "../lib/pricing";
 import { euro, Form, HttpError, json, lisbonLocalToIso, lisbonParts, page, readForm, redirect, str, WEEKDAYS } from "../lib/util";
 import { attribution, consentBlock, mailLead, recordConsents, upsertLead, validateContact } from "./forms";
-import { attributionFields, Ctx, gymJsonLd, icon, mediaUrl, turnstile, waIcon, waLink } from "./layout";
+import { attributionFields, Ctx, gymJsonLd, icon, mediaUrl, signupUrl, turnstile, waIcon, waLink } from "./layout";
 import { CLASS_VIDEOS, posterSrc, videoDialog, videoSrc } from "./media";
 
 // ---------- Configuração da campanha ----------
@@ -19,8 +19,6 @@ export const PROMO = {
   startDay: "2026-12-27", // primeiro dia da campanha (inscrições de 27 a 31 de dezembro: última semana de dezembro oferecida)
   endLocal: "2027-02-01T00:00", // hora de Lisboa: termina no fim do dia 31 de janeiro
   wa: "Olá! Vi a campanha de janeiro do FitGroupStudio e gostaria de saber mais informações.",
-  // Formulário oficial de inscrição na Regybox (o mesmo que a equipa envia por mensagem). Pode ser mudado em Painel > Configurações.
-  regybox: "https://www.regyfit.com/admin2/modulos/crm/site_integrations/novo_registo.php?id_box=2025&id_int=2&acs=0bd8a456de2c02389801337d77857e89&lang=pt&site=nh",
 };
 // Perguntas rápidas do WhatsApp: [evento, ícone, texto do botão, mensagem]
 const WA_QS: [string, string, string, string][] = [
@@ -98,7 +96,6 @@ const ART: Record<string, string> = {
 };
 const art = (n: string) => raw(`<svg class="p-art" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ART[n]}</svg>`);
 
-const signupUrl = (ctx: Ctx) => (/^https:\/\/[^\s"<>]+$/.test(ctx.site.settings.regybox_signup_url || "") ? ctx.site.settings.regybox_signup_url : PROMO.regybox);
 /** Antes do primeiro dia da campanha, os botões de inscrição levam ao formulário de contacto (hora de Lisboa = UTC no inverno). */
 const beforeStart = (ctx: Ctx) => clock(ctx) < Date.parse(`${PROMO.startDay}T00:00:00Z`);
 /** Inscrição: vai direto ao formulário da Regybox (a partir do primeiro dia da campanha). */

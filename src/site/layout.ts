@@ -57,6 +57,9 @@ const WA_PATH = '<path fill="currentColor" d="M16 3.2A12.7 12.7 0 0 0 5.1 22.3L3
 export const waIcon = (cls = "ic") => raw(`<svg class="${cls}" viewBox="0 0 32 32" aria-hidden="true">${WA_PATH}</svg>`);
 
 export const waLink = (number: string, msg: string) => `https://wa.me/${(number || "").replace(/\D/g, "")}?text=${encodeURIComponent(msg)}`;
+/** Inscrição online na Regybox (escolha do plano): destino de todos os botões de inscrição do site. Pode ser mudado em Painel > Configurações. */
+export const REGYBOX_SIGNUP = "https://www.regyfit.com/php8/admin/modulos/crm/site_integrations/comprar_plano.php?id_box=2025&id_int=9&acs=a93fbd59193f3b3790c5841a17fc6fd2b732f6560f11a1e82690550062c8a538&lang=pt&site=n";
+export const signupUrl = (ctx: Ctx) => (/^https:\/\/[^\s"<>]+$/.test(ctx.site.settings.regybox_signup_url || "") ? ctx.site.settings.regybox_signup_url : REGYBOX_SIGNUP);
 export const mediaUrl = (id: string | null | undefined) => (id ? `/media/${id}?v=2` : "");
 
 export function gymJsonLd(ctx: Ctx) {
@@ -216,7 +219,7 @@ ${o.body}
 </footer>
 <aside aria-label="Contacto rápido"><a class="wa-float" href="${wa}" rel="noopener" target="_blank" aria-label="Falar connosco no WhatsApp">${waIcon()}</a></aside>
 ${videoDialog()}
-<script src="/js/site.js?v=6" defer></script>
+<script src="/js/site.js?v=7" defer></script>
 </body>
 </html>`;
 }

@@ -193,7 +193,7 @@
     if (!a) return;
     var h = a.getAttribute("href") || "";
     var e = /wa\.me\//.test(h) ? "click_whatsapp" : /^tel:/.test(h) ? "click_phone" : /^mailto:/.test(h) ? "click_email"
-      : /^\/aula-experimental/.test(h) ? "click_experimental_class" : /^\/(planos|aderir)/.test(h) ? "click_membership"
+      : /^\/aula-experimental/.test(h) ? "click_experimental_class" : /^\/(planos|aderir)|regyfit\.com/.test(h) ? "click_membership"
       : /^\/treino-personalizado|^\/interesse\?servico=(pt|small)/.test(h) ? "click_personal_training"
       : /^\/nutricao|nutri-socios/.test(h) ? "click_nutrition" : /^\/horarios/.test(h) ? "click_schedule" : "";
     if (e) send(e);

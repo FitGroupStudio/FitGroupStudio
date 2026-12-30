@@ -122,7 +122,7 @@ const SETTINGS: [string, string, "text" | "image" | "textarea" | "color" | "chec
   ["hero_image_id", "Imagem de fundo da página inicial", "image"], ["brand_color", "Cor de destaque", "color"],
   ["google_site_verification", "Google Search Console — código de verificação (meta tag)", "text"],
   ["meta_pixel_id", "Meta Pixel: ID (só na página da promoção, com consentimento)", "text"], ["ga4_id", "Google Analytics 4: ID, ex.: G-XXXXXXX (só na página da promoção, com consentimento)", "text"],
-  ["regybox_signup_url", "Formulário de inscrição na Regybox (página da promoção; vazio = ligação atual)", "text"],
+  ["regybox_signup_url", "Formulário de inscrição na Regybox (todos os botões de inscrição; vazio = ligação atual)", "text"],
   ["google_reviews_url", "Ligação para as avaliações no Google (página da promoção)", "text"],
   ["lead_webhook_url", "Email automático dos pedidos: endereço do Google Apps Script (ver docs/aviso-email.gs)", "text"],
   ["policy_version", "Versão da política de privacidade em vigor", "text"],

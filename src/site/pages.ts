@@ -3,7 +3,7 @@ import { html, lines, md, raw, Raw } from "../lib/html";
 import { planPrice, priceCampaign, PriceCampaign } from "../lib/pricing";
 import { CATEGORIES, euro, FILTER_GOALS, lisbonParts, WEEKDAYS } from "../lib/util";
 import { MONTAGE, playButton, videoStrip } from "./media";
-import { Ctx, icon, intensityBar, layout, mediaUrl, openingHours, pageHead, waIcon, waLink } from "./layout";
+import { Ctx, icon, intensityBar, layout, mediaUrl, openingHours, pageHead, signupUrl, waIcon, waLink } from "./layout";
 
 const B = (ctx: Ctx, k: string) => ctx.site.blocks[k] || "";
 const wa = (ctx: Ctx, msg?: string) => waLink(ctx.site.settings.whatsapp, msg || ctx.site.settings.whatsapp_default_msg);
@@ -59,7 +59,7 @@ function classCard(t: any, from: string) {
 </article>`;
 }
 
-function planCard(p: any, ctx: Ctx, from = "/planos") {
+function planCard(p: any, ctx: Ctx) {
   const pr = planPrice(p);
   return html`<article class="plan-card${p.highlight ? " is-highlight" : ""}">
   ${p.highlight ? html`<p class="plan-flag">A opção mais completa</p>` : ""}
@@ -69,7 +69,7 @@ function planCard(p: any, ctx: Ctx, from = "/planos") {
   ${pr.future !== null ? html`<p class="price-next">Preço em vigor até ${lisbonLast(pr.futureFrom!)}. A partir de ${shortDate(pr.futureFrom!)}: <b>${euro(pr.future)}/mês</b></p>` : html`<p class="price-next">Mensalidade</p>`}
   <p class="plan-hours">${icon("clock")} ${p.hours_included}</p>
   <ul class="checks">${lines(p.benefits).map((b) => html`<li>${b}</li>`)}</ul>
-  <a class="btn ${p.highlight ? "btn-accent" : "btn-dark"} btn-block" href="/aderir?plano=${p.slug}&from=${encodeURIComponent(from)}">Quero aderir</a>
+  <a class="btn ${p.highlight ? "btn-accent" : "btn-dark"} btn-block" href="${signupUrl(ctx)}" rel="noopener" aria-label="Quero aderir ao plano ${p.name}">Quero aderir</a>
   <a class="plan-terms" href="/planos#condicoes">Condições completas</a>
 </article>`;
 }
@@ -94,7 +94,7 @@ function countdown(pc: PriceCampaign) {
 </div>`;
 }
 
-function campaignSection(plans: any[], pc: PriceCampaign, from: string) {
+function campaignSection(ctx: Ctx, plans: any[], pc: PriceCampaign) {
   return html`<section class="section campaign" aria-labelledby="campanha-t">
   <div class="wrap campaign-grid">
     <div>
@@ -104,7 +104,7 @@ function campaignSection(plans: any[], pc: PriceCampaign, from: string) {
       <p class="deadline">${icon("calendar")} Data limite: <strong>${pc.lastDayLabel}</strong></p>
       ${countdown(pc)}
       <ul class="checks checks-inline"><li>Sem fidelização</li><li>Avaliação física inicial</li><li>Reavaliações incluídas</li></ul>
-      <div class="cta-row"><a class="btn btn-accent btn-lg" href="/aderir?from=${encodeURIComponent(from)}">Quero garantir o preço atual</a></div>
+      <div class="cta-row"><a class="btn btn-accent btn-lg" href="${signupUrl(ctx)}" rel="noopener">Quero garantir o preço atual</a></div>
       <p class="fine">Preços atuais válidos para adesões até ${pc.lastDayLabel}. As condições aplicáveis às mensalidades seguintes são confirmadas no momento da adesão.</p>
     </div>
     ${comparison(plans, pc)}
@@ -242,7 +242,7 @@ export async function home(ctx: Ctx) {
   </div>
 </section>
 
-${pc ? campaignSection(plans, pc, "/") : ""}
+${pc ? campaignSection(ctx, plans, pc) : ""}
 
 <section class="section section-paper" aria-labelledby="obj-t">
   <div class="wrap">
@@ -295,7 +295,7 @@ ${nutritionSection(ctx, "home")}
 <section class="section section-paper" aria-labelledby="planos-t">
   <div class="wrap">
     ${sectionHeadId("planos-t", "Planos", "Um plano para a tua rotina.", "Quatro mensalidades, todas sem fidelização, com avaliação física inicial e reavaliações incluídas.", arrowLink("/planos", "Comparar planos", "btn btn-dark"))}
-    <div class="plan-grid">${plans.map((p) => planCard(p, ctx, "/"))}</div>
+    <div class="plan-grid">${plans.map((p) => planCard(p, ctx))}</div>
   </div>
 </section>
 
@@ -613,7 +613,7 @@ ${finalCta(ctx, "/nutricao", msg)}`;
 export async function plans(ctx: Ctx) {
   const plans = await loadPlans(ctx);
   const pc = priceCampaign(plans, ctx.site.settings);
-  const body = html`${pageHead("Planos e mensalidades", "Um plano para a tua rotina.", "Escolhe o plano, envia o pedido e a nossa equipa trata da adesão contigo. Não há pagamentos no site.")}
+  const body = html`${pageHead("Planos e mensalidades", "Um plano para a tua rotina.", "Escolhe o plano e faz a tua inscrição online, na plataforma Regybox.")}
 ${pc ? html`<section class="section section-tight campaign-inline"><div class="wrap campaign-grid">
   <div>
     <p class="kicker kicker-accent">Os preços vão aumentar</p>
@@ -632,7 +632,7 @@ ${nutUrl(ctx) ? html`<section class="section section-tight"><div class="wrap"><d
   <div class="nut-band-cta"><a class="btn btn-light" href="/nutricao">Conhecer a plataforma ${icon("arrow")}</a></div>
 </div></div></section>` : ""}
 <section class="section section-paper" id="condicoes"><div class="wrap grid-2">
-  <div><h2 class="h-lg">Condições de todos os planos</h2><ul class="checks"><li>Sem fidelização</li><li>Avaliação física inicial incluída</li><li>Reavaliações incluídas</li><li>Acesso às aulas de acordo com o plano contratado</li>${nutUrl(ctx) ? html`<li>Acesso à plataforma FitGroupStudio Nutrition</li>` : ""}<li>Adesão tratada pela nossa equipa: envias o pedido e contactamos-te. Não há pagamentos no site.</li></ul></div>
+  <div><h2 class="h-lg">Condições de todos os planos</h2><ul class="checks"><li>Sem fidelização</li><li>Avaliação física inicial incluída</li><li>Reavaliações incluídas</li><li>Acesso às aulas de acordo com o plano contratado</li>${nutUrl(ctx) ? html`<li>Acesso à plataforma FitGroupStudio Nutrition</li>` : ""}<li>Inscrição online na plataforma Regybox</li></ul></div>
   <div><h2 class="h-lg">Períodos de cada plano</h2><dl class="plan-periods">${plans.map((p: any) => html`<dt>${p.name}</dt><dd>${p.hours_included}</dd>`)}</dl></div>
 </div></section>
 ${finalCta(ctx, "/planos", "Olá! Gostava de saber mais sobre os planos do FitGroupStudio.")}`;
