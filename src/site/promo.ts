@@ -32,7 +32,7 @@ const WA_DIRECT = "Olá! Gostaria de falar diretamente com a equipa do FitGroupS
 // Título do topo. Preparado para um teste A/B futuro: mudar HERO_ATIVO. Ver a outra versão com ?titulo=B.
 const HEROES = { A: { title: "2027 começa com uma decisão. A tua!" }, B: { title: "Começa a treinar por apenas 25€!" } };
 const HERO_ATIVO: keyof typeof HEROES = "A";
-const V = "7"; // versão do CSS/JS (mudar ao alterar os ficheiros)
+const V = "8"; // versão do CSS/JS (mudar ao alterar os ficheiros)
 const DEADLINE = lisbonLocalToIso(PROMO.endLocal)!;
 
 /** Hora atual. Em localhost aceita ?agora=2027-01-31T00:00:00Z para testar o fim da campanha. */

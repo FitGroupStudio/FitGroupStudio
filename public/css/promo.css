@@ -460,6 +460,11 @@ h3 { font-family: var(--display); font-weight: 800; font-stretch: 86%; font-size
 }
 
 /* Computador */
+/* Tablets pequenos e telemóvel deitado: meses por baixo do preço, para nada ficar cortado */
+@media (min-width: 600px) and (max-width: 799px) {
+  .p-offer { grid-template-columns: 1fr; }
+  .p-plus { grid-template-columns: 1.5fr 1.2fr; }
+}
 @media (min-width: 1000px) {
   .p-header .p-wrap { height: 72px; gap: 34px; }
   .p-header nav { order: 0; }

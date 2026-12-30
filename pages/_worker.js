@@ -3902,7 +3902,7 @@ var WA_QS = [
 var WA_DIRECT = "Ol\xE1! Gostaria de falar diretamente com a equipa do FitGroupStudio.";
 var HEROES = { A: { title: "2027 come\xE7a com uma decis\xE3o. A tua!" }, B: { title: "Come\xE7a a treinar por apenas 25\u20AC!" } };
 var HERO_ATIVO = "A";
-var V = "7";
+var V = "8";
 var DEADLINE = lisbonLocalToIso(PROMO.endLocal);
 function clock(ctx) {
   const t = ["localhost", "127.0.0.1"].includes(ctx.url.hostname) ? Date.parse(ctx.url.searchParams.get("agora") || "") : NaN;
